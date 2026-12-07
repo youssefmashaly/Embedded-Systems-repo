@@ -1,0 +1,309 @@
+<!doctype html>
+<!--
+  Pair C dashboard (CSEN701 Team 71). Plain HTML, no build step. Served by backend/app.py.
+  This page only DISPLAYS what the Pico (or the simulator) reports. It cannot control the machine.
+  The access code is checked on the server; it is never written in this folder.
+  Nothing is loaded from the internet: the font (Figtree, SIL OFL) and all icons are in this folder.
+-->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Pair C Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cg fill='%2367e8f9'%3E%3Crect x='6' y='6' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='13' y='6' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='20' y='6' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='6' y='13' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='13' y='13' width='6' height='6' rx='1.5'/%3E%3Crect x='20' y='13' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='6' y='20' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='13' y='20' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='20' y='20' width='6' height='6' rx='1.5' opacity='.45'/%3E%3C/g%3E%3C/svg%3E">
+  <!-- Pick the theme before the first paint (no flash). UI preference only; kept in localStorage. -->
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("pairc_theme"); } catch (e) { /* private mode */ }
+      if (t !== "light" && t !== "dark") {
+        t = (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+      }
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- Icon set (inline SVG, no emoji, no internet). Use: <svg class="icon"><use href="#i-name"/></svg> -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-logo" viewBox="0 0 32 32">
+        <g fill="currentColor">
+          <rect x="4" y="4" width="7" height="7" rx="2" opacity=".4"/><rect x="12.5" y="4" width="7" height="7" rx="2" opacity=".4"/><rect x="21" y="4" width="7" height="7" rx="2" opacity=".4"/>
+          <rect x="4" y="12.5" width="7" height="7" rx="2" opacity=".4"/><rect x="12.5" y="12.5" width="7" height="7" rx="2" style="fill:var(--brand)"/><rect x="21" y="12.5" width="7" height="7" rx="2" opacity=".4"/>
+          <rect x="4" y="21" width="7" height="7" rx="2" opacity=".4"/><rect x="12.5" y="21" width="7" height="7" rx="2" opacity=".4"/><rect x="21" y="21" width="7" height="7" rx="2" opacity=".4"/>
+        </g>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+      <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 9.9a3 3 0 1 0 4.2 4.2M10.7 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.7 3.6M6.6 6.6A16 16 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M2 2l20 20"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+      <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+      <symbol id="i-move" viewBox="0 0 24 24"><path d="m8 3-4 4 4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 4v14M6 12l6 6 6-6"/></symbol>
+      <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.7 2.7L3 8M3 3v5h5"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+      <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></symbol>
+      <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.7M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5.1-2.7M14 10.2a10 10 0 0 1 5 2.7M12 20h.01"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="icon brand-logo" aria-hidden="true"><use href="#i-logo"/></svg>
+      <div class="brand-text">
+        <span class="brand-title">Surgical Image Reconstruction</span>
+        <span class="brand-sub">Team 71 · Pair C dashboard</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <!-- Always visible: LIVE (real Pico) or SIMULATED, from snapshot.source -->
+      <div id="badge" class="badge badge-unknown" role="status">
+        <span class="dot" aria-hidden="true"></span><span id="badge-text">…</span>
+      </div>
+      <button id="theme" class="iconbtn" type="button" aria-label="Switch theme" title="Switch theme">
+        <svg class="icon" aria-hidden="true"><use id="theme-icon" href="#i-sun"/></svg>
+      </button>
+      <button id="logout" class="btn btn-ghost" type="button" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span>Log out</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- 1. Loading -->
+    <section id="view-loading" class="panel narrow center" aria-busy="true">
+      <svg class="icon icon-xl spin" aria-hidden="true"><use href="#i-loader"/></svg>
+      <p class="muted">Connecting to the laptop backend…</p>
+    </section>
+
+    <!-- 2. No access code configured on the laptop -->
+    <section id="view-noconfig" class="panel narrow" hidden>
+      <div class="icon-bubble tone-warn"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg></div>
+      <h2 class="view-title">Access code not configured</h2>
+      <p>Nobody can log in until the team sets an access code on the laptop that runs the backend.</p>
+      <p>Stop the backend (Ctrl+C), then in the same PowerShell window:</p>
+      <div class="codeblock">
+        <pre id="noconfig-cmd">$env:PAIRC_ACCESS_CODE = "the-code-your-team-chose"
+python -m backend.app</pre>
+        <button id="copy-cmd" class="btn btn-ghost btn-sm" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="copy-cmd-text">Copy</span>
+        </button>
+      </div>
+      <p>Or write the code on the first line of a file called <code>access_code.local.txt</code>
+        in the project folder (it is ignored by git), and start the backend again.</p>
+    </section>
+
+    <!-- 3. Access code page -->
+    <section id="view-login" class="panel narrow" hidden>
+      <div class="icon-bubble tone-brand"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></div>
+      <h2 class="view-title">Enter access code</h2>
+      <p class="muted">The code is set by your team on the laptop that runs this dashboard.</p>
+      <form id="login-form" autocomplete="off" novalidate>
+        <label for="code" class="label">Access code</label>
+        <div class="field">
+          <input id="code" type="password" placeholder="Access code" aria-describedby="login-msg caps-hint" required
+                 autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button id="toggle-code" class="iconbtn field-btn" type="button" aria-label="Show access code" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use id="toggle-code-icon" href="#i-eye"/></svg>
+          </button>
+        </div>
+        <p id="caps-hint" class="hint-line" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg> Caps Lock is on.
+        </p>
+        <button id="login-btn" type="submit" class="btn btn-primary btn-block">
+          <svg class="icon spin" id="login-spin" aria-hidden="true" hidden><use href="#i-loader"/></svg>
+          <span id="login-label">Enter</span>
+        </button>
+      </form>
+      <p id="login-msg" class="msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- 4. Welcome / Start -->
+    <section id="view-welcome" class="panel welcome" hidden>
+      <svg class="icon welcome-logo" aria-hidden="true"><use href="#i-logo"/></svg>
+      <h2 class="view-title">Welcome</h2>
+      <p class="lead">This dashboard shows the machine's state as reported by the controller. Use the machine's
+        physical buttons to play; this page cannot move anything.</p>
+      <ol class="how">
+        <li><span class="how-n">1</span><div><b>Pick a column</b><span>Press a column button on the machine. The carriage moves and aligns.</span></div></li>
+        <li><span class="how-n">2</span><div><b>Drop the pieces</b><span>One piece per Drop press. Fill all three columns, three pieces each.</span></div></li>
+        <li><span class="how-n">3</span><div><b>Confirm</b><span>The laptop camera checks the finished picture and the result appears here.</span></div></li>
+      </ol>
+      <button id="start" class="btn btn-primary btn-big" type="button">
+        <span>Start</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+      </button>
+      <p class="callout">
+        <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+        <span><b>UNCONFIRMED:</b> Start only opens the dashboard in this browser. It sends nothing to the
+        Pico, and the physical buttons work regardless (our assumption for protocol question 6.3,
+        not yet checked against the Project 4 PDF or with Pair B).</span>
+      </p>
+    </section>
+
+    <!-- 5. Live dashboard -->
+    <section id="view-dashboard" hidden>
+      <div id="banner" class="banner" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use id="banner-icon" href="#i-wifi-off"/></svg>
+        <span id="banner-text"></span>
+      </div>
+
+      <div class="dash">
+        <!-- Phase hero: what the machine is doing right now -->
+        <section class="card hero live-values span-12" aria-label="Machine status">
+          <div class="hero-top">
+            <div class="hero-main">
+              <div id="phase-icon" class="icon-bubble icon-bubble-lg tone-neutral">
+                <svg id="phase-svg" class="icon" aria-hidden="true"><use id="phase-icon-use" href="#i-pause"/></svg>
+              </div>
+              <div class="hero-text">
+                <p class="eyebrow">Machine phase <code id="phase-raw" class="chip chip-mono">--</code></p>
+                <h2 id="phase-text" class="phase-text" aria-live="polite">--</h2>
+                <p id="phase-sub" class="phase-sub">--</p>
+              </div>
+            </div>
+            <div class="ring" role="img" aria-label="Pieces placed">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <circle class="ring-track" cx="50" cy="50" r="42"/>
+                <circle id="ring-bar" class="ring-bar" cx="50" cy="50" r="42"/>
+              </svg>
+              <div class="ring-label"><b id="total">--</b><span>of 9 pieces</span></div>
+            </div>
+          </div>
+
+          <ol id="stepper" class="stepper" aria-label="Game progress">
+            <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label">Build</span><span class="step-sub" id="step-sub-0">--</span></li>
+            <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label">Confirm</span><span class="step-sub" id="step-sub-1">nine pieces in</span></li>
+            <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label">Camera check</span><span class="step-sub" id="step-sub-2">against reference</span></li>
+            <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><span class="step-label">Result</span><span class="step-sub" id="step-sub-3">--</span></li>
+          </ol>
+
+          <div id="result" class="result" hidden>
+            <div id="result-icon" class="result-icon"><svg class="icon" aria-hidden="true"><use id="result-icon-use" href="#i-info"/></svg></div>
+            <div class="result-body">
+              <div id="result-title" class="result-title"></div>
+              <div id="result-text" class="result-text"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Picture board -->
+        <section class="card board-card live-values span-7" aria-labelledby="board-h">
+          <header class="card-head">
+            <h3 id="board-h">Picture board</h3>
+            <p class="muted">Selected column: <b id="selected">--</b></p>
+          </header>
+          <div id="rail" class="rail" style="--i:0">
+            <div id="pointer" class="pointer" hidden>
+              <svg class="icon" aria-hidden="true"><use id="pointer-icon" href="#i-arrow-down"/></svg>
+              <span id="pointer-text">--</span>
+            </div>
+          </div>
+          <div id="columns" class="columns" role="group" aria-label="Picture board, three columns of three slots"></div>
+          <div class="board-foot">
+            <span id="gate-drop" class="chip">Drop gate: --</span>
+            <span id="gate-reset" class="chip">Reset gate: --</span>
+            <span class="legend">Cells 1–9 run row by row, top-left to bottom-right.</span>
+          </div>
+        </section>
+
+        <!-- Machine buttons (read-only) + Motion -->
+        <div class="side span-5">
+          <section class="card live-values" aria-labelledby="flags-h">
+            <header class="card-head"><h3 id="flags-h">Machine buttons</h3><span class="tag">read-only</span></header>
+            <p class="hint">What the Pico allows right now. These are not buttons: press the machine's physical buttons.</p>
+            <div id="flags" class="flags"></div>
+          </section>
+
+          <section class="card live-values" aria-labelledby="motion-h">
+            <header class="card-head"><h3 id="motion-h">Motion</h3></header>
+            <div class="tiles">
+              <div id="tile-moving" class="tile"><span class="tile-label">Moving</span><b id="m-moving">--</b></div>
+              <div id="tile-aligned" class="tile"><span class="tile-label">Aligned</span><b id="m-aligned">--</b></div>
+              <div id="tile-fault" class="tile"><span class="tile-label">Fault</span><b id="m-fault">--</b></div>
+            </div>
+            <dl class="kv">
+              <dt>Distance</dt><dd id="m-distance" class="num">--</dd>
+              <dt>Target</dt><dd id="m-target" class="num">--</dd>
+            </dl>
+          </section>
+        </div>
+
+        <!-- Controller report -->
+        <section class="card live-values span-4" aria-labelledby="report-h">
+          <header class="card-head"><h3 id="report-h">Controller report</h3></header>
+          <dl class="kv">
+            <dt>Message</dt><dd id="message">--</dd>
+            <dt>Error</dt><dd id="error">--</dd>
+            <dt>Blocked</dt><dd id="blocked">--</dd>
+          </dl>
+        </section>
+
+        <!-- Camera check -->
+        <section class="card live-values span-4" aria-labelledby="cam-h">
+          <header class="card-head">
+            <h3 id="cam-h">Camera check</h3>
+            <span id="v-state" class="chip">Idle</span>
+          </header>
+          <dl class="kv">
+            <dt>Checking now</dt><dd id="v-busy">--</dd>
+            <dt>Queued</dt><dd id="v-queued">--</dd>
+            <dt>Last request</dt><dd id="v-last-id" class="num">--</dd>
+            <dt>Last result</dt><dd><span id="v-last-result" class="chip">--</span></dd>
+            <dt>Reason</dt><dd id="v-last-reason">--</dd>
+            <dt>Wrong cells</dt><dd id="v-last-cells">--</dd>
+            <dt>Sent to Pico</dt><dd id="v-last-sent">--</dd>
+          </dl>
+        </section>
+
+        <!-- Connection is NOT greyed out: it is always current. -->
+        <section class="card span-4" aria-labelledby="conn-h">
+          <header class="card-head"><h3 id="conn-h">Connection</h3></header>
+          <dl class="kv">
+            <dt>Browser ↔ laptop</dt><dd id="c-ws">--</dd>
+            <dt>Controller</dt><dd id="c-connected">--</dd>
+            <dt>Last state</dt><dd id="c-age" class="num">--</dd>
+            <dt>Link</dt><dd id="c-link">--</dd>
+            <dt>Source</dt><dd id="c-source">--</dd>
+            <dt>Board</dt><dd id="c-board">--</dd>
+            <dt>Firmware</dt><dd id="c-fw">--</dd>
+            <dt>Boot id</dt><dd id="c-boot" class="num">--</dd>
+          </dl>
+        </section>
+
+        <details class="card debug span-12">
+          <summary>Debug</summary>
+          <dl class="kv">
+            <dt>Malformed lines</dt><dd id="d-malformed" class="num">--</dd>
+            <dt>Last malformed</dt><dd id="d-last-malformed">--</dd>
+            <dt>Old-boot lines</dt><dd id="d-stale" class="num">--</dd>
+          </dl>
+          <div class="logs">
+            <div><h4>Events</h4><pre id="d-events" class="log" tabindex="0"></pre></div>
+            <div><h4>Debug lines from the controller</h4><pre id="d-lines" class="log" tabindex="0"></pre></div>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

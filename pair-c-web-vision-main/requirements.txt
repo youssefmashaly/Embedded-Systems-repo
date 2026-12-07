@@ -1,0 +1,7 @@
+opencv-python
+numpy
+fastapi
+uvicorn[standard]
+pyserial
+pytest
+httpx

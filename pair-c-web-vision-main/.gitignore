@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+vision/camera_test_*.jpg
+.pytest_cache/
+logs/
+access_code.local.txt

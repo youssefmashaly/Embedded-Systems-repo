@@ -1,0 +1,17 @@
+{
+  "_comment": "Phase 3 settings. ONE file for all vision settings. The thresholds are null until we choose them TOGETHER from the output of vision/score_test_images.py on our real photos. While any threshold is null the validator ALWAYS answers error.",
+  "reference_image": "reference/reference.png",
+  "aruco_dict": "DICT_4X4_50",
+  "corner_ids": {"top_left": 0, "top_right": 1, "bottom_right": 2, "bottom_left": 3},
+  "_comment_processing": "warp_width = pixel width of the straightened picture; cell_margin_frac = part of each cell edge that is ignored (seams between pieces). Processing choices, not physical sizes; may be tuned after looking at the photos.",
+  "warp_width": 600,
+  "cell_margin_frac": 0.12,
+  "thresholds": {
+    "min_brightness": null,
+    "min_sharpness": null,
+    "max_glare_frac": null,
+    "min_cell_std": null,
+    "match_threshold": null,
+    "mismatch_threshold": null
+  }
+}
