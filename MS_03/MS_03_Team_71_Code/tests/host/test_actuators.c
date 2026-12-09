@@ -1,0 +1,55 @@
+/* Host test: gate state machines (travel estimates), never-both-open interlock, tone sequencer. */
+#include "tiny_test.h"
+#include "actuator_logic.h"
+#include "tuning.h"
+
+int main(int argc, char **argv)
+{
+    TT_BEGIN(argc, argv);
+    act_logic_t a; act_pulse_t p; act_events_t ev;
+    act_logic_init(&a, 0);
+    CHECK(act_logic_both_closed(&a), "boot: both closed");
+
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 100, &p) == ACT_ACCEPTED && p.set &&
+          p.gate == ACT_GATE_DROP && p.pulse_us == DROP_SERVO_OPEN_US, "open drop -> drop pulse OPEN");
+    CHECK(!act_logic_both_closed(&a), "drop opening: not both closed");
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_RESET, 110, &p) == ACT_REFUSED_INTERLOCK && !p.set,
+          "open reset while drop not closed -> REFUSED (never both open)");
+    act_logic_update(&a, 100 + DROP_SERVO_TRAVEL_MS - 1, &ev);
+    CHECK(!ev.opened[ACT_GATE_DROP] && act_logic_pos(&a, ACT_GATE_DROP) == GATE_OPENING, "not open before travel estimate");
+    act_logic_update(&a, 100 + DROP_SERVO_TRAVEL_MS, &ev);
+    CHECK(ev.opened[ACT_GATE_DROP] && act_logic_pos(&a, ACT_GATE_DROP) == GATE_OPEN, "open after travel estimate (one event)");
+    act_logic_update(&a, 2000, &ev);
+    CHECK(!ev.opened[ACT_GATE_DROP], "opened event is reported once");
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 2000, &p) == ACT_NOOP, "open while open -> NOOP");
+    CHECK(act_logic_command(&a, ACT_OP_CLOSE_DROP, 6000, &p) == ACT_ACCEPTED && p.pulse_us == DROP_SERVO_CLOSED_US,
+          "close drop -> CLOSED pulse");
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_RESET, 6100, &p) == ACT_REFUSED_INTERLOCK, "reset still refused while drop CLOSING");
+    act_logic_update(&a, 6000 + DROP_SERVO_TRAVEL_MS, &ev);
+    CHECK(ev.closed[ACT_GATE_DROP] && act_logic_both_closed(&a), "drop closed -> both closed");
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_RESET, 7000, &p) == ACT_ACCEPTED && p.gate == ACT_GATE_RESET &&
+          p.pulse_us == RESET_SERVO_OPEN_US, "reset may open once drop is closed");
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 7001, &p) == ACT_REFUSED_INTERLOCK, "drop refused while reset open");
+    CHECK(act_logic_command(&a, ACT_OP_CLOSE_RESET, 7200, &p) == ACT_ACCEPTED, "close during OPENING is allowed (safe direction)");
+    act_logic_update(&a, 7200 + RESET_SERVO_TRAVEL_MS, &ev);
+    CHECK(ev.closed[ACT_GATE_RESET] && !ev.opened[ACT_GATE_RESET] && act_logic_both_closed(&a), "reset closed");
+    CHECK(act_logic_command(&a, ACT_OP_TONE, 0, &p) == ACT_REFUSED_BAD_OP, "tone is not a gate op");
+
+    /* tone sequencer: WIN = f1 150 ms, gap 100 ms, f2 250 ms, then silence */
+    tone_seq_t t; uint32_t hz = 99;
+    tone_seq_init(&t);
+    CHECK(!tone_seq_update(&t, 0, &hz), "idle sequencer: no output change");
+    tone_seq_start(&t, TONE_WIN, 1000);
+    CHECK(tone_seq_update(&t, 1000, &hz) && hz == TONE_WIN_F1_HZ, "win step 1 frequency");
+    CHECK(!tone_seq_update(&t, 1000 + TONE_WIN_T1_MS - 1, &hz), "no change inside step 1");
+    CHECK(tone_seq_update(&t, 1000 + TONE_WIN_T1_MS, &hz) && hz == 0, "gap = silent");
+    CHECK(tone_seq_update(&t, 1000 + TONE_WIN_T1_MS + TONE_WIN_GAP_MS, &hz) && hz == TONE_WIN_F2_HZ, "win step 2");
+    CHECK(tone_seq_update(&t, 1000 + TONE_WIN_T1_MS + TONE_WIN_GAP_MS + TONE_WIN_T2_MS, &hz) && hz == 0 && !t.active,
+          "win ends silent");
+    tone_seq_start(&t, TONE_LOSE, 5000);
+    CHECK(tone_seq_update(&t, 5000, &hz) && hz == TONE_LOSE_F1_HZ, "lose differs from win (step 1)");
+    tone_seq_start(&t, TONE_FAULT, 5100);
+    CHECK(tone_seq_update(&t, 5100, &hz) && hz == TONE_FAULT_HZ, "a new tone replaces the running one");
+    CHECK(TONE_WIN_F1_HZ != TONE_LOSE_F1_HZ && TONE_WIN_F2_HZ != TONE_LOSE_F2_HZ, "win and lose are distinct");
+    TT_END("test_actuators");
+}
