@@ -12,7 +12,7 @@ All application tasks, queues and event groups are **statically allocated**. Wi-
 
 | # | Task | Prio | Period / trigger | Stack (words) initial | Stack measured (high-water) | Wake latency measured | HB max age |
 |---|---|---|---|---|---|---|---|
-| 1 | MotorSafetyMotion | 6 | 5 ms `vTaskDelayUntil` | 768 | PENDING-HARDWARE | PENDING-HARDWARE | 50 ms |
+| 1 | MotorSafetyMotion | 6 | 5 ms `vTaskDelayUntil` (also runs calibration mode and every flash write, motor off) | 1024 (768 before R1) | PENDING-HARDWARE | PENDING-HARDWARE | 50 ms |
 | 2 | Ultrasonic | 5 | 70 ms ping; waits ≤ 60 ms for the echo notification | 768 | PENDING-HARDWARE | PENDING-HARDWARE | 300 ms |
 | 3 | SupervisorFSM | 4 | 10 ms | 1024 | PENDING-HARDWARE | PENDING-HARDWARE | 100 ms |
 | 4 | Buttons | 3 | 10 ms | 512 | PENDING-HARDWARE | PENDING-HARDWARE | 100 ms |
@@ -24,7 +24,7 @@ All application tasks, queues and event groups are **statically allocated**. Wi-
 | – | FreeRTOS timer service | 2 | – | 512 | – | – | – |
 | – | Idle | 0 | – | 256 | – | – | – |
 
-The application stacks total 6400 words (25,600 B). Stack depths are given in **words**, as `xTaskCreateStatic`
+The application stacks total 6656 words (26,624 B). Stack depths are given in **words**, as `xTaskCreateStatic`
 expects. The `rtos` console command prints, for every task:
 - the observed last and worst wake lateness (from `time_us_64()` at each periodic wake);
 - the stack high-water mark;
@@ -38,7 +38,19 @@ It also prints:
 - the raw GP18/GP20 levels;
 - the latest sonar value, its age and its sequence number;
 - the motor's measured limit-edge → PWM-0 stop latency;
-- the camera link counters.
+- the camera link counters (per channel: USB / Wi-Fi), and the calibration state.
+
+Console commands (all parsed by `src/logic/console.c`, printed only by Diagnostics):
+
+| Command | Does | Moves anything? |
+|---|---|---|
+| `help`, `rtos`, `selftest` | lists commands / task table / R4 PASS-FAIL-NOT VERIFIED report | no |
+| `b` | buzzer test (simulated while the buzzer gate is OFF) | buzzer only |
+| `cal help`, `cal status` | calibration help / state, draft and saved values | no |
+| `cal start`, `cal jog left|right`, `cal findends`, `cal mark home|c1|c2|c3`, `cal tol X`, `cal note T`, `cal save`, `cal clear`, `cal abort` | calibration mode (docs/CALIBRATION_RUNBOOK.md). **Jog and findends are the only motion allowed without a valid calibration: fenced** (dead-man 250 ms per jog, 2 s cap, limits and sonar checked every tick, both-limit and stale-sonar stops) | jog / findends only |
+| `wifi help`, `wifi show`, `wifi set ssid|pass|host|port ...`, `wifi save`, `wifi clear`, `wifi test` | Wi-Fi provisioning (docs/WIFI_SETUP.md). The password is never printed or logged | no |
+| `link`, `link usb|wifi|both` | camera link channel(s) (docs/CAMERA_LINK_DECISION.md), stored in flash | no |
+| a line starting with `{` | protocol line from the laptop on USB (`validation_result`) | no |
 
 Rules:
 - Only periodic tasks use `vTaskDelayUntil`.
@@ -86,7 +98,12 @@ Rules:
 | qDiagCmd (4) | Diagnostics | Supervisor | `b` tone test |
 | qSupStatus (1) / qMotorStatus (1) | Supervisor / Motor (overwrite) | Diagnostics (peek) | snapshots for `state` JSON and `rtos` |
 | egFaults | **set**: Motor, Actuators, Supervisor. **clear**: Motor only | Motor, Supervisor, Diagnostics | latched until an explicit, safety-checked CLEAR_FAULT |
-| egStatus | Actuators (`GATES_CLOSED`), CameraWiFi (`WIFI_UP`, `LINK_UP`) | Motor, Diagnostics | |
+| egStatus | Actuators (`GATES_CLOSED`), CameraWiFi (`WIFI_UP`, `LINK_UP`), Diagnostics (`USB_UP`) | Motor, CameraWiFi, Diagnostics | |
+| qCalCmd (4) / qCalReply (8) / qCalStatus (1, overwrite) | Diagnostics / Motor / Motor | Motor / Diagnostics / Diagnostics | `cal ...` commands, replies, calibration snapshot (R1) |
+| qStoreReq (1) / qStoreRes (2) | Diagnostics / Motor | Motor / Diagnostics | Wi-Fi + link record writes: done by the Motor task, only with the motor off (R2) |
+| qCamCtl (2) / qWifiTest (8) | Diagnostics / CameraWiFi | CameraWiFi / Diagnostics | reload config, `wifi test` stage reports (R2) |
+| qUsbTx (2) / qUsbRx (4) | CameraWiFi / Diagnostics | Diagnostics / CameraWiFi | USB camera channel: request lines to print, parsed answers (R3). Diagnostics stays the only stdout writer |
+| Flash records (last 2 sectors) | Motor task only (`hal_store_write/erase`, audit R2) | everyone reads the XIP view at boot | last sector: calibration "T7CL"; second-to-last: Wi-Fi + link mode "T7NT". CRC, version, read-back |
 | egHeartbeat | every task sets its bit | Diagnostics clears + checks | watchdog feed decision |
 
 Pins: every output pin is written only by its HAL file, and every HAL write function is called only by its owner
@@ -96,7 +113,8 @@ GP19 (buzzer) is never touched while `TEAM71_BUZZER_ENABLED=0`.
 ## 3. Motor safety state machine (`src/logic/motion_safety.c`, host-tested)
 
 ```
- boot ─► CAL_REQUIRED (TEAM71_CALIBRATION_MEASURED=0: every move refused, PWM 0)
+ boot ─► CAL_REQUIRED (no valid flash calibration record and no compiled fallback: every game move refused, PWM 0;
+         only fenced calibration-mode jog/findends may drive the motor, R1)
  boot ─► HOMING ──N fresh plausible samples──► IDLE
  IDLE ──MOVE(col), gates closed, homed, sonar fresh──► [DEADTIME if DIR changes] ─► ACCELERATE ─► CRUISE
  CRUISE ─near target─► DECEL_ALIGN ─inside stop band / overshoot─► STOPPING ─settle─► VERIFY
@@ -134,26 +152,32 @@ be measured: it shows up as `worst_late` for MotorSafetyMotion in `rtos`.
 A camera, Wi-Fi or logging burst cannot add to these figures. All of that work runs at priority ≤ 2, and Diagnostics
 (the only printer) runs at priority 1. USB stdout writes time out after 20 ms (`PICO_STDIO_USB_STDOUT_TIMEOUT_US`).
 
-## 5. Memory budget (measured from the ELF, build of this commit)
+## 5. Memory budget (measured from the ELF, clean build of the R5 commit)
 
-`arm-none-eabi-size -A build/team71_final.elf`. These are static figures. The heap use at run time is still
-PENDING-HARDWARE.
+`arm-none-eabi-size -A build/team71_final.elf` and `arm-none-eabi-nm -S`. Static figures only; the heap use at run
+time is still PENDING-HARDWARE (`selftest` / `rtos` print min-ever-free).
 
 | RAM item | Bytes | Source |
 |---|---|---|
-| `.data` | 4,888 | size -A |
-| `.bss` total | 145,712 | size -A |
-| ↳ FreeRTOS heap_4 `ucHeap` | 65,536 | nm. Dynamic users: lwIP tcpip thread stack, mboxes and semaphores, cyw43/lwIP objects. **min-ever-free to be read with `rtos`** |
-| ↳ lwIP `PBUF_POOL` / `ram_heap` / TCP PCBs | 24,515 / 8,019 / 823 | nm |
-| ↳ app task stacks (7) | 25,600 | 6400 words |
-| ↳ cyw43 async-context task stack | 4,096 | 1024 words |
-| ↳ timer task / idle stacks | 2,048 / 1,024 | nm |
-| ↳ `cyw43_state` | 2,448 | nm |
-| **Static RAM total** | **150,600 of 270,336 (55.7 %)** | headroom 119,736 B = 44.3 % (≥ 25 % required) |
-| newlib heap (malloc) + main/IRQ stacks | from the remaining RAM | the SDK's `__HeapLimit` is placed after `.bss` |
+| `.data` | 7,188 | size -A |
+| `.bss` total | 157,564 | size -A |
+| ↳ FreeRTOS heap_4 `ucHeap` | 65,536 | nm. Dynamic users: lwIP tcpip thread stack, mboxes and semaphores, cyw43/lwIP objects |
+| ↳ lwIP `PBUF_POOL` / `ram_heap` | 24,515 / 8,019 | nm |
+| ↳ app task stacks (7) | 26,624 | 6656 words |
+| ↳ cyw43 async-context task stack | 4,096 | nm |
+| ↳ selftest report (static, Diagnostics) | 4,536 | nm `rep.0` |
+| **Static RAM total (.data + .bss)** | **164,752 of 270,336 (60.9 %)** | headroom 105,584 B = 39.1 % (≥ 25 % required). Was 150,600 B before R1–R4 |
+| newlib heap + main/IRQ stacks | the rest | `.heap` 2,048, `.stack_dummy`/`.stack1_dummy` 2,048 each |
 
-Flash: `.text` 148,608 + `.rodata` 249,056 (the CYW43 firmware blob is most of this) + `.data` 4,888 = 402,552 B of
-2 MiB (19 %). UF2: `build/team71_final.uf2` (805,888 B; a UF2 is about twice the binary size).
+Flash: image end (`__flash_binary_end`) at offset **463,020 B** = `.boot2` 256 + `.text` 193,048 + `.rodata` 262,496
+(the CYW43 firmware blob is 225,240 of it) + `.binary_info` 32 + `.data` 7,188. That is 22.1 % of the 2 MiB flash.
+The last **8 KiB (2 sectors, from offset 2,088,960)** are reserved for the calibration and network records;
+the free gap between the image and the records is 1,625,940 B (checked by `tools/build_and_test.sh` on every build).
+UF2: `build/team71_final.uf2`, 926,208 B (a UF2 is about twice the binary size).
+
+Flash writes: an erase + program of one record sector blocks the CPU (both cores' XIP) for a time that is
+PENDING-HARDWARE (`cal status` / `[WIFI] OK save done (CPU blocked N us)` print it). They are only done by the
+Motor task with the motor off, so no stop path is delayed while the motor turns; the watchdog margin is 1000 ms.
 
 ## 6. Decisions and why
 
@@ -193,3 +217,8 @@ Flash: `.text` 148,608 + `.rodata` 249,056 (the CYW43 firmware blob is most of t
 | Counter increments once per drop | PASS (host) | `test_fsm`, `test_e2e` |
 | Stale/foreign camera results ignored | PASS (host) | `test_e2e`, `test_proto` |
 | Reversal dead-time real | PASS (host) | `test_motion_safety` (≥ 350 ms between PWM-0 and drive in the other direction) |
+| Invalid calibration ⇒ no game move (R1) | PASS (host) | `test_cal_ctl` "game move with invalid calibration: motor never moves" + property test; any flash error leaves calibration INVALID |
+| Flash writes only by the Motor task, motor off (R1/R2) | PASS (static + host) | audit R2 (`hal_store_write/erase` only in `task_motor.c`); `do_store_req` runs only when the motor is quiet |
+| Wi-Fi unconfigured ⇒ CAMERA_ERROR, never WIN (R2/R3) | PASS (host) | `test_link` routing ("selected channel down -> none", "no channel -> immediate CAMERA_ERROR"), `test_netcfg`, `link_e2e` |
+| Only Diagnostics writes stdout, also for the USB camera channel (R3) | PASS | audit R4; request lines reach USB through qUsbTx |
+| `selftest` sends no command (R4) | PASS (code review) | `run_selftest` in `task_diag.c` only reads snapshots, `hal_buttons_raw_pressed()` and event-group bits |

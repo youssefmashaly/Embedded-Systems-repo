@@ -7,7 +7,7 @@ been pasted by a team member. Nothing here is HARDWARE VERIFIED.** HOST TESTED m
 (`ctest`). It says nothing about timing or electrical behaviour. PICO BUILD PASSED means the code compiles and links
 for `pico_w` with `-Wall -Wextra -Werror`.
 
-Host suites (15 after R1, all passing; R1 added test_calib 72, test_cal_ctl 104, test_console 27):
+Host suites (18 after R4, all passing, 877 checks; R1 added test_calib, test_cal_ctl, test_console; R2 test_netcfg; R3 test_link; R4 test_selftest):
 - test_debounce 7 checks
 - test_pinout 21
 - test_counters 39
@@ -20,8 +20,15 @@ Host suites (15 after R1, all passing; R1 added test_calib 72, test_cal_ctl 104,
 - test_motion_safety 49
 - test_e2e 62
 - test_proto 55
+- test_calib 72
+- test_cal_ctl 104
+- test_console 47
+- test_netcfg 36
+- test_link 49
+- test_selftest 38
 
-Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9 checks).
+Also passing: `tools/ownership_audit.py` (R1–R10), the stub `--self-test` (9 checks), `tools/link_e2e.py` (33 checks,
+firmware camlink against Pair C's real backend with a simulated camera) and Pair C's pytest (88 passed, 2 skipped).
 
 ## Tasks
 | Item | Status | Evidence / what is missing |
@@ -32,7 +39,7 @@ Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9
 | T4 Buttons (prio 3, 10 ms) | HOST TESTED (debounce) · PICO BUILD PASSED · PENDING-HARDWARE | `test_debounce`. Test B |
 | T5 Actuators (prio 3, 10 ms) | HOST TESTED (gate machine, interlock, tones) · PICO BUILD PASSED · PENDING-HARDWARE | `test_actuators`, `test_e2e`. "Done" is a travel-time **estimate**, not a measurement. Test F/G |
 | T6 CameraWiFi (prio 2, event-driven) | HOST TESTED (protocol/camlink) · PICO BUILD PASSED · PENDING-HARDWARE | `test_proto`, `test_link`, `link_e2e`. Sockets, cyw43 and USB CDC never ran: test H |
-| T7 Diagnostics (prio 1, 250 ms) | PICO BUILD PASSED · PENDING-HARDWARE | output format reviewed only. Test A |
+| T7 Diagnostics (prio 1, 250 ms) | PICO BUILD PASSED · PENDING-HARDWARE | output format reviewed only; command parsing HOST TESTED (`test_console`), selftest verdicts HOST TESTED (`test_selftest`). Test A |
 
 ## Queues, notifications, event groups (all static, creation checked)
 | Item | Status | Notes |
@@ -48,14 +55,18 @@ Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9
 | qDiagCmd (4) | PICO BUILD PASSED · PENDING-HARDWARE | |
 | qSupStatus / qMotorStatus (1/1, overwrite) | PICO BUILD PASSED · PENDING-HARDWARE | |
 | egFaults | HOST TESTED (latch/clear rules) · PICO BUILD PASSED · PENDING-HARDWARE | only the Motor task clears it |
-| egStatus | PICO BUILD PASSED · PENDING-HARDWARE | |
+| egStatus | PICO BUILD PASSED · PENDING-HARDWARE | USB_UP added in R3 |
+| qCalCmd / qCalReply / qCalStatus (4/8/1) | HOST TESTED (controller logic) · PICO BUILD PASSED · PENDING-HARDWARE | R1 |
+| qStoreReq / qStoreRes (1/2) | PICO BUILD PASSED · PENDING-HARDWARE | R2; flash write only with the motor off |
+| qCamCtl / qWifiTest (2/8) | PICO BUILD PASSED · PENDING-HARDWARE | R2 |
+| qUsbTx / qUsbRx (2/4) | HOST TESTED (camlink logic behind them) · PICO BUILD PASSED · PENDING-HARDWARE | R3; USB CDC never ran |
 | egHeartbeat | PICO BUILD PASSED · PENDING-HARDWARE | test A/J |
 
 ## Functions
 | Item | Status | Notes |
 |---|---|---|
 | ISR echo capture (raw shared GPIO IRQ + alarm-ended trigger) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | coexistence with the CYW43 IRQ unproven: test E. PIO path NOT STARTED (not needed unless E fails) |
-| Motor safety state machine | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | 49 + 62 checks. **Motor refuses every move until `TEAM71_CALIBRATION_MEASURED=1`** |
+| Motor safety state machine | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | 49 + 62 + 104 checks. **Every game move is refused until a VALID calibration exists** (runtime flash record, R1; the compile-time `TEAM71_CALIBRATION_MEASURED` fallback is off) |
 | Limit handling (same-tick stop, wrong end, both, stuck, release filter) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test C (Zeyad) |
 | Stale-sonar fault | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test D: the latency number must be measured |
 | Reversal dead-time 350 ms | HOST TESTED · PENDING-HARDWARE | scope GP16/GP17 |
@@ -68,7 +79,7 @@ Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9
 | Diagnostics `rtos` command | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A |
 | USB `hello` / `state` JSON stream for Pair C | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | field names from Pair C's v0.1 doc |
 | Ownership / forbidden-call audit | HOST TESTED | `tools/ownership_audit.py` (also checked to fail on an injected violation) |
-| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | `build/team71_final.uf2`. RAM static 150,600 B / 270,336 B (55.7 %), 0 compiler warnings in a clean build |
+| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | `build/team71_final.uf2` (926,208 B). Clean rebuild at R5: 0 compiler warnings (`-Wall -Wextra -Werror` on our sources). Static RAM 164,752 / 270,336 B (60.9 %). Image 463,020 B; 8 KiB record sectors reserved at the end of flash |
 | Build `team71_stage_a`, `team71_rtos_smoke` | PICO BUILD PASSED | |
 | FreeRTOS POSIX simulator / Renode | NOT STARTED | not available on this PC; skipped as allowed by the prompt |
 
@@ -95,3 +106,7 @@ Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9
 | R2 Wi-Fi without build-time secrets (WIFI_CONFIGURED=0 + CMake warning, runtime record, priority record > header > none) | HOST TESTED · PICO BUILD PASSED (with and without wifi_secrets.h) · PENDING-HARDWARE | `test_netcfg` (record, masking, priority, not-configured -> CAM_ERROR), `test_console` (wifi commands). docs/WIFI_SETUP.md |
 | R2 `wifi test` stages (radio init, SSID found, joined, got IP, TCP connect) | PICO BUILD PASSED · PENDING-HARDWARE | cyw43 scan/join/DHCP/TCP never ran |
 | R2 audit R10 (no credentials tracked, wifi_secrets.h ignored) | PASSING | `tools/ownership_audit.py`; probe file with three credential patterns was detected (manual check) |
+| R3 camera link over USB AND Wi-Fi (`link usb|wifi|both`, first valid answer wins) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_link`, `tools/link_e2e.py` (valid/invalid/error/timeout/stale/garbage/duplicate × USB/Wi-Fi/both). docs/CAMERA_LINK_DECISION.md |
+| R3 Pair C `--pico-listen` TCP listener + shared validator | HOST TESTED (Pair C pytest) | real Pico W, network and camera: NOT VERIFIED |
+| R4 `selftest` + docs/HARDWARE_DAY.md | HOST TESTED (verdict logic) · PICO BUILD PASSED · PENDING-HARDWARE | output on a real board never seen |
+| R5 re-verification (motor off on boot/fault, GP16/17 owner, no printf in tasks 1–6, no tracked credentials, invalid calibration ⇒ no move, Wi-Fi unconfigured ⇒ ERROR) | PASS (static + host evidence) / PENDING-HARDWARE | audit R1/R2/R4/R10, `test_cal_ctl` property, `test_link` routing + no-channel, `test_netcfg`, link_e2e "no channel -> immediate ERROR" |
