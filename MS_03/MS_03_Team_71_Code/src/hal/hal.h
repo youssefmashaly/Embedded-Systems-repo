@@ -26,6 +26,9 @@ uint8_t hal_motor_duty(void);                    /* last applied duty % */
 void hal_limits_init(void);
 bool hal_limit_right_raw(void);                  /* true = HIGH */
 bool hal_limit_left_raw(void);
+/* time_us_64() of the last LOW->HIGH (activation) edge, captured by a raw GPIO IRQ that ONLY
+ * timestamps (it never acts). Used to MEASURE limit-to-PWM-off latency. 0 = none yet. */
+uint64_t hal_limit_last_activation_us(char side);   /* 'L' or 'R' */
 
 /* ---------- Buttons (GP2..GP7, active-low) ---------- */
 void     hal_buttons_init(void);

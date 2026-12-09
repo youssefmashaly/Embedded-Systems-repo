@@ -1,0 +1,113 @@
+/*
+ * motion_safety.h - MotorSafetyMotion state machine (PURE LOGIC, host-tested).
+ * Called every 5 ms by the motor task with raw limit levels, the latest sonar sample, gate status,
+ * the STOP notification and at most one command. Returns the motor output (dir + duty), fault bits
+ * to latch and events for the Supervisor. No hardware, no RTOS, no printf.
+ *
+ * States (docs/RTOS_ARCHITECTURE.md, "Motor safety state machine"):
+ *   CAL_REQUIRED  calibration constants not measured (TEAM71_CALIBRATION_MEASURED=0): every move refused
+ *   HOMING        waiting for N fresh plausible sonar samples = absolute position established
+ *   IDLE          homed, PWM 0
+ *   ACCELERATE    ramping duty toward cruise
+ *   CRUISE        constant cruise duty
+ *   DECEL_ALIGN   approach duty near the target; PWM cut inside the stop band or on overshoot
+ *   STOPPING      PWM 0, settle time
+ *   VERIFY        PWM 0, needs MOTION_ALIGN_SAMPLES consecutive FRESH in-tolerance samples
+ *   DEADTIME      PWM 0 for MOTOR_REVERSE_DEADTIME_MS before any direction change
+ *   BACKOFF       (home-return only) moving away from a just-pressed limit, bounded release time
+ *   FAULT_LATCHED PWM 0 until an explicit, safety-checked CLEAR_FAULT command
+ *
+ * Limit rules: activation INTO the travel direction stops on the SAME tick (raw level, no debounce).
+ * Release is conditioned (LIMIT_RELEASE_STABLE_MS continuously LOW) and only matters when moving
+ * AWAY from a pressed switch, with an independent bound LIMIT_RELEASE_MAX_MS. Both limits active,
+ * a wrong-end activation, or a switch that does not release in time -> latched fault.
+ */
+#ifndef MOTION_SAFETY_H
+#define MOTION_SAFETY_H
+
+#include <stdbool.h>
+#include <stdint.h>
+#include "rtos_msgs.h"
+
+typedef enum {
+    MS_CAL_REQUIRED = 0, MS_HOMING, MS_IDLE, MS_ACCELERATE, MS_CRUISE, MS_DECEL_ALIGN,
+    MS_STOPPING, MS_VERIFY, MS_DEADTIME, MS_BACKOFF, MS_FAULT_LATCHED, MS_STATE_COUNT
+} ms_state_t;
+
+typedef enum {
+    MS_REFUSE_NONE = 0, MS_REFUSE_NOT_CALIBRATED, MS_REFUSE_NOT_HOMED, MS_REFUSE_FAULT,
+    MS_REFUSE_BUSY, MS_REFUSE_GATES_OPEN, MS_REFUSE_SONAR, MS_REFUSE_INTO_LIMIT,
+    MS_REFUSE_BAD_COLUMN, MS_REFUSE_CLEAR_UNSAFE
+} ms_refuse_t;
+
+typedef struct {
+    uint32_t now_ms;
+    bool     raw_left, raw_right;      /* true = HIGH = pressed / open / disconnected */
+    bool     sonar_present;            /* at least one sample was published */
+    bool     sonar_valid;
+    uint8_t  sonar_status;             /* us_status_t */
+    float    sonar_cm;                 /* raw HC-SR04 distance */
+    uint32_t sonar_seq;
+    uint32_t sonar_age_ms;
+    bool     gates_closed;             /* STATUS_GATES_CLOSED from the Actuators task */
+    bool     stop_now;                 /* STOP notification (bypasses the command queue) */
+    uint32_t ext_faults;               /* bits currently set in egFaults (any source) */
+    bool     has_cmd;
+    motion_cmd_t cmd;
+} ms_inputs_t;
+
+#define MS_MAX_EVT 4
+typedef struct {
+    int8_t   dir;                      /* -1 LEFT, 0 none, +1 RIGHT */
+    uint8_t  duty;                     /* percent, 0 = off */
+    uint32_t new_faults;               /* bits to SET in egFaults now */
+    bool     clear_faults;             /* explicit recovery approved: clear egFaults */
+    char     stop_cause;               /* 'L'/'R' if this tick stopped because of a limit, else 0 */
+    uint8_t  n_evt;
+    motion_evt_t evt[MS_MAX_EVT];
+} ms_outputs_t;
+
+typedef struct {
+    ms_state_t st;
+    uint32_t   since_ms;
+    bool       calibrated;
+    /* position */
+    float      x;
+    bool       x_valid;
+    uint32_t   last_seq;
+    uint32_t   last_new_ms;            /* time of the last new VALID sample */
+    uint8_t    homing_good;
+    bool       homed;                  /* absolute position established since last (re)boot/clear */
+    /* move */
+    uint8_t    target_col;             /* 0 = home move */
+    float      target_x;
+    bool       moving_home;
+    bool       have_target;
+    int8_t     dir, pending_dir;
+    uint8_t    duty;
+    uint32_t   move_start_ms;
+    uint32_t   stop_ms;                /* when PWM last went to 0 after motion */
+    int8_t     last_dir;               /* direction of the last motion (for dead-time) */
+    uint8_t    align_count, corrections;
+    uint8_t    aligned_col;            /* 0 = not aligned */
+    /* limits */
+    bool       cond_left, cond_right;
+    uint32_t   left_low_since, right_low_since;
+    bool       prev_raw_left, prev_raw_right;
+    uint32_t   left_raw_triggers, right_raw_triggers;
+    char       departing;              /* 'L'/'R': moving away from this pressed switch */
+    uint32_t   depart_start_ms;
+    char       backoff_from;           /* home-return: the switch we hit */
+    /* faults */
+    uint32_t   faults;
+} motion_safety_t;
+
+void ms_init(motion_safety_t *m, uint32_t now_ms, bool calibrated);
+void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out);
+
+float ms_column_target_cm(int column);          /* logical x of column 1..3, NaN otherwise */
+float ms_raw_to_x(float raw_cm);
+bool  ms_is_moving_state(ms_state_t s);
+const char *ms_state_name(ms_state_t s);
+
+#endif /* MOTION_SAFETY_H */

@@ -10,6 +10,8 @@
 #include "pico/stdlib.h"
 #include "hardware/pwm.h"
 #include "hardware/clocks.h"
+#include "hardware/gpio.h"
+#include "hardware/irq.h"
 
 static uint     s_slice, s_chan;
 static uint16_t s_wrap;
@@ -69,6 +71,23 @@ bool hal_motor_drive(hal_dir_t dir, uint8_t duty_pct)
 
 uint8_t hal_motor_duty(void) { return s_duty; }
 
+static volatile uint64_t s_left_edge_us, s_right_edge_us;
+
+/* Timestamp-only ISR (shared raw handler, coexists with CYW43 and the echo ISR). */
+static void __not_in_flash_func(limits_isr)(void)
+{
+    uint64_t t = time_us_64();
+    uint32_t el = gpio_get_irq_event_mask(PIN_LIMIT_LEFT) & GPIO_IRQ_EDGE_RISE;
+    uint32_t er = gpio_get_irq_event_mask(PIN_LIMIT_RIGHT) & GPIO_IRQ_EDGE_RISE;
+    if (el) { gpio_acknowledge_irq(PIN_LIMIT_LEFT, el);  s_left_edge_us = t; }
+    if (er) { gpio_acknowledge_irq(PIN_LIMIT_RIGHT, er); s_right_edge_us = t; }
+}
+
+uint64_t hal_limit_last_activation_us(char side)
+{
+    return side == 'R' ? s_right_edge_us : s_left_edge_us;   /* 64-bit read: diagnostics only */
+}
+
 void hal_limits_init(void)
 {
     gpio_init(PIN_LIMIT_LEFT);
@@ -77,6 +96,10 @@ void hal_limits_init(void)
     gpio_init(PIN_LIMIT_RIGHT);
     gpio_set_dir(PIN_LIMIT_RIGHT, GPIO_IN);
     gpio_pull_up(PIN_LIMIT_RIGHT);
+    gpio_add_raw_irq_handler_masked((1u << PIN_LIMIT_LEFT) | (1u << PIN_LIMIT_RIGHT), limits_isr);
+    gpio_set_irq_enabled(PIN_LIMIT_LEFT, GPIO_IRQ_EDGE_RISE, true);
+    gpio_set_irq_enabled(PIN_LIMIT_RIGHT, GPIO_IRQ_EDGE_RISE, true);
+    irq_set_enabled(IO_IRQ_BANK0, true);
 }
 
 bool hal_limit_right_raw(void) { return gpio_get(PIN_LIMIT_RIGHT) != 0; }

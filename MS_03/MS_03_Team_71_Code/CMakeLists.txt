@@ -39,17 +39,42 @@ set(T71_HAL
     ${T71}/src/hal/hal_io.c
     ${T71}/src/hal/hal_echo.c)
 
-# ---------------- STAGE A: plain integrated super-loop (no RTOS) ----------------
-add_executable(team71_final ${T71}/src/stage_a_main.c ${T71_LOGIC} ${T71_HAL})
-target_include_directories(team71_final PRIVATE ${T71}/config ${T71}/src/logic ${T71}/src/hal)
-target_link_libraries(team71_final pico_stdlib hardware_pwm hardware_clocks hardware_irq
-                      pico_cyw43_arch_none)
+set(T71_RTOS_LOGIC ${T71_LOGIC}
+    ${T71}/src/logic/rtos_msgs.c
+    ${T71}/src/logic/motion_safety.c)
+set(T71_TASKS
+    ${T71}/src/tasks/rtos_app.c
+    ${T71}/src/tasks/safe_halt.c
+    ${T71}/src/tasks/task_motor.c
+    ${T71}/src/tasks/task_sonar.c
+    ${T71}/src/tasks/task_supervisor.c
+    ${T71}/src/tasks/task_buttons.c
+    ${T71}/src/tasks/task_actuators.c
+    ${T71}/src/tasks/task_camera.c
+    ${T71}/src/tasks/task_diag.c)
 # Our own sources are warning-free (-Werror); SDK sources keep the SDK's flags.
-set_source_files_properties(${T71}/src/stage_a_main.c ${T71_LOGIC} ${T71_HAL}
+set_source_files_properties(${T71}/src/main.c ${T71}/src/stage_a_main.c ${T71_RTOS_LOGIC} ${T71_HAL} ${T71_TASKS}
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
+
+# ================= team71_final: the FreeRTOS game firmware (STAGE B) =================
+add_executable(team71_final ${T71}/src/main.c ${T71_RTOS_LOGIC} ${T71_HAL} ${T71_TASKS})
+target_include_directories(team71_final PRIVATE ${T71}/config ${T71}/src/logic ${T71}/src/hal ${T71}/src/tasks)
+target_link_libraries(team71_final pico_stdlib pico_rand hardware_pwm hardware_clocks hardware_irq
+                      hardware_watchdog FreeRTOS-Kernel FreeRTOS-Kernel-Heap4)
+target_compile_definitions(team71_final PRIVATE
+    PICO_STDIO_USB_STDOUT_TIMEOUT_US=20000)   # a stalled USB host cannot block Diagnostics for 0.5 s
 pico_enable_stdio_usb(team71_final 1)
 pico_enable_stdio_uart(team71_final 0)
 pico_add_extra_outputs(team71_final)
+
+# ---------------- STAGE A (kept for regression): plain integrated super-loop, no RTOS ----------------
+add_executable(team71_stage_a ${T71}/src/stage_a_main.c ${T71_LOGIC} ${T71_HAL})
+target_include_directories(team71_stage_a PRIVATE ${T71}/config ${T71}/src/logic ${T71}/src/hal)
+target_link_libraries(team71_stage_a pico_stdlib hardware_pwm hardware_clocks hardware_irq
+                      pico_cyw43_arch_none)
+pico_enable_stdio_usb(team71_stage_a 1)
+pico_enable_stdio_uart(team71_stage_a 0)
+pico_add_extra_outputs(team71_stage_a)
 
 # ---------------- P1: FreeRTOS smoke test (not the game) ----------------
 add_executable(team71_rtos_smoke ${T71}/src/rtos_smoke_main.c ${T71}/src/tasks/safe_halt.c
