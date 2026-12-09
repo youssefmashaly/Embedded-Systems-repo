@@ -20,6 +20,7 @@ typedef enum {
     CON_WIFI_SAVE, CON_WIFI_SHOW, CON_WIFI_CLEAR, CON_WIFI_TEST,
     CON_LINK_SHOW, CON_LINK_SET,                    /* "link" / "link usb|wifi|both" (num = link_mode_t) */
     CON_PROTO_LINE,                                 /* starts with '{': protocol line from the laptop (USB) */
+    CON_SELFTEST,                                   /* "selftest": read-only report, moves nothing (R4) */
     CON_KIND_COUNT
 } con_kind_t;
 

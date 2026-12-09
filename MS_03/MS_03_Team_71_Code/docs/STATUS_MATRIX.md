@@ -62,6 +62,7 @@ Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9
 | Buttons (debounce, one event per press) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test B |
 | Actuators (slice 7 once, interlock, gated buzzer) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test G. Buzzer gate OFF (type unconfirmed) |
 | Camera link (USB + Wi-Fi TCP, JSON lines, `link usb/wifi/both`) | HOST TESTED (`test_link`, `tools/link_e2e.py` vs Pair C's real backend, simulated camera) · PICO BUILD PASSED · PENDING-HARDWARE | Pair C sign-off of protocol v0.1 still UNCONFIRMED. USB CDC and radio never ran: test H |
+| `selftest` console command (R4, read-only report) | HOST TESTED (`test_selftest`, 38 checks; console parse) · PICO BUILD PASSED · PENDING-HARDWARE | Sends no command to any task. Runbook: docs/HARDWARE_DAY.md |
 | Watchdog (1 s, fed only on fresh heartbeats) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A/J |
 | Halt hooks (stack overflow, malloc fail, assert, creation fail) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | injection build: `TEAM71_INJECT_CREATE_FAIL_TASK` |
 | Diagnostics `rtos` command | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A |

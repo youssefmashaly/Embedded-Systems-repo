@@ -133,6 +133,7 @@ void console_parse(const char *line, con_cmd_t *out)
     if (!w[0]) { out->kind = CON_EMPTY; return; }
     if (!strcmp(w, "help") || !strcmp(w, "?")) { out->kind = CON_HELP; return; }
     if (!strcmp(w, "rtos")) { out->kind = CON_RTOS; return; }
+    if (!strcmp(w, "selftest")) { out->kind = CON_SELFTEST; return; }
     if (!strcmp(w, "b")) { out->kind = CON_BUZZER; return; }
     if (!strcmp(w, "cal")) { parse_cal(p, out); return; }
     if (!strcmp(w, "wifi")) { parse_wifi(p, out); return; }

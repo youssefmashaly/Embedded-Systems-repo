@@ -10,6 +10,8 @@
  *  - USB camera channel (R3): prints the validation_requested lines CameraWiFi queues (qUsbTx), parses
  *    incoming '{' lines (bounded, never blocking) and forwards validation_result to CameraWiFi (qUsbRx);
  *    publishes STATUS_USB_UP (a host has the serial port open). "link usb|wifi|both" selects channels.
+ *  - "selftest" (R4): one PASS/FAIL/NOT VERIFIED report from snapshots this task already reads. It sends
+ *    NO command to any other task (no motor, servo, buzzer, calibration or flash request).
  *  - Hardware watchdog: fed ONLY when every task's heartbeat bit was seen within its limit.
  * USB writes can stall (host not reading): this task is lowest priority, and the stdout timeout
  * is shortened in CMake (PICO_STDIO_USB_STDOUT_TIMEOUT_US) so a stall cannot starve the watchdog.
@@ -28,6 +30,10 @@
 #include "console.h"
 #include "calib.h"
 #include "cal_ctl.h"
+#include "selftest.h"
+
+_Static_assert(ST_TASKS == TASK_COUNT, "selftest task table size");
+_Static_assert(ST_BUTTONS == BTN_COUNT, "selftest button table size");
 
 #define DIAG_FW_NAME "team71-ms3-rtos"
 
@@ -228,6 +234,76 @@ static void print_rtos_table(const motor_status_t *ms, bool have_ms, const sonar
     printf("====\n");
 }
 
+/* R4 selftest: READ-ONLY. Fills the snapshot and prints; sends nothing to any task. */
+static void run_selftest(const uint32_t *hb_last_ms, uint32_t now, bool fed, uint32_t withheld,
+                         const motor_status_t *ms, bool have_ms, const sonar_sample_t *ss, bool have_ss)
+{
+    static st_input_t in;
+    static st_report_t rep;
+    static char faults[160];
+    static const char *const k_btn[BTN_COUNT] = { "COL1", "COL2", "COL3", "DROP", "CONFIRM", "START_OVER" };
+    memset(&in, 0, sizeof in);
+    for (int i = 0; i < TASK_COUNT; i++) {
+        in.task_name[i] = g_task_info[i].name;
+        in.task_exists[i] = g_task[i] != NULL && eTaskGetState(g_task[i]) != eDeleted && eTaskGetState(g_task[i]) != eInvalid;
+        in.hb_age_ms[i] = now - hb_last_ms[i];
+        in.hb_max_age_ms[i] = g_task_info[i].hb_max_age_ms;
+        in.stack_free_words[i] = g_task[i] ? (uint32_t)uxTaskGetStackHighWaterMark(g_task[i]) : 0u;
+        in.stack_words[i] = g_task_info[i].stack_words;
+    }
+    in.heap_free = (uint32_t)xPortGetFreeHeapSize();
+    in.heap_min_ever_free = (uint32_t)xPortGetMinimumEverFreeHeapSize();
+    in.heap_total = (uint32_t)configTOTAL_HEAP_SIZE;
+    in.have_motor = have_ms;
+    if (have_ms) { in.limit_right_high = ms->raw_right != 0; in.limit_left_high = ms->raw_left != 0; }
+    in.have_sonar = have_ss;
+    if (have_ss) {
+        in.sonar_age_ms = (uint32_t)((time_us_64() - ss->timestamp_us) / 1000u);
+        in.sonar_stale_ms = SONAR_STALE_MS;
+        in.sonar_valid = ss->valid != 0;
+        in.sonar_status = us_status_name(ss->status);
+        in.sonar_cm = ss->cm;
+    }
+    for (int i = 0; i < BTN_COUNT; i++) in.button_name[i] = k_btn[i];
+    in.buttons_pressed = hal_buttons_raw_pressed();        /* read-only GPIO level read */
+    in.have_cal = s_have_cal;
+    in.cal_valid = s_cal.valid != 0;
+    in.cal_mode_active = s_cal.mode_active != 0;
+    in.cal_reason = s_cal.reason;
+    net_select_now(&s_net_sel);
+    in.link_mode = link_mode_name(s_net_sel.link_mode);
+    in.wifi_used = s_net_sel.link_mode != LINK_MODE_USB;
+    in.usb_used = s_net_sel.link_mode != LINK_MODE_WIFI;
+    in.wifi_configured = s_net_sel.wifi_ok;
+    in.wifi_reason = s_net_sel.reason;
+    EventBits_t st = xEventGroupGetBits(egStatus);
+    in.wifi_joined = (st & STATUS_WIFI_UP) != 0;
+    in.tcp_up = (st & STATUS_LINK_UP) != 0;
+    in.camlink_state = camlink_state_name((int)g_stats[TASK_CAMERA].state);
+    in.usb_open = (st & STATUS_USB_UP) != 0;
+    in.watchdog_fed_last_cycle = fed;
+    in.watchdog_withheld = withheld;
+    in.gates_closed = (st & STATUS_GATES_CLOSED) != 0;
+    in.buzzer_hw_enabled = hal_buzzer_hw_enabled();
+    in.fault_bits = (uint32_t)xEventGroupGetBits(egFaults);
+    faults[0] = '\0';
+    for (uint32_t b = 1; b && b <= FAULT_ALL_MASK; b <<= 1)
+        if (in.fault_bits & b) {
+            size_t n = strlen(faults);
+            snprintf(faults + n, sizeof faults - n, "%s ", fault_bit_name(b));
+        }
+    in.fault_text = faults;
+    st_evaluate(&in, &rep);
+    memset(&s_net_sel, 0, sizeof s_net_sel);              /* held the Wi-Fi password: wipe */
+
+    printf("==== SELFTEST boot_id=%lu (read-only: no motor, servo, buzzer or flash command is sent) ====\n",
+           (unsigned long)g_boot_id);
+    for (unsigned i = 0; i < rep.n; i++)
+        printf("%-12s %-22s %s\n", st_verdict_name(rep.row[i].verdict), rep.row[i].item, rep.row[i].detail);
+    printf("==== SELFTEST %u PASS, %u FAIL, %u NOT VERIFIED (a PASS here is not HARDWARE VERIFIED) ====\n",
+           rep.pass, rep.fail, rep.not_verified);
+}
+
 static void print_state_json(const sup_status_t *s, const motor_status_t *ms, bool have_ms)
 {
     char dist[16], targ[16];
@@ -308,6 +384,7 @@ void task_diag(void *arg)
     static con_cmd_t cmd;
     uint32_t last_change_seq = 0xFFFFFFFFu, last_state_ms = 0;
     uint32_t wd_withheld = 0;
+    bool wd_fed = false;
 
     for (;;) {
         vTaskDelayUntil(&last, pdMS_TO_TICKS(PERIOD_DIAG_MS));
@@ -323,6 +400,7 @@ void task_diag(void *arg)
             if (now - hb_last_ms[i] > g_task_info[i].hb_max_age_ms) all_fresh = false;
         }
         if (all_fresh) watchdog_update(); else wd_withheld++;
+        wd_fed = all_fresh;
         g_stats[TASK_DIAG].state = wd_withheld;
 
         /* --- logs (bounded per cycle) --- */
@@ -397,10 +475,11 @@ void task_diag(void *arg)
             switch (cmd.kind) {
             case CON_EMPTY: break;
             case CON_HELP:
-                printf("[CMD] commands: rtos | b (buzzer test) | cal help | cal status | cal ... | wifi help | wifi show | wifi ... |"
+                printf("[CMD] commands: rtos | selftest | b (buzzer test) | cal help | cal status | cal ... | wifi help | wifi show | wifi ... |"
                        " link [usb|wifi|both]\n");
                 break;
             case CON_RTOS: print_rtos_table(&ms, have_ms, &ss, have_ss); break;
+            case CON_SELFTEST: run_selftest(hb_last_ms, now, wd_fed, wd_withheld, &ms, have_ms, &ss, have_ss); break;
             case CON_BUZZER: {
                 diag_cmd_t d = { DCMD_TONE_TEST };
                 if (xQueueSend(qDiagCmd, &d, 0) != pdPASS) printf("[CMD] busy\n");

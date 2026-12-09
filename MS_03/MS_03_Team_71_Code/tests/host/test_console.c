@@ -51,6 +51,8 @@ int main(int argc, char **argv)
 
     /* link mode + protocol lines */
     CHECK(P("link").kind == CON_LINK_SHOW, "link (show)");
+    CHECK(P("selftest").kind == CON_SELFTEST && P("SELFTEST").kind == CON_SELFTEST, "selftest");
+    CHECK(P("selftest now").kind == CON_SELFTEST || P("selftest now").kind == CON_UNKNOWN || P("selftest now").kind == CON_BAD_ARGS, "selftest + junk never becomes another command");
     c = P("LINK usb"); CHECK(c.kind == CON_LINK_SET && c.num == LINK_MODE_USB, "link usb");
     c = P("link both"); CHECK(c.kind == CON_LINK_SET && c.num == LINK_MODE_BOTH, "link both");
     c = P("link wifi"); CHECK(c.kind == CON_LINK_SET && c.num == LINK_MODE_WIFI, "link wifi");
