@@ -1,0 +1,3 @@
+# Scripts must keep LF endings or bash/python shebangs break after a Windows checkout
+*.sh text eol=lf
+*.py text eol=lf

@@ -142,17 +142,17 @@ PENDING-HARDWARE.
 | RAM item | Bytes | Source |
 |---|---|---|
 | `.data` | 4,888 | size -A |
-| `.bss` total | 145,708 | size -A |
+| `.bss` total | 145,712 | size -A |
 | ↳ FreeRTOS heap_4 `ucHeap` | 65,536 | nm. Dynamic users: lwIP tcpip thread stack, mboxes and semaphores, cyw43/lwIP objects. **min-ever-free to be read with `rtos`** |
 | ↳ lwIP `PBUF_POOL` / `ram_heap` / TCP PCBs | 24,515 / 8,019 / 823 | nm |
 | ↳ app task stacks (7) | 25,600 | 6400 words |
 | ↳ cyw43 async-context task stack | 4,096 | 1024 words |
 | ↳ timer task / idle stacks | 2,048 / 1,024 | nm |
 | ↳ `cyw43_state` | 2,448 | nm |
-| **Static RAM total** | **150,596 of 270,336 (55.7 %)** | headroom 119,740 B = 44.3 % (≥ 25 % required) |
+| **Static RAM total** | **150,600 of 270,336 (55.7 %)** | headroom 119,736 B = 44.3 % (≥ 25 % required) |
 | newlib heap (malloc) + main/IRQ stacks | from the remaining RAM | the SDK's `__HeapLimit` is placed after `.bss` |
 
-Flash: `.text` 148,592 + `.rodata` 249,056 (the CYW43 firmware blob is most of this) + `.data` 4,888 = 402,536 B of
+Flash: `.text` 148,608 + `.rodata` 249,056 (the CYW43 firmware blob is most of this) + `.data` 4,888 = 402,552 B of
 2 MiB (19 %). UF2: `build/team71_final.uf2` (805,888 B; a UF2 is about twice the binary size).
 
 ## 6. Decisions and why

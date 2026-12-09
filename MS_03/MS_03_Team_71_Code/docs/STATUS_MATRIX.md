@@ -67,7 +67,7 @@ Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9
 | Diagnostics `rtos` command | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A |
 | USB `hello` / `state` JSON stream for Pair C | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | field names from Pair C's v0.1 doc |
 | Ownership / forbidden-call audit | HOST TESTED | `tools/ownership_audit.py` (also checked to fail on an injected violation) |
-| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | `build/team71_final.uf2`. RAM static 150,596 B / 270,336 B (55.7 %) |
+| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | `build/team71_final.uf2`. RAM static 150,600 B / 270,336 B (55.7 %), 0 compiler warnings in a clean build |
 | Build `team71_stage_a`, `team71_rtos_smoke` | PICO BUILD PASSED | |
 | FreeRTOS POSIX simulator / Renode | NOT STARTED | not available on this PC; skipped as allowed by the prompt |
 
