@@ -1,0 +1,58 @@
+/*
+ * actuator_logic.h - PURE logic for the two gates and the tone sequencer (host-tested).
+ *
+ * Gates: CLOSED -> OPENING -(travel estimate)-> OPEN -> CLOSING -(travel estimate)-> CLOSED.
+ * "OPEN"/"CLOSED" are TIME ESTIMATES (SG90 has no position feedback), never measured positions.
+ * Interlock: a gate may only start opening while the OTHER gate is CLOSED (never both open).
+ * The hold time (5 s drop / 3 s reset) is a game rule and lives in the FSM, not here.
+ */
+#ifndef ACTUATOR_LOGIC_H
+#define ACTUATOR_LOGIC_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef enum { ACT_GATE_RESET = 0, ACT_GATE_DROP = 1, ACT_GATE_COUNT } act_gate_t;
+typedef enum { GATE_CLOSED = 0, GATE_OPENING, GATE_OPEN, GATE_CLOSING } gate_pos_t;
+
+typedef enum {
+    ACT_OP_NONE = 0,
+    ACT_OP_OPEN_DROP, ACT_OP_CLOSE_DROP, ACT_OP_OPEN_RESET, ACT_OP_CLOSE_RESET,
+    ACT_OP_TONE,
+    ACT_OP_COUNT
+} act_op_t;
+
+typedef enum { ACT_ACCEPTED = 0, ACT_NOOP, ACT_REFUSED_INTERLOCK, ACT_REFUSED_BAD_OP } act_cmd_result_t;
+
+typedef struct { gate_pos_t pos; uint32_t since_ms; } act_gate_state_t;
+typedef struct { act_gate_state_t g[ACT_GATE_COUNT]; } act_logic_t;
+
+typedef struct { bool set; act_gate_t gate; uint16_t pulse_us; } act_pulse_t;
+typedef struct { bool opened[ACT_GATE_COUNT]; bool closed[ACT_GATE_COUNT]; } act_events_t;
+
+void act_logic_init(act_logic_t *a, uint32_t now_ms);   /* both CLOSED (servo init commands closed) */
+act_cmd_result_t act_logic_command(act_logic_t *a, act_op_t op, uint32_t now_ms, act_pulse_t *pulse);
+void act_logic_update(act_logic_t *a, uint32_t now_ms, act_events_t *ev);
+bool act_logic_both_closed(const act_logic_t *a);
+gate_pos_t act_logic_pos(const act_logic_t *a, act_gate_t g);
+const char *act_op_name(act_op_t op);
+const char *gate_pos_name(gate_pos_t p);
+
+/* ---- Tone sequencer (non-blocking; frequency applied by the Actuators task if the gate is on) ---- */
+typedef enum { TONE_NONE = 0, TONE_WIN, TONE_LOSE, TONE_FAULT, TONE_TEST, TONE_KIND_COUNT } tone_kind_t;
+typedef struct { uint16_t hz; uint16_t ms; } tone_step_t;
+typedef struct {
+    const tone_step_t *steps;
+    uint8_t  n, idx;
+    uint32_t step_start_ms;
+    bool     active;
+    tone_kind_t kind;
+} tone_seq_t;
+
+void tone_seq_init(tone_seq_t *t);
+void tone_seq_start(tone_seq_t *t, tone_kind_t kind, uint32_t now_ms);   /* replaces any running one */
+/* Returns true when the output must change; *hz = new frequency (0 = silent). */
+bool tone_seq_update(tone_seq_t *t, uint32_t now_ms, uint32_t *hz);
+const char *tone_kind_name(tone_kind_t k);
+
+#endif /* ACTUATOR_LOGIC_H */

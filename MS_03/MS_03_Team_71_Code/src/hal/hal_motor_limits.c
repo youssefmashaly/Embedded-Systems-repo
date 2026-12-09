@@ -1,0 +1,83 @@
+/* hal_motor_limits.c - MD10C motor outputs and NC limit inputs.
+ * MD10C truth table: PWM low -> brake/off; PWM high + DIR -> direction.
+ * HARDWARE NOTE (not verified to exist): during reset/boot GP16/GP17 are high-impedance inputs
+ * until this code runs. Fit an external pull-down (e.g. 10 kOhm) on the MD10C PWM line so the
+ * driver sees "off" while the Pico is in reset. Software cannot replace a physical E-stop. */
+#include "hal.h"
+#include "pins.h"
+#include "tuning.h"
+
+#include "pico/stdlib.h"
+#include "hardware/pwm.h"
+#include "hardware/clocks.h"
+
+static uint     s_slice, s_chan;
+static uint16_t s_wrap;
+static hal_dir_t s_dir = HAL_DIR_NONE;
+static uint8_t  s_duty;
+
+void hal_motor_init(void)
+{
+    gpio_init(PIN_MOTOR_DIR);
+    gpio_put(PIN_MOTOR_DIR, 0);
+    gpio_set_dir(PIN_MOTOR_DIR, GPIO_OUT);
+
+    gpio_init(PIN_MOTOR_PWM);              /* plain output LOW first: no glitch */
+    gpio_put(PIN_MOTOR_PWM, 0);
+    gpio_set_dir(PIN_MOTOR_PWM, GPIO_OUT);
+
+    s_slice = pwm_gpio_to_slice_num(PIN_MOTOR_PWM);
+    s_chan  = pwm_gpio_to_channel(PIN_MOTOR_PWM);
+    uint32_t wrap = clock_get_hz(clk_sys) / MOTOR_PWM_FREQ_HZ - 1u;   /* 125 MHz -> 6249 */
+    if (wrap > 65535u) wrap = 65535u;
+    s_wrap = (uint16_t)wrap;
+    pwm_config cfg = pwm_get_default_config();
+    pwm_config_set_clkdiv(&cfg, 1.0f);
+    pwm_config_set_wrap(&cfg, s_wrap);
+    pwm_init(s_slice, &cfg, false);
+    pwm_set_chan_level(s_slice, s_chan, 0);  /* 0 % BEFORE the pin is handed to PWM */
+    gpio_set_function(PIN_MOTOR_PWM, GPIO_FUNC_PWM);
+    pwm_set_enabled(s_slice, true);
+    s_dir = HAL_DIR_NONE;
+    s_duty = 0;
+}
+
+void hal_motor_off(void)
+{
+    pwm_set_chan_level(s_slice, s_chan, 0);
+    s_duty = 0;
+}
+
+bool hal_motor_drive(hal_dir_t dir, uint8_t duty_pct)
+{
+    if (duty_pct == 0 || dir == HAL_DIR_NONE) { hal_motor_off(); return true; }
+    if (duty_pct > MOTOR_MAX_DUTY_PCT) duty_pct = MOTOR_MAX_DUTY_PCT;
+    if (s_duty != 0 && dir != s_dir) {       /* reversal requested while powered: refuse */
+        hal_motor_off();
+        return false;
+    }
+    if (dir != s_dir) {                      /* PWM is 0 here: DIR change is safe */
+        bool right_level = MOTOR_DIR_LEVEL_RIGHT ? true : false;
+        gpio_put(PIN_MOTOR_DIR, dir == HAL_DIR_RIGHT ? right_level : !right_level);
+        s_dir = dir;
+    }
+    uint32_t level = ((uint32_t)s_wrap + 1u) * duty_pct / 100u;
+    pwm_set_chan_level(s_slice, s_chan, (uint16_t)level);
+    s_duty = duty_pct;
+    return true;
+}
+
+uint8_t hal_motor_duty(void) { return s_duty; }
+
+void hal_limits_init(void)
+{
+    gpio_init(PIN_LIMIT_LEFT);
+    gpio_set_dir(PIN_LIMIT_LEFT, GPIO_IN);
+    gpio_pull_up(PIN_LIMIT_LEFT);
+    gpio_init(PIN_LIMIT_RIGHT);
+    gpio_set_dir(PIN_LIMIT_RIGHT, GPIO_IN);
+    gpio_pull_up(PIN_LIMIT_RIGHT);
+}
+
+bool hal_limit_right_raw(void) { return gpio_get(PIN_LIMIT_RIGHT) != 0; }
+bool hal_limit_left_raw(void)  { return gpio_get(PIN_LIMIT_LEFT) != 0; }
