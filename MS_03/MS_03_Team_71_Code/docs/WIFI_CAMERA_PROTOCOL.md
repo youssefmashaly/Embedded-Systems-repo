@@ -1,9 +1,10 @@
 # Pico W ↔ laptop camera link: wire protocol
 
-**Status: UNCONFIRMED.** This is Team 71's proposal for MS3. It reuses the message and field names from Pair C's
-`docs/COMMUNICATION_PROTOCOL.md` (PROPOSAL v0.1, which is itself not yet agreed). Pair C's backend currently talks
-to the Pico over **USB serial only** and has no TCP client or server, so the laptop side of this link does not exist
-yet apart from the test stub (see the open question at the end).
+**Status:** the parts implemented on BOTH sides and host-tested end to end are marked HOST TESTED below (R3,
+`tools/link_e2e.py`). They reuse the message and field names of Pair C's `docs/COMMUNICATION_PROTOCOL.md`, and
+Pair C's backend now has a TCP listener (`--pico-listen`, `backend/pico_listener.py`). What is still
+**UNCONFIRMED** is the team's formal sign-off of Pair C's v0.1 document itself, and everything on real hardware.
+The link runs over USB serial, Wi-Fi TCP or both: see docs/CAMERA_LINK_DECISION.md.
 
 Code: `src/logic/proto.c` (framing, parser, formatter, request bookkeeping; host-tested by `tests/host/test_proto.c`)
 and `src/tasks/task_camera.c` (sockets, Wi-Fi, timeouts; **PENDING-HARDWARE**).
@@ -47,7 +48,8 @@ Laptop test stub: `tools/laptop_camera_stub.py` (**it never looks at a picture**
 |---|---|---|
 | `type` | yes | must be `"validation_result"`, otherwise the line is ignored |
 | `request_id` | yes | integer 1 … 4294967295. Missing, zero, negative, fractional, too big or a string: the line is dropped and counted as garbage |
-| `session_id` | recommended | if present it must equal this boot's session, otherwise the result is ignored as foreign. If absent (Pair C v0.1 has no such field) the open TCP connection identifies the session |
+| `session_id` | recommended | if present it must equal this boot's session, otherwise the result is ignored as foreign. If absent (Pair C v0.1 has no such field; the USB bridge sends none) the request id and the open connection identify the session. Pair C's TCP listener copies it |
+| `boot_id` | optional | if present it must equal this boot's id, otherwise ignored as foreign. Pair C's TCP listener copies it |
 | `result` | yes | exactly `"valid"` → WIN, exactly `"invalid"` → lose signal + reset sequence. **Anything else (missing, `"error"`, `"VALID"`, `true`, …) → CAMERA_ERROR. It can never become a WIN** |
 | `reason` | no | short text, cut to 39 characters, logged only |
 | `wrong_cells` | no | array; only its length is kept (for logs) |
@@ -101,12 +103,13 @@ client written in Python.
 | Framing, parser, stale/timeout/link-loss rules (`proto.c`) | HOST TESTED (`test_proto`, 55 checks) |
 | Stub behaviour | HOST TESTED (`--self-test`, 9 checks) |
 | `task_camera.c` with cyw43/lwIP | PICO BUILD PASSED, **PENDING-HARDWARE** (needs a Pico W, an AP and a laptop) |
-| Agreement with Pair C | **UNCONFIRMED** |
+| Pair C TCP listener (`--pico-listen`) | HOST TESTED (Pair C `tests/test_pico_listener.py`, 15 tests) |
+| Messages of section 2 between firmware `camlink` and Pair C's real backend, USB + TCP, all error cases | HOST TESTED (`tools/link_e2e.py`, 33 checks, simulated camera) |
+| Formal sign-off of Pair C's protocol v0.1 by the team | **UNCONFIRMED** |
 
-## 7. Open question for Pair C / the team
+## 7. USB path (R3)
 
-Pair C's backend reads the Pico over USB serial and expects `validation_result` to come back the same way. The
-MS3 RTOS brief asks for a Wi-Fi link. To make the two meet, either Pair C adds a TCP server that speaks section 2
-(their JSON parser can be reused), or the team agrees to keep validation on USB serial. The firmware currently
-implements the Wi-Fi path only, and validation requests are **not** printed on USB. The USB stream still carries
-`hello` and `state` exactly as in Pair C's document.
+The same `validation_requested` line is also printed on USB (by Diagnostics, the only stdout writer) when the
+`link` mode and the USB state allow it, and a `validation_result` line typed or sent on USB is accepted. Pair C's
+existing `--port COMx` bridge answers it. Mode, routing and the first-answer-wins rule: docs/CAMERA_LINK_DECISION.md.
+The USB stream still carries `hello` and `state` exactly as in Pair C's document.

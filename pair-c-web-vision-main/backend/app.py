@@ -4,6 +4,8 @@ app.py - the laptop web server (FastAPI).
 Start it (from the project folder, venv active):
     python -m backend.app                 -> uses the SIMULATOR (default)
     python -m backend.app --port COM5     -> uses the real Pico on COM5 (close VS Code Serial Monitor first!)
+    add --pico-listen 0.0.0.0:5005        -> ALSO accept the Pico W over Wi-Fi (TCP) for camera checks
+                                             (backend/pico_listener.py; same validator, one check per request)
 
 What it serves:
     GET  /             -> the web pages (frontend/: access code, Welcome/Start, dashboard)
@@ -35,6 +37,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.pico_bridge import PicoBridge, SerialTransport, no_vision_validator
+from backend.pico_listener import PicoListener, SharedValidator, parse_listen
 from backend.sim_pico import SimPico
 from backend.state import MachineStore
 
@@ -115,11 +118,18 @@ class CameraValidator:
 
 
 def create_app(open_transport, source, validator=no_vision_validator, access_code=None,
-               link_name=None, log=None):
+               link_name=None, log=None, pico_listen=None):
     """Build the app. open_transport() makes a new SerialTransport / SimPico (or a test fake).
     validator: no_vision_validator (always error) or a CameraValidator (Phase 4).
     access_code: the team's code (None = not configured -> every login is refused).
-    link_name: "COM5" / "simulator", used in the connection messages. log: e.g. print (terminal)."""
+    link_name: "COM5" / "simulator", used in the connection messages. log: e.g. print (terminal).
+    pico_listen: None, or (host, port) to also run the Wi-Fi TCP listener (R3). Then the validator is
+    shared, so a request that arrives on USB AND Wi-Fi is checked once."""
+    listener = None
+    if pico_listen is not None:
+        if not isinstance(validator, SharedValidator):
+            validator = SharedValidator(validator)
+        listener = PicoListener(validator, pico_listen[0], pico_listen[1], log=log)
     store = MachineStore(source)
     if hasattr(validator, "boot_id_source"):
         validator.boot_id_source = lambda: store.boot_id      # for the log file names
@@ -147,13 +157,18 @@ def create_app(open_transport, source, validator=no_vision_validator, access_cod
     @asynccontextmanager
     async def lifespan(app):
         task = asyncio.ensure_future(bridge.run())
+        if listener is not None:
+            await listener.start()
         yield
+        if listener is not None:
+            await listener.stop()
         bridge.stop()
         task.cancel()
 
     app = FastAPI(title="Pair C dashboard backend", lifespan=lifespan)
     app.state.store = store
     app.state.bridge = bridge
+    app.state.listener = listener
 
     @app.middleware("http")
     async def no_cache(request, call_next):
@@ -244,7 +259,15 @@ def main():
     p.add_argument("--warmup", type=int, default=30, help="camera frames to skip before the check (default 30)")
     p.add_argument("--no-vision", action="store_true",
                    help="do not use the camera: every validation answers error")
+    p.add_argument("--pico-listen", metavar="HOST:PORT",
+                   help="also accept the Pico W over Wi-Fi (TCP), e.g. 0.0.0.0:5005 (allow the port in the firewall)")
     args = p.parse_args()
+    listen = None
+    if args.pico_listen:
+        try:
+            listen = parse_listen(args.pico_listen)
+        except ValueError as e:
+            raise SystemExit("--pico-listen: %s" % e)
 
     if args.no_vision:
         validator = no_vision_validator
@@ -273,12 +296,13 @@ def main():
     if args.port:
         print("Using REAL Pico on %s. Close the VS Code Serial Monitor first." % args.port)
         app = create_app(lambda: SerialTransport(args.port, args.baud), source="pico",
-                         validator=validator, access_code=code, link_name=args.port, log=log_link)
+                         validator=validator, access_code=code, link_name=args.port, log=log_link,
+                         pico_listen=listen)
     else:
         print("Using the SIMULATOR (no Pico). Every value is labelled source=sim.")
         app = create_app(lambda: SimPico(speed=args.sim_speed, garbage_every=args.sim_garbage),
                          source="sim", validator=validator, access_code=code,
-                         link_name="simulator", log=log_link)
+                         link_name="simulator", log=log_link, pico_listen=listen)
 
     import uvicorn
     print("Open http://%s:%d/ in your browser. Stop with Ctrl+C." % (args.host, args.http_port))

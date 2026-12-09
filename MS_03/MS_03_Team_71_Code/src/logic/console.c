@@ -125,6 +125,9 @@ static void parse_wifi(const char *p, con_cmd_t *o)
 void console_parse(const char *line, con_cmd_t *out)
 {
     memset(out, 0, sizeof *out);
+    {   const char *q = skip_ws(line);
+        if (*q == '{') { out->kind = CON_PROTO_LINE; return; }   /* Diagnostics hands it to proto_parse */
+    }
     char w[16];
     const char *p = next_tok(line, w, sizeof w);
     if (!w[0]) { out->kind = CON_EMPTY; return; }
@@ -133,6 +136,16 @@ void console_parse(const char *line, con_cmd_t *out)
     if (!strcmp(w, "b")) { out->kind = CON_BUZZER; return; }
     if (!strcmp(w, "cal")) { parse_cal(p, out); return; }
     if (!strcmp(w, "wifi")) { parse_wifi(p, out); return; }
+    if (!strcmp(w, "link")) {
+        char m[16];
+        p = next_tok(p, m, sizeof m);
+        if (!m[0]) { out->kind = CON_LINK_SHOW; return; }
+        int v = link_mode_parse(m);
+        if (v < 0) { bad(out, "usage: link usb|wifi|both"); return; }
+        out->kind = CON_LINK_SET;
+        out->num = (uint32_t)v;
+        return;
+    }
     out->kind = CON_UNKNOWN;
     snprintf(out->err, sizeof out->err, "unknown command '%.20s' (try: help)", w);
 }

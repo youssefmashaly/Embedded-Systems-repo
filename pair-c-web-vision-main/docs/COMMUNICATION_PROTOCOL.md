@@ -12,6 +12,15 @@ Nothing here is final until Pair B confirms it. All example values are ILLUSTRAT
 - Only ONE program can open the COM port at a time: close the VS Code Serial Monitor before starting the backend.
 - Pair B builds JSON with `snprintf` (no JSON library needed). Distances that are invalid are `null`.
 
+### 1.1 Optional second channel: Wi-Fi TCP (added 2026-12-09, Team 71 MS3 R3)
+- Only for camera validation. `python -m backend.app --pico-listen 0.0.0.0:5005` also opens a TCP listener
+  (`backend/pico_listener.py`); the Pico W connects to it as a client. Same framing: one JSON object per line, 512 B max.
+- On TCP the Pico sends `hello` and `validation_requested` (with an extra `session_id`, ignored on USB). The listener
+  answers `validation_result` and also copies `session_id`, `boot_id` and `reason`.
+- USB and TCP share ONE validator (`SharedValidator`): a request seen on both channels runs the camera check once and
+  both channels get the same answer. The Pico takes the first valid answer and ignores the other.
+- Status: host-tested only (pytest + Team 71's `tools/link_e2e.py`, simulated camera). Real Pico W / network: NOT VERIFIED.
+
 ## 2. Pico -> laptop
 
 ### 2.1 `hello` (once at every boot)

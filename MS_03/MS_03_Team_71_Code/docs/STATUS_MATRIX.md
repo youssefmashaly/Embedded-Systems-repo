@@ -31,7 +31,7 @@ Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9
 | T3 SupervisorFSM (prio 4, 10 ms) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_fsm*`, `test_e2e` (fake queues). Test F/H |
 | T4 Buttons (prio 3, 10 ms) | HOST TESTED (debounce) · PICO BUILD PASSED · PENDING-HARDWARE | `test_debounce`. Test B |
 | T5 Actuators (prio 3, 10 ms) | HOST TESTED (gate machine, interlock, tones) · PICO BUILD PASSED · PENDING-HARDWARE | `test_actuators`, `test_e2e`. "Done" is a travel-time **estimate**, not a measurement. Test F/G |
-| T6 CameraWiFi (prio 2, event-driven) | HOST TESTED (protocol/camlink) · PICO BUILD PASSED · PENDING-HARDWARE | `test_proto`. Sockets and cyw43 never ran: test H |
+| T6 CameraWiFi (prio 2, event-driven) | HOST TESTED (protocol/camlink) · PICO BUILD PASSED · PENDING-HARDWARE | `test_proto`, `test_link`, `link_e2e`. Sockets, cyw43 and USB CDC never ran: test H |
 | T7 Diagnostics (prio 1, 250 ms) | PICO BUILD PASSED · PENDING-HARDWARE | output format reviewed only. Test A |
 
 ## Queues, notifications, event groups (all static, creation checked)
@@ -61,7 +61,7 @@ Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9
 | Reversal dead-time 350 ms | HOST TESTED · PENDING-HARDWARE | scope GP16/GP17 |
 | Buttons (debounce, one event per press) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test B |
 | Actuators (slice 7 once, interlock, gated buzzer) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test G. Buzzer gate OFF (type unconfirmed) |
-| Camera link (Wi-Fi TCP + JSON lines) | HOST TESTED (parser/rules) · PICO BUILD PASSED · PENDING-HARDWARE · protocol **UNCONFIRMED** | Pair C has no TCP server yet. test H |
+| Camera link (USB + Wi-Fi TCP, JSON lines, `link usb/wifi/both`) | HOST TESTED (`test_link`, `tools/link_e2e.py` vs Pair C's real backend, simulated camera) · PICO BUILD PASSED · PENDING-HARDWARE | Pair C sign-off of protocol v0.1 still UNCONFIRMED. USB CDC and radio never ran: test H |
 | Watchdog (1 s, fed only on fresh heartbeats) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A/J |
 | Halt hooks (stack overflow, malloc fail, assert, creation fail) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | injection build: `TEAM71_INJECT_CREATE_FAIL_TASK` |
 | Diagnostics `rtos` command | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A |

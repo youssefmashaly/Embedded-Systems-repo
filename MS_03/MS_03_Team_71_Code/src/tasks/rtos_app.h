@@ -30,7 +30,8 @@
 
 extern QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qActuatorEvt,
                      qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
-                     qCalCmd, qCalReply, qCalStatus, qStoreReq, qStoreRes, qCamCtl, qWifiTest;
+                     qCalCmd, qCalReply, qCalStatus, qStoreReq, qStoreRes, qCamCtl, qWifiTest,
+                     qUsbTx, qUsbRx;
 extern EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 extern TaskHandle_t g_task[TASK_COUNT];
 extern uint32_t g_boot_id;   /* written once before the scheduler */

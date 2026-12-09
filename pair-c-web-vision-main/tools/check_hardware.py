@@ -5,6 +5,7 @@ check_hardware.py - "is the real hardware connected and working?" report for the
     python -m tools.check_hardware --port COM5     # use this port
     python -m tools.check_hardware --no-camera     # skip the camera check
     python -m tools.check_hardware --listen 15     # listen longer (seconds)
+    python -m tools.check_hardware --pico-listen 0.0.0.0:5005   # also: is the Wi-Fi TCP listener reachable?
 
 It only LISTENS to what the Pico sends and opens the camera once. It sends nothing to the Pico, moves nothing.
 Every line of the report is PASS, FAIL or NOT VERIFIED, backed by what was actually received. It cannot prove that
@@ -96,6 +97,21 @@ def check_camera(index, warmup):
             % (frame.shape[1], frame.shape[0], int(frame.mean())))
 
 
+def check_tcp_listener(spec, timeout_s=2.0):
+    """(status, check, detail) for the Wi-Fi camera listener (backend --pico-listen HOST:PORT).
+    Only opens and closes a TCP connection from this laptop: it proves the backend is listening, not that
+    the Pico can reach it (firewall / client isolation on the Wi-Fi are checked by the Pico's 'wifi test')."""
+    from backend.pico_listener import check_listener_reachable, parse_listen
+    try:
+        host, port = parse_listen(spec)
+    except ValueError as e:
+        return (FAIL, "Wi-Fi camera listener", "--pico-listen %s: %s" % (spec, e))
+    ok, detail = check_listener_reachable(host, port, timeout_s)
+    if ok:
+        detail += " (from this laptop; the Pico side: run 'wifi test' on its console)"
+    return (PASS if ok else FAIL, "Wi-Fi camera listener", detail)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Hardware connection report (listen-only).")
     ap.add_argument("--port", default="auto", help="COM port or 'auto' (default)")
@@ -104,6 +120,8 @@ def main():
     ap.add_argument("--camera", type=int, default=0)
     ap.add_argument("--warmup", type=int, default=30)
     ap.add_argument("--no-camera", action="store_true")
+    ap.add_argument("--pico-listen", metavar="HOST:PORT",
+                    help="also check that the backend's Wi-Fi listener accepts connections, e.g. 0.0.0.0:5005")
     args = ap.parse_args()
 
     from backend.ports import find_pico_port, list_serial_ports
@@ -122,6 +140,10 @@ def main():
             rows.append((FAIL, "Open %s" % port, "%s (port busy? close the Serial Monitor / other dashboard)" % e))
     if not args.no_camera:
         rows.append(check_camera(args.camera, args.warmup))
+    if args.pico_listen:
+        rows.append(check_tcp_listener(args.pico_listen))
+    else:
+        rows.append((NV, "Wi-Fi camera listener", "not checked (add --pico-listen HOST:PORT)"))
 
     print("\n%-13s %-48s %s" % ("RESULT", "CHECK", "DETAIL"))
     for status, name, detail in rows:

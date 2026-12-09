@@ -60,8 +60,11 @@ The laptop must be listening before the Pico tries to connect. The Pico retries 
   python tools/laptop_camera_stub.py --port 5005 --mode valid
   ```
   Other modes: `invalid`, `error`, `delayed`, `no-answer`, `stale-id`, `garbage`, `close`.
-- Real camera: Pair C's backend in TCP-listener mode. See docs/CAMERA_LINK_DECISION.md for the exact command
-  once R3 is in.
+- Real camera: Pair C's backend in TCP-listener mode (in pair-c-web-vision-main, with its .venv active):
+  ```
+  python -m backend.app --pico-listen 0.0.0.0:5005
+  ```
+  Add `--port COM5` to also serve the USB channel. Details: docs/CAMERA_LINK_DECISION.md.
 
 ## 4. Provision the Pico (USB console)
 

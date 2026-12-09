@@ -42,4 +42,8 @@ team71_host_test(test_calib     test_calib.c     calib.c store_rec.c)
 team71_host_test(test_cal_ctl   test_cal_ctl.c   cal_ctl.c motor_ctl.c motion_safety.c rtos_msgs.c calib.c store_rec.c)
 team71_host_test(test_console   test_console.c   console.c calib.c store_rec.c netcfg.c)
 team71_host_test(test_netcfg    test_netcfg.c    netcfg.c store_rec.c proto.c rtos_msgs.c)
+team71_host_test(test_link      test_link.c      proto.c rtos_msgs.c console.c netcfg.c calib.c store_rec.c)
 team71_host_test(test_proto     test_proto.c     proto.c rtos_msgs.c)
+
+# Not a test: the firmware camlink logic behind a line interface for tools/link_e2e.py (R3.5, Pair C backend).
+add_executable(camlink_cli ${CMAKE_CURRENT_LIST_DIR}/camlink_cli.c ${LOGIC}/proto.c ${LOGIC}/rtos_msgs.c ${LOGIC}/netcfg.c ${LOGIC}/store_rec.c)

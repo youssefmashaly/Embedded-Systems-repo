@@ -10,7 +10,7 @@
 #include "cal_ctl.h"
 #include "netcfg.h"
 
-#define CONSOLE_LINE_MAX 128
+#define CONSOLE_LINE_MAX 192   /* also carries Pair C validation_result lines on USB */
 
 typedef enum {
     CON_EMPTY = 0, CON_UNKNOWN, CON_BAD_ARGS, CON_TOO_LONG,
@@ -18,6 +18,8 @@ typedef enum {
     CON_CAL_HELP, CON_CAL_STATUS, CON_CAL_CMD,      /* CON_CAL_CMD -> qCalCmd (MotorSafetyMotion) */
     CON_WIFI_HELP, CON_WIFI_SET_SSID, CON_WIFI_SET_PASS, CON_WIFI_SET_HOST, CON_WIFI_SET_PORT,
     CON_WIFI_SAVE, CON_WIFI_SHOW, CON_WIFI_CLEAR, CON_WIFI_TEST,
+    CON_LINK_SHOW, CON_LINK_SET,                    /* "link" / "link usb|wifi|both" (num = link_mode_t) */
+    CON_PROTO_LINE,                                 /* starts with '{': protocol line from the laptop (USB) */
     CON_KIND_COUNT
 } con_kind_t;
 

@@ -106,6 +106,7 @@ typedef struct { uint8_t src; uint8_t code; int16_t a; int32_t b; uint32_t t_ms;
 #define STATUS_GATES_CLOSED    (1u << 0)   /* set by Actuators when both gates CLOSED (estimate) */
 #define STATUS_WIFI_UP         (1u << 1)
 #define STATUS_LINK_UP         (1u << 2)   /* TCP to laptop connected */
+#define STATUS_USB_UP          (1u << 3)   /* a host has the USB serial port open (Diagnostics) */
 
 const char *fault_bit_name(uint32_t bit);   /* rtos_msgs.c */
 const char *mevt_name(uint8_t kind);

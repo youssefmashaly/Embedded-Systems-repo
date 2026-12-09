@@ -2,7 +2,13 @@
  * task_camera.c - CameraWiFi task (priority 2): the Pico's only network code.
  *
  * Owns: the cyw43 radio (via pico_cyw43_arch_lwip_sys_freertos), one TCP client socket to the laptop,
- *       egStatus STATUS_WIFI_UP / STATUS_LINK_UP, qCameraReq (consumer), qCameraResult (producer).
+ *       egStatus STATUS_WIFI_UP / STATUS_LINK_UP, qCameraReq (consumer), qCameraResult (producer), and the
+ *       camlink bookkeeping for BOTH camera channels (R3):
+ *         USB : the request line goes to Diagnostics (qUsbTx), which is the only stdout writer; answers come
+ *               back parsed from Diagnostics (qUsbRx). Works with zero Wi-Fi setup.
+ *         WiFi: TCP client, same line format and ids.
+ *       "link usb|wifi|both" (flash record, default both) selects the channels. The FSM sees ONE result
+ *       stream: the first valid answer wins (camlink_accept, host-tested in test_link).
  * Never touches the motor, servos, limits or the sonar, and never prints (Diagnostics prints).
  *
  * Bounding rules (prompt section 6.6 / 7): every wait is bounded and at most CAM_SLICE_MS long, and the
@@ -67,6 +73,55 @@ static void set_state(camlink_state_t st, int32_t detail)
     else                  xEventGroupClearBits(egStatus, STATUS_LINK_UP);
 }
 
+static bool send_all(const char *buf, int len);
+static usb_line_t s_usb_line;
+static bool usb_up(void) { return (xEventGroupGetBits(egStatus) & STATUS_USB_UP) != 0; }
+
+static void post(const cam_result_t *r);
+enum { SVC_OK = 0, SVC_TCP_FAILED, SVC_WIFI_TIMEOUT };
+
+/* Called from EVERY wait loop of this task, so USB keeps working whatever Wi-Fi is doing.
+ * Routes new requests to the live channels, takes USB answers, notices a closed USB port and the
+ * validation timeout. wifi_up: a TCP session is up (requests may go to the socket). */
+static int service(bool wifi_up, uint32_t block_ms)
+{
+    int rc = SVC_OK;
+    cam_req_t rq; cam_result_t r;
+    TickType_t wait = pdMS_TO_TICKS(block_ms);
+    while (xQueueReceive(qCameraReq, &rq, wait) == pdPASS) {
+        wait = 0;
+        uint8_t mask = camlink_route(s_cfg.link_mode, usb_up(), wifi_up);
+        if (camlink_start(&s_link, &rq, now_ms(), mask, &r)) { post(&r); continue; }   /* no channel: ERROR now */
+        if (mask & CH_USB) {
+            int n = proto_format_request(s_usb_line.s, sizeof s_usb_line.s, rq.request_id, rq.session_id, g_boot_id);
+            if (n < 0 || xQueueSend(qUsbTx, &s_usb_line, 0) != pdPASS) {
+                g_stats[TASK_CAMERA].q_drops++;
+                if (camlink_channel_lost(&s_link, CH_USB, "USB print queue full", &r)) post(&r);
+            }
+        }
+        if (mask & CH_WIFI) {
+            int n = proto_format_request(s_tx, sizeof s_tx, rq.request_id, rq.session_id, g_boot_id);
+            if (n < 0 || !send_all(s_tx, n)) {
+                if (camlink_channel_lost(&s_link, CH_WIFI, "send request failed", &r)) post(&r);
+                rc = SVC_TCP_FAILED;
+            }
+        }
+    }
+    usb_rx_t u;
+    while (xQueueReceive(qUsbRx, &u, 0) == pdPASS)
+        if (camlink_accept(&s_link, CH_USB, (proto_status_t)u.st, &u.r, g_boot_id, &r)) post(&r);
+    if (s_link.pending && (s_link.live_mask & CH_USB) && !usb_up())
+        if (camlink_channel_lost(&s_link, CH_USB, "USB serial closed", &r)) post(&r);
+    if (s_link.pending && (s_link.live_mask & CH_WIFI) && !wifi_up)
+        if (camlink_channel_lost(&s_link, CH_WIFI, "wifi link lost", &r)) post(&r);
+    uint8_t sent = s_link.sent_mask;
+    if (camlink_check_timeout(&s_link, now_ms(), &r)) {
+        post(&r);
+        if ((sent & CH_WIFI) && rc == SVC_OK) rc = SVC_WIFI_TIMEOUT;
+    }
+    return rc;
+}
+
 static void post(const cam_result_t *r)
 {
     if (xQueueSend(qCameraResult, r, 0) != pdPASS) {
@@ -77,9 +132,9 @@ static void post(const cam_result_t *r)
     app_log(TASK_CAMERA, LOG_CAM, r->result, (int32_t)r->request_id);
 }
 
-/* Fail every request that arrives while there is no link, so the player sees CAMERA_ERROR at once
- * instead of waiting VALIDATION_TIMEOUT_MS. Waits at most `ms` in CAM_SLICE_MS slices. */
-static void wait_without_link(uint32_t ms, const char *why)
+/* Wait at most `ms` (no Wi-Fi session) in CAM_SLICE_MS slices: requests still go out on USB if it is
+ * open, otherwise they get CAMERA_ERROR at once instead of waiting VALIDATION_TIMEOUT_MS. */
+static void wait_without_link(uint32_t ms)
 {
     uint32_t start = now_ms();
     for (;;) {
@@ -87,12 +142,7 @@ static void wait_without_link(uint32_t ms, const char *why)
         uint32_t spent = now_ms() - start;
         if (spent >= ms || ctl_pending()) return;
         uint32_t slice = ms - spent < CAM_SLICE_MS ? ms - spent : CAM_SLICE_MS;
-        cam_req_t rq;
-        if (xQueueReceive(qCameraReq, &rq, pdMS_TO_TICKS(slice)) == pdPASS) {
-            cam_result_t r;
-            camlink_on_request(&s_link, &rq, now_ms());
-            if (camlink_fail_pending(&s_link, why, &r)) post(&r);
-        }
+        (void)service(false, slice);
     }
 }
 
@@ -125,7 +175,7 @@ static bool wifi_connect(void)
             set_state(CAMLINK_WIFI_FAILED, st);
             return false;
         }
-        wait_without_link(CAM_SLICE_MS * 4, "wifi connecting");
+        wait_without_link(CAM_SLICE_MS * 4);
     }
     set_state(CAMLINK_WIFI_FAILED, -1);    /* -1 = join timeout */
     return false;
@@ -160,11 +210,7 @@ static bool tcp_connect(void)
     uint32_t start = now_ms();
     while (now_ms() - start < CAMERA_TCP_CONNECT_TIMEOUT_MS) {
         app_heartbeat(TASK_CAMERA);
-        cam_req_t rq; cam_result_t r;
-        if (xQueueReceive(qCameraReq, &rq, 0) == pdPASS) {           /* nobody to ask yet */
-            camlink_on_request(&s_link, &rq, now_ms());
-            if (camlink_fail_pending(&s_link, "laptop not connected", &r)) post(&r);
-        }
+        (void)service(false, 0);                                      /* USB keeps working meanwhile */
         fd_set w; FD_ZERO(&w); FD_SET(s_sock, &w);
         struct timeval tv = { 0, (long)CAM_SLICE_MS * 1000 };
         int n = lwip_select(s_sock + 1, NULL, &w, NULL, &tv);
@@ -212,18 +258,13 @@ static const char *run_session(void)
 
     for (;;) {
         app_heartbeat(TASK_CAMERA);
-        cam_req_t rq; cam_result_t r;
+        cam_result_t r;
         if (ctl_pending()) return s_reload ? "configuration reloaded" : "wifi test requested";
+        if (s_cfg.link_mode == LINK_MODE_USB) return "link mode changed to usb";
 
-        while (xQueueReceive(qCameraReq, &rq, 0) == pdPASS) {
-            camlink_on_request(&s_link, &rq, now_ms());
-            n = proto_format_request(s_tx, sizeof s_tx, rq.request_id, rq.session_id, g_boot_id);
-            if (n < 0 || !send_all(s_tx, n)) return "send request failed";
-        }
-        if (camlink_check_timeout(&s_link, now_ms(), &r)) {
-            post(&r);
-            return "laptop silent (validation timeout)";   /* half-open connection suspected: reconnect */
-        }
+        int sv = service(true, 0);
+        if (sv == SVC_TCP_FAILED) return "send request failed";
+        if (sv == SVC_WIFI_TIMEOUT) return "laptop silent (validation timeout)";   /* half-open suspected: reconnect */
         if (now_ms() - last_wifi_check >= CAM_WIFI_CHECK_MS) {
             last_wifi_check = now_ms();
             if (!wifi_is_up()) { xEventGroupClearBits(egStatus, STATUS_WIFI_UP); return "wifi lost"; }
@@ -299,16 +340,12 @@ static int scan_cb(void *env, const cyw43_ev_scan_result_t *r)      /* runs in t
     return 0;
 }
 
-static void wait_slices(uint32_t ms)  /* bounded wait that keeps the heartbeat and fails requests */
+static void wait_slices(uint32_t ms)  /* bounded wait; USB requests keep being served */
 {
     uint32_t start = now_ms();
     while (now_ms() - start < ms) {
         app_heartbeat(TASK_CAMERA);
-        cam_req_t rq; cam_result_t r;
-        if (xQueueReceive(qCameraReq, &rq, pdMS_TO_TICKS(CAM_SLICE_MS)) == pdPASS) {
-            camlink_on_request(&s_link, &rq, now_ms());
-            if (camlink_fail_pending(&s_link, "wifi test running", &r)) post(&r);
-        }
+        (void)service(false, CAM_SLICE_MS);
     }
 }
 
@@ -398,33 +435,39 @@ void task_camera(void *arg)
         if (s_test) {
             s_test = false;
             cam_result_t r;
-            if (camlink_fail_pending(&s_link, "wifi test running", &r)) post(&r);
+            if (camlink_channel_lost(&s_link, CH_WIFI, "wifi test running", &r)) post(&r);
             run_wifi_test();
             set_state(CAMLINK_LOST, 0);
             continue;
         }
+        if (s_cfg.link_mode == LINK_MODE_USB) {        /* "link usb": Wi-Fi deliberately off */
+            if (xEventGroupGetBits(egStatus) & STATUS_WIFI_UP) wifi_leave();
+            set_state(CAMLINK_WIFI_OFF, 0);
+            wait_without_link(1000);
+            continue;
+        }
         if (!WIFI_CONFIGURED) {
             set_state(CAMLINK_NOT_CONFIGURED, 0);
-            wait_without_link(1000, "wifi not configured");
+            wait_without_link(1000);
             continue;
         }
         if (!radio_init()) {
             set_state(CAMLINK_INIT_FAILED, s_radio_rc);
-            wait_without_link(1000, "wifi chip init failed");
+            wait_without_link(1000);
             continue;
         }
         if (!wifi_is_up()) {
             xEventGroupClearBits(egStatus, STATUS_WIFI_UP);
-            if (!wifi_connect()) { wait_without_link(camlink_backoff_next(&s_link), "wifi down"); continue; }
+            if (!wifi_connect()) { wait_without_link(camlink_backoff_next(&s_link)); continue; }
         }
-        if (!tcp_connect()) { wait_without_link(camlink_backoff_next(&s_link), "laptop unreachable"); continue; }
+        if (!tcp_connect()) { wait_without_link(camlink_backoff_next(&s_link)); continue; }
         camlink_backoff_reset(&s_link);
         const char *why = run_session();
         cam_result_t r;
-        if (camlink_fail_pending(&s_link, why, &r)) post(&r);
+        if (camlink_channel_lost(&s_link, CH_WIFI, why, &r)) post(&r);   /* USB may still answer */
         close_socket();
         set_state(CAMLINK_LOST, 0);
         app_log(TASK_CAMERA, LOG_WIFI, CAMLINK_LOST, s_link.link_errors);
-        if (!ctl_pending()) wait_without_link(camlink_backoff_next(&s_link), why);
+        if (!ctl_pending()) wait_without_link(camlink_backoff_next(&s_link));
     }
 }

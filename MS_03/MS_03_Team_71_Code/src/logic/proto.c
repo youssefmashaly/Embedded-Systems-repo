@@ -184,15 +184,16 @@ proto_status_t proto_parse_validation_result(const char *line, proto_result_t *r
         if (strcmp(key, "type") == 0) {
             if (!parse_string(&p, type, sizeof type)) return PROTO_BAD_JSON;
             have_type = true;
-        } else if (strcmp(key, "request_id") == 0 || strcmp(key, "session_id") == 0) {
+        } else if (strcmp(key, "request_id") == 0 || strcmp(key, "session_id") == 0 || strcmp(key, "boot_id") == 0) {
             uint32_t v = 0; bool ok = false;
             if (*p == '"' || *p == '{' || *p == '[' || *p == 't' || *p == 'f' || *p == 'n') {
                 if (!skip_value(&p, 1, NULL)) return PROTO_BAD_JSON;   /* wrong JSON type: not a usable id */
             } else if (!parse_number(&p, &v, &ok)) {
                 return PROTO_BAD_JSON;
             }
-            if (key[0] == 'r') { have_rid = true; rid_ok = ok && v != 0; r->request_id = rid_ok ? v : 0; }
-            else               { r->has_session = ok; r->session_id = ok ? v : 0; }
+            if (key[0] == 'r')      { have_rid = true; rid_ok = ok && v != 0; r->request_id = rid_ok ? v : 0; }
+            else if (key[0] == 's') { r->has_session = ok; r->session_id = ok ? v : 0; }
+            else                    { r->has_boot = ok; r->boot_id = ok ? v : 0; }
         } else if (strcmp(key, "result") == 0) {
             if (*p == '"') {
                 if (!parse_string(&p, result, sizeof result)) return PROTO_BAD_JSON;
@@ -272,7 +273,18 @@ void camlink_on_request(camlink_t *c, const cam_req_t *r, uint32_t now_ms)
     c->req_id = r->request_id;
     c->session_id = r->session_id;
     c->sent_ms = now_ms;
+    c->sent_mask = c->live_mask = CH_ALL;
 }
+
+uint8_t camlink_route(int mode, bool usb_up, bool wifi_up)
+{
+    uint8_t m = 0;
+    if ((mode == LINK_MODE_BOTH || mode == LINK_MODE_USB) && usb_up) m |= CH_USB;
+    if ((mode == LINK_MODE_BOTH || mode == LINK_MODE_WIFI) && wifi_up) m |= CH_WIFI;
+    return m;
+}
+
+static int ch_index(uint8_t ch) { return ch == CH_WIFI ? 1 : 0; }
 
 static void make_result(cam_result_t *out, uint32_t req, uint32_t session, uint8_t kind, const char *why)
 {
@@ -285,20 +297,56 @@ static void make_result(cam_result_t *out, uint32_t req, uint32_t session, uint8
     out->reason[i] = '\0';
 }
 
+bool camlink_start(camlink_t *c, const cam_req_t *r, uint32_t now_ms, uint8_t mask, cam_result_t *err)
+{
+    camlink_on_request(c, r, now_ms);
+    c->sent_mask = c->live_mask = (uint8_t)(mask & CH_ALL);
+    if (c->sent_mask == 0) {
+        c->pending = false;
+        c->no_channel++;
+        c->link_errors++;
+        make_result(err, r->request_id, r->session_id, CAM_ERROR, "no camera link (USB closed, Wi-Fi down)");
+        return true;
+    }
+    for (int i = 0; i < CH_COUNT; i++) if (c->sent_mask & (1u << i)) c->ch_sent[i]++;
+    return false;
+}
+
+bool camlink_accept(camlink_t *c, uint8_t ch, proto_status_t st, const proto_result_t *r, uint32_t my_session,
+                    cam_result_t *out)
+{
+    int k = ch_index(ch);
+    if (st == PROTO_NOT_JSON || st == PROTO_OTHER_TYPE) return false;     /* debug / other messages */
+    if (st != PROTO_OK) { c->garbage++; c->ch_garbage[k]++; c->last_bad = st; return false; }
+    bool same_session = (!r->has_session || r->session_id == my_session) && (!r->has_boot || r->boot_id == my_session);
+    if (c->pending && r->request_id == c->req_id && same_session && (c->sent_mask & ch)) {
+        c->pending = false;
+        c->answered++;
+        c->ch_answered[k]++;
+        c->last_done_req = r->request_id;
+        c->last_answer_ch = ch;
+        make_result(out, r->request_id, my_session, r->result, r->reason);
+        return true;
+    }
+    c->stale++;                                                           /* old, duplicate or foreign */
+    c->ch_ignored[k]++;
+    if (same_session && r->request_id == c->last_done_req && c->last_done_req != 0) c->duplicates++;
+    return false;
+}
+
 bool camlink_on_line(camlink_t *c, const char *line, uint32_t my_session, cam_result_t *out)
 {
     proto_result_t r;
     proto_status_t st = proto_parse_validation_result(line, &r);
-    if (st == PROTO_NOT_JSON || st == PROTO_OTHER_TYPE) return false;     /* debug / other messages */
-    if (st != PROTO_OK) { c->garbage++; c->last_bad = st; return false; }
-    if (!c->pending || r.request_id != c->req_id || (r.has_session && r.session_id != my_session)) {
-        c->stale++;                                                       /* old, duplicate or foreign */
-        return false;
-    }
-    c->pending = false;
-    c->answered++;
-    make_result(out, r.request_id, my_session, r.result, r.reason);
-    return true;
+    return camlink_accept(c, CH_WIFI, st, &r, my_session, out);
+}
+
+bool camlink_channel_lost(camlink_t *c, uint8_t ch, const char *why, cam_result_t *out)
+{
+    if (!c->pending || !(c->live_mask & ch)) return false;
+    c->live_mask &= (uint8_t)~ch;
+    if (c->live_mask != 0) return false;           /* the other channel can still answer */
+    return camlink_fail_pending(c, why, out);
 }
 
 bool camlink_check_timeout(camlink_t *c, uint32_t now_ms, cam_result_t *out)
@@ -332,7 +380,7 @@ const char *camlink_state_name(int s)
 {
     static const char *const n[CAMLINK_STATE_COUNT] = {
         "NOT_CONFIGURED", "INIT_FAILED", "WIFI_CONNECTING", "WIFI_FAILED",
-        "TCP_CONNECTING", "TCP_FAILED", "UP", "LOST"
+        "TCP_CONNECTING", "TCP_FAILED", "UP", "LOST", "WIFI_OFF(link usb)"
     };
     return (s >= 0 && s < CAMLINK_STATE_COUNT) ? n[s] : "?";
 }

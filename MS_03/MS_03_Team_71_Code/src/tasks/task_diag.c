@@ -7,6 +7,9 @@
  *    "cal ..." (calibration: forwarded to MotorSafetyMotion through qCalCmd; this task only prints),
  *    "wifi ..." (Wi-Fi provisioning: this task keeps the draft; MotorSafetyMotion writes the flash record;
  *    CameraWiFi reloads it). The Wi-Fi password is NEVER printed and never sent to qLog.
+ *  - USB camera channel (R3): prints the validation_requested lines CameraWiFi queues (qUsbTx), parses
+ *    incoming '{' lines (bounded, never blocking) and forwards validation_result to CameraWiFi (qUsbRx);
+ *    publishes STATUS_USB_UP (a host has the serial port open). "link usb|wifi|both" selects channels.
  *  - Hardware watchdog: fed ONLY when every task's heartbeat bit was seen within its limit.
  * USB writes can stall (host not reading): this task is lowest priority, and the stdout timeout
  * is shortened in CMake (PICO_STDIO_USB_STDOUT_TIMEOUT_US) so a stall cannot starve the watchdog.
@@ -108,11 +111,15 @@ static void print_wifi_show(void)
            (unsigned)!!(st & STATUS_LINK_UP), net_compiled_cfg() ? "present" : "absent (WIFI_CONFIGURED=0)");
 }
 
-static void send_store(uint8_t kind)
+static uint32_t s_usb_rx_drops, s_usb_rx_lines;
+
+static void send_store(uint8_t kind, bool check_wifi)
 {
     memset(&s_store, 0, sizeof s_store);
     s_store.kind = kind;
-    if (kind == STORE_NET_SAVE) {
+    if (kind == STORE_NET_SAVE && !check_wifi) {
+        s_store.len = (uint8_t)netcfg_encode(&s_net_draft, 1, s_store.rec, sizeof s_store.rec);
+    } else if (kind == STORE_NET_SAVE) {
         char why[64];
         if (!netcfg_wifi_valid(&s_net_draft, why, sizeof why)) { printf("[WIFI] ERR save refused: %s\n", why); return; }
         s_store.len = (uint8_t)netcfg_encode(&s_net_draft, 1, s_store.rec, sizeof s_store.rec);
@@ -211,10 +218,13 @@ static void print_rtos_table(const motor_status_t *ms, bool have_ms, const sonar
         printf("calibration: %s (%s) source=%s mode=%s flash_worst_block=%luus\n", s_cal.valid ? "VALID" : "INVALID",
                s_cal.reason, cal_source_name(s_cal.source), s_cal.mode_active ? "ON" : "off",
                (unsigned long)s_cal.flash_worst_us);
-    printf("camera: link=%s answered=%lu stale=%lu garbage=%lu timeouts=%lu link_errors=%lu result_q_drops=%lu\n",
-           camlink_state_name((int)g_stats[TASK_CAMERA].state), (unsigned long)cl->answered, (unsigned long)cl->stale,
-           (unsigned long)cl->garbage, (unsigned long)cl->timeouts, (unsigned long)cl->link_errors,
-           (unsigned long)g_stats[TASK_CAMERA].q_drops);
+    printf("camera: wifi=%s usb_open=%u answered=%lu (usb %lu, wifi %lu) ignored=%lu duplicates=%lu garbage=%lu "
+           "timeouts=%lu link_errors=%lu no_channel=%lu q_drops=%lu usb_rx=%lu/%lu dropped\n",
+           camlink_state_name((int)g_stats[TASK_CAMERA].state), (unsigned)!!(st & STATUS_USB_UP),
+           (unsigned long)cl->answered, (unsigned long)cl->ch_answered[0], (unsigned long)cl->ch_answered[1],
+           (unsigned long)cl->stale, (unsigned long)cl->duplicates, (unsigned long)cl->garbage, (unsigned long)cl->timeouts,
+           (unsigned long)cl->link_errors, (unsigned long)cl->no_channel, (unsigned long)g_stats[TASK_CAMERA].q_drops,
+           (unsigned long)s_usb_rx_drops, (unsigned long)s_usb_rx_lines);
     printf("====\n");
 }
 
@@ -324,6 +334,16 @@ void task_diag(void *arg)
         cc_reply_t rep;
         for (int n = 0; n < QLEN_CAL_REPLY && xQueueReceive(qCalReply, &rep, 0) == pdPASS; n++)
             printf("[CAL] %s %s\n", rep.ok ? "OK " : "ERR", rep.text);
+        /* --- USB camera channel: publish "port open", print queued request lines --- */
+        if (stdio_usb_connected()) xEventGroupSetBits(egStatus, STATUS_USB_UP);
+        else                       xEventGroupClearBits(egStatus, STATUS_USB_UP);
+        {
+            static usb_line_t ul;
+            for (int n = 0; n < QLEN_USB_TX && xQueueReceive(qUsbTx, &ul, 0) == pdPASS; n++) {
+                ul.s[USB_LINE_MAX - 1] = '\0';
+                fputs(ul.s, stdout);             /* already ends with '\n' (proto_format_request) */
+            }
+        }
         store_res_t sr;
         while (xQueueReceive(qStoreRes, &sr, 0) == pdPASS) {
             if (sr.ok) {
@@ -377,7 +397,8 @@ void task_diag(void *arg)
             switch (cmd.kind) {
             case CON_EMPTY: break;
             case CON_HELP:
-                printf("[CMD] commands: rtos | b (buzzer test) | cal help | cal status | cal ... | wifi help | wifi show | wifi ...\n");
+                printf("[CMD] commands: rtos | b (buzzer test) | cal help | cal status | cal ... | wifi help | wifi show | wifi ... |"
+                       " link [usb|wifi|both]\n");
                 break;
             case CON_RTOS: print_rtos_table(&ms, have_ms, &ss, have_ss); break;
             case CON_BUZZER: {
@@ -412,8 +433,27 @@ void task_diag(void *arg)
                 s_net_draft.port = (uint16_t)cmd.num;
                 printf("[WIFI] OK laptop port %u (draft)\n", (unsigned)s_net_draft.port);
                 break;
-            case CON_WIFI_SAVE: send_store(STORE_NET_SAVE); break;
-            case CON_WIFI_CLEAR: send_store(STORE_NET_CLEAR); break;
+            case CON_WIFI_SAVE: send_store(STORE_NET_SAVE, true); break;
+            case CON_WIFI_CLEAR: send_store(STORE_NET_CLEAR, true); break;
+            case CON_LINK_SHOW:
+                net_select_now(&s_net_sel);
+                printf("[LINK] camera channels: %s (saved), draft %s. usb_open=%u wifi=%s\n", link_mode_name(s_net_sel.link_mode),
+                       link_mode_name(s_net_draft.link_mode), (unsigned)!!(xEventGroupGetBits(egStatus) & STATUS_USB_UP),
+                       camlink_state_name((int)g_stats[TASK_CAMERA].state));
+                memset(&s_net_sel, 0, sizeof s_net_sel);
+                break;
+            case CON_LINK_SET:
+                s_net_draft.link_mode = (uint8_t)cmd.num;
+                printf("[LINK] mode %s: saving (stored with the Wi-Fi record)\n", link_mode_name((int)cmd.num));
+                send_store(STORE_NET_SAVE, false);
+                break;
+            case CON_PROTO_LINE: {
+                static usb_rx_t ur;
+                ur.st = (uint8_t)proto_parse_validation_result(line.buf, &ur.r);
+                s_usb_rx_lines++;
+                if (ur.st != PROTO_OTHER_TYPE && xQueueSend(qUsbRx, &ur, 0) != pdPASS) s_usb_rx_drops++;
+                break;
+            }
             case CON_WIFI_SHOW: print_wifi_show(); break;
             case CON_WIFI_TEST: {
                 cam_ctl_t cc = { CAMCTL_TEST };

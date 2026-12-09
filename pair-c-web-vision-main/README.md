@@ -52,7 +52,10 @@ The terminal (and the dashboard's "Link" line) tells you where it is:
 3. `python -m backend.app --port auto` (or `--port COM5`) - same auto-detection for the dashboard. It never guesses when
    there are zero or several candidates. The badge turns green (LIVE) only when real data arrives; if the Pico is
    unplugged later the page shows DISCONNECTED and reconnects by itself.
-4. Motor, servos, buzzer and buttons cannot be proven by the laptop: press the physical buttons and watch the machine
+4. Optional Wi-Fi channel (Pico W): add `--pico-listen 0.0.0.0:5005` to the backend command, and
+   `python -m tools.check_hardware --pico-listen 0.0.0.0:5005` checks that the port can be opened (firewall rule:
+   Team 71 MS_03 docs/WIFI_SETUP.md). Only for camera checks. NOT VERIFIED with a real Pico W.
+5. Motor, servos, buzzer and buttons cannot be proven by the laptop: press the physical buttons and watch the machine
    with the dashboard open. The report marks those NOT VERIFIED on purpose.
 
 ## 5. Camera check

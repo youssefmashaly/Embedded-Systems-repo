@@ -71,6 +71,8 @@ typedef enum {
 #define QLEN_STORE_RES      2
 #define QLEN_CAM_CTL        2    /* Diagnostics -> CameraWiFi: reload config / run "wifi test" */
 #define QLEN_WIFI_TEST      8    /* CameraWiFi -> Diagnostics: test stage reports */
+#define QLEN_USB_TX         2    /* CameraWiFi -> Diagnostics: validation_requested lines to print on USB */
+#define QLEN_USB_RX         4    /* Diagnostics -> CameraWiFi: parsed validation_result lines from USB */
 
 /* ---------------- heartbeat freshness for the watchdog (ms) ----------------
  * Diagnostics feeds the hardware watchdog only if EVERY task set its heartbeat bit within its limit. */

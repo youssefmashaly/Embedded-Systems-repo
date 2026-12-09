@@ -49,6 +49,15 @@ int main(int argc, char **argv)
           P("wifi set port 50a").kind == CON_BAD_ARGS, "bad ports");
     CHECK(P("wifi set mtu 1500").kind == CON_BAD_ARGS && P("wifi frob").kind == CON_BAD_ARGS, "bad wifi sub-commands");
 
+    /* link mode + protocol lines */
+    CHECK(P("link").kind == CON_LINK_SHOW, "link (show)");
+    c = P("LINK usb"); CHECK(c.kind == CON_LINK_SET && c.num == LINK_MODE_USB, "link usb");
+    c = P("link both"); CHECK(c.kind == CON_LINK_SET && c.num == LINK_MODE_BOTH, "link both");
+    c = P("link wifi"); CHECK(c.kind == CON_LINK_SET && c.num == LINK_MODE_WIFI, "link wifi");
+    CHECK(P("link bluetooth").kind == CON_BAD_ARGS, "link bad mode");
+    CHECK(P("{\"type\":\"validation_result\",\"request_id\":1,\"result\":\"valid\"}").kind == CON_PROTO_LINE &&
+          P("  {garbage").kind == CON_PROTO_LINE, "lines starting with '{' are protocol lines");
+
     /* line assembler */
     con_line_t l; memset(&l, 0, sizeof l); bool ov; int got = 0;
     const char *in = "rtos\r\n\ncal  status\n";
@@ -59,7 +68,7 @@ int main(int argc, char **argv)
     }
     CHECK(got == 2, "two complete lines");
     bool saw_ov = false; got = 0;
-    for (int i = 0; i < 1000; i++) console_feed(&l, 'x', &ov);
+    for (int i = 0; i < 1000; i++) console_feed(&l, 'x', &ov);   /* > CONSOLE_LINE_MAX */
     if (console_feed(&l, '\n', &ov)) got++;
     saw_ov = ov;
     CHECK(got == 0 && saw_ov, "1000-char line discarded whole, overflow reported");

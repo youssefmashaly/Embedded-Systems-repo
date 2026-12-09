@@ -15,6 +15,10 @@ echo "=== ownership audit ==="
 python -I tools/ownership_audit.py
 echo "=== laptop camera stub self-test (stub only, no vision) ==="
 python -I tools/laptop_camera_stub.py --self-test
+echo "=== camera link end to end: firmware camlink vs Pair C backend, USB + TCP (simulated camera, no hardware) ==="
+PAIRC_PY="$HERE/../../pair-c-web-vision-main/.venv/Scripts/python.exe"
+[ -x "$PAIRC_PY" ] || PAIRC_PY="$HERE/../../pair-c-web-vision-main/.venv/bin/python"
+if [ -x "$PAIRC_PY" ]; then "$PAIRC_PY" tools/link_e2e.py; else echo "link_e2e NOT RUN: Pair C .venv missing (see its README)"; fi
 echo "=== firmware (pico_w) ==="
 cmake -S . -B build -G Ninja -DPICO_SDK_PATH="$P/sdk/2.3.1" -Dpicotool_DIR="$P/picotool/2.3.1/picotool" > /dev/null
 cmake --build build
