@@ -52,9 +52,13 @@ static void print_rtos_table(const motor_status_t *ms, bool have_ms, const sonar
            "stack_hw", "stack", "state", "drops");
     for (int i = 0; i < TASK_COUNT; i++) {
         UBaseType_t hw = uxTaskGetStackHighWaterMark(g_task[i]);   /* words never used */
-        printf("%-14s %4u %5ums %8luus %8luus %7luw %5uw %6s %5lu\n", g_task_info[i].name,
-               (unsigned)g_task_info[i].prio, (unsigned)g_task_info[i].period_ms,
-               (unsigned long)g_stats[i].last_late_us, (unsigned long)g_stats[i].worst_late_us,
+        char last[12] = "n/a", worst[12] = "n/a";    /* n/a: event-driven task, no periodic wake probe */
+        if (g_stats[i].wakes) {
+            snprintf(last, sizeof last, "%luus", (unsigned long)g_stats[i].last_late_us);
+            snprintf(worst, sizeof worst, "%luus", (unsigned long)g_stats[i].worst_late_us);
+        }
+        printf("%-14s %4u %5ums %10s %10s %7luw %5uw %6s %5lu\n", g_task_info[i].name,
+               (unsigned)g_task_info[i].prio, (unsigned)g_task_info[i].period_ms, last, worst,
                (unsigned long)hw, (unsigned)g_task_info[i].stack_words,
                task_state_name(eTaskGetState(g_task[i])),
                (unsigned long)(g_stats[i].log_drops + g_stats[i].q_drops));

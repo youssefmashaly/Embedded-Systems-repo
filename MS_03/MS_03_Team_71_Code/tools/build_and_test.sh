@@ -11,10 +11,12 @@ echo "=== host tests ==="
 cmake -S tests/host -B tests/host/build -G Ninja -DCMAKE_C_COMPILER=gcc > /dev/null
 cmake --build tests/host/build
 ctest --test-dir tests/host/build --output-on-failure
+echo "=== ownership audit ==="
+python -I tools/ownership_audit.py
 echo "=== laptop camera stub self-test (stub only, no vision) ==="
 python -I tools/laptop_camera_stub.py --self-test
 echo "=== firmware (pico_w) ==="
-cmake -S . -B build -G Ninja -DPICO_SDK_PATH="$P/sdk/2.3.1" > /dev/null
+cmake -S . -B build -G Ninja -DPICO_SDK_PATH="$P/sdk/2.3.1" -Dpicotool_DIR="$P/picotool/2.3.1/picotool" > /dev/null
 cmake --build build
 arm-none-eabi-size build/team71_final.elf build/team71_stage_a.elf build/team71_rtos_smoke.elf
 ls -l build/*.uf2

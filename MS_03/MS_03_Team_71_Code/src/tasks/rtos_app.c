@@ -78,6 +78,9 @@ void rtos_app_create(void)
     for (int i = 0; i < TASK_COUNT; i++) {
         g_task[i] = xTaskCreateStatic(k[i].fn, g_task_info[i].name, g_task_info[i].stack_words,
                                       NULL, g_task_info[i].prio, k[i].stk, &tcb[i]);
+#ifdef TEAM71_INJECT_CREATE_FAIL_TASK   /* bench test J only: -DTEAM71_INJECT_CREATE_FAIL_TASK=<0..6> */
+        if (i == TEAM71_INJECT_CREATE_FAIL_TASK) g_task[i] = NULL;   /* pretend creation failed (never scheduled) */
+#endif
         if (g_task[i] == NULL) team71_safe_halt(HALT_OBJECT_CREATE, 300u + (uint32_t)i);
     }
 }

@@ -25,7 +25,8 @@ typedef struct {
     uint32_t      change_seq;
     uint8_t       last_cam_result;
     uint32_t      btn_events;
-    fsm_block_t   last_blocked;    /* sticky: last refused press, kept until the next press (status/UI) */
+    fsm_block_t   last_blocked;
+    const char   *last_message;    /* sticky: last FSM message (string literal), for the 250 ms status stream */    /* sticky: last refused press, kept until the next press (status/UI) */
 } sup_t;
 
 #define SUP_MAX_ACT 3

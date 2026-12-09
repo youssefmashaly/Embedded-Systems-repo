@@ -102,6 +102,7 @@ void sup_step(sup_t *s, uint32_t now_ms, uint32_t fault_bits, sup_cmds_t *c)
 
     fsm_step(&s->f, &s->in, &s->out);
     if (s->out.blocked != FSM_BLOCK_NONE) s->last_blocked = s->out.blocked;
+    if (s->out.message) s->last_message = s->out.message;
 
     /* clear one-shot inputs */
     memset(s->in.col_pressed, 0, sizeof s->in.col_pressed);
@@ -140,6 +141,7 @@ void sup_step(sup_t *s, uint32_t now_ms, uint32_t fault_bits, sup_cmds_t *c)
         sup_request_tone(c, k);
     }
 
-    if (s->f.state != before || s->out.message || counters_total(&s->f.counters) != total_before)
+    if (s->f.state != before || s->out.message || s->out.blocked != FSM_BLOCK_NONE ||
+        counters_total(&s->f.counters) != total_before)
         s->change_seq++;
 }

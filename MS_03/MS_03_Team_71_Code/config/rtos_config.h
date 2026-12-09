@@ -39,7 +39,7 @@ typedef enum {
 #define PERIOD_SUPERVISOR_MS  10
 #define PERIOD_BUTTONS_MS     10    /* 5 samples inside the 50 ms debounce window */
 #define PERIOD_ACTUATORS_MS   10    /* servo timing resolution (travel estimates are 700 ms) */
-#define PERIOD_CAMERA_MS     100    /* bounded wait slice on qCameraReq (event-driven) */
+#define PERIOD_CAMERA_MS      50    /* event-driven: longest single wait slice (queue/select); heartbeat between */
 #define PERIOD_DIAG_MS       250
 
 /* ---------------- stacks (WORDS) ---------------- */

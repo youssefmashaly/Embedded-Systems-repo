@@ -1,0 +1,195 @@
+# Team 71 MS3: FreeRTOS architecture of `team71_final` (Pico W / RP2040)
+
+Kernel: FreeRTOS-Kernel **V11.3.3** (official, git submodule `third_party/FreeRTOS-Kernel`, commit `89592801`), RP2040
+port, **single core** (`configNUMBER_OF_CORES 1`), preemptive, 1 ms tick, `configMAX_PRIORITIES 8`, heap_4 (64 KiB).
+All application tasks, queues and event groups are **statically allocated**. Wi-Fi: `pico_cyw43_arch_lwip_sys_freertos`
+(lwIP with `NO_SYS=0`, its own tcpip thread).
+
+> **No hardware was available while this was written.** Every number below marked *initial* is a design value. The
+> *measured* column stays empty until a team member runs `docs/BENCH_CHECKLIST.md` and pastes the `rtos` output.
+
+## 1. Task table
+
+| # | Task | Prio | Period / trigger | Stack (words) initial | Stack measured (high-water) | Wake latency measured | HB max age |
+|---|---|---|---|---|---|---|---|
+| 1 | MotorSafetyMotion | 6 | 5 ms `vTaskDelayUntil` | 768 | PENDING-HARDWARE | PENDING-HARDWARE | 50 ms |
+| 2 | Ultrasonic | 5 | 70 ms ping; waits ≤ 60 ms for the echo notification | 768 | PENDING-HARDWARE | PENDING-HARDWARE | 300 ms |
+| 3 | SupervisorFSM | 4 | 10 ms | 1024 | PENDING-HARDWARE | PENDING-HARDWARE | 100 ms |
+| 4 | Buttons | 3 | 10 ms | 512 | PENDING-HARDWARE | PENDING-HARDWARE | 100 ms |
+| 5 | Actuators | 3 | 10 ms | 768 | PENDING-HARDWARE | PENDING-HARDWARE | 100 ms |
+| 6 | CameraWiFi | 2 | event-driven; every wait ≤ 50 ms | 2048 | PENDING-HARDWARE | n/a (event-driven) | 3500 ms |
+| 7 | Diagnostics | 1 | 250 ms | 512 | PENDING-HARDWARE | PENDING-HARDWARE | 1000 ms |
+| – | cyw43 async context (SDK) | **2** (`CYW43_TASK_PRIORITY`, SDK default would be 4) | event | 1024 | PENDING-HARDWARE | – | – |
+| – | lwIP tcpip thread (SDK) | **2** (`TCPIP_THREAD_PRIO`) | event | 2048 B (from heap) | PENDING-HARDWARE | – | – |
+| – | FreeRTOS timer service | 2 | – | 512 | – | – | – |
+| – | Idle | 0 | – | 256 | – | – | – |
+
+The application stacks total 6400 words (25,600 B). Stack depths are given in **words**, as `xTaskCreateStatic`
+expects. The `rtos` console command prints, for every task:
+- the observed last and worst wake lateness (from `time_us_64()` at each periodic wake);
+- the stack high-water mark;
+- the state;
+- the number of dropped messages.
+
+It also prints:
+- queue free/length;
+- free and minimum-ever-free heap;
+- the fault bits;
+- the raw GP18/GP20 levels;
+- the latest sonar value, its age and its sequence number;
+- the motor's measured limit-edge → PWM-0 stop latency;
+- the camera link counters.
+
+Rules:
+- Only periodic tasks use `vTaskDelayUntil`.
+- Every delay goes through `pdMS_TO_TICKS`.
+- No safety task waits with `portMAX_DELAY`. `tools/ownership_audit.py` enforces this.
+
+## 2. Ownership diagram
+
+```
+                   GP2..GP7                                         GP18/GP20 (raw, every tick)
+                      │                                                   │   GP16 PWM / GP17 DIR
+                ┌─────▼─────┐ qButtons(16)  ┌──────────────┐ qMotionCmd(4) ┌▼──────────────────┐
+                │ Buttons 3 ├──────────────►│ Supervisor 4 ├──────────────►│ MotorSafety 6     │
+                └───────────┘               │  fsm.c owns  │ STOP: task    │ sole motor owner  │
+                                            │  counters &  │ notification ►│ clears egFaults   │
+     GP26 echo ISR (raw shared GPIO IRQ)    │  game rules  │◄──────────────┤ (only on approved │
+       │ notify-give                        │              │ qMotionEvt(8) │  CLEAR_FAULT)     │
+ ┌─────▼──────┐ qSonarLatest(1, overwrite)  │              │               └──▲────────┬───────┘
+ │Ultrasonic 5├─────────────────────────────┼──────────────┼──────────────────┘ peek    │
+ │GP27 trigger│                             │              │ qActuatorCmd(8) ┌─────────▼────────┐
+ └────────────┘                             │              ├────────────────►│ Actuators 3      │
+                                            │              │◄────────────────┤ GP14/GP15 slice7 │
+                                            │              │ qActuatorEvt(8) │ GP19 (gated OFF) │
+                                            │              │ qCameraReq(2)   └──────────────────┘
+                                            │              ├────────────────►┌──────────────────┐
+                                            │              │◄────────────────┤ CameraWiFi 2     │
+                                            └──┬───────────┘ qCameraResult(4)│ cyw43 + TCP      │
+                         qSupStatus(1,overwr.) │  ▲ qDiagCmd(4)              └──────────────────┘
+                                            ┌──▼──┴──────┐◄── qMotorStatus(1, overwrite) ── Motor
+                         every task ─qLog──►│Diagnostics1│◄── peek qSonarLatest
+                            (16, lossy)     │ only stdout│── feeds the watchdog
+                                            └────────────┘
+```
+
+| Object | Writer(s) | Reader(s) | Notes |
+|---|---|---|---|
+| qButtons (16) | Buttons | Supervisor | press/release events, non-blocking send |
+| qMotionCmd (4) | Supervisor | Motor | MOVE / CLEAR_FAULT. STOP never goes through a queue |
+| STOP notification | Supervisor (`xTaskNotify eSetBits`) | Motor | cannot be lost to a full queue |
+| qMotionEvt (8) | Motor | Supervisor | a failed send latches `FAULT_QUEUE_FULL` |
+| qSonarLatest (1) | Ultrasonic (`xQueueOverwrite`) | Motor, Diagnostics (peek) | latest sample + sequence + timestamp |
+| qActuatorCmd (8) / qActuatorEvt (8) | Supervisor / Actuators | Actuators / Supervisor | gate ops (closes first), tones |
+| qCameraReq (2) / qCameraResult (4) | Supervisor / CameraWiFi | CameraWiFi / Supervisor | session- and request-id checked on both sides |
+| qLog (16) | every task (`app_log`, never blocks) | Diagnostics | lossy by design. A fault is never reported ONLY through here |
+| qDiagCmd (4) | Diagnostics | Supervisor | `b` tone test |
+| qSupStatus (1) / qMotorStatus (1) | Supervisor / Motor (overwrite) | Diagnostics (peek) | snapshots for `state` JSON and `rtos` |
+| egFaults | **set**: Motor, Actuators, Supervisor. **clear**: Motor only | Motor, Supervisor, Diagnostics | latched until an explicit, safety-checked CLEAR_FAULT |
+| egStatus | Actuators (`GATES_CLOSED`), CameraWiFi (`WIFI_UP`, `LINK_UP`) | Motor, Diagnostics | |
+| egHeartbeat | every task sets its bit | Diagnostics clears + checks | watchdog feed decision |
+
+Pins: every output pin is written only by its HAL file, and every HAL write function is called only by its owner
+task (`tools/ownership_audit.py`, rules R1–R3). Pins GP23/24/25/29 belong to CYW43 and our code never names them.
+GP19 (buzzer) is never touched while `TEAM71_BUZZER_ENABLED=0`.
+
+## 3. Motor safety state machine (`src/logic/motion_safety.c`, host-tested)
+
+```
+ boot ─► CAL_REQUIRED (TEAM71_CALIBRATION_MEASURED=0: every move refused, PWM 0)
+ boot ─► HOMING ──N fresh plausible samples──► IDLE
+ IDLE ──MOVE(col), gates closed, homed, sonar fresh──► [DEADTIME if DIR changes] ─► ACCELERATE ─► CRUISE
+ CRUISE ─near target─► DECEL_ALIGN ─inside stop band / overshoot─► STOPPING ─settle─► VERIFY
+ VERIFY ─3 consecutive FRESH in-tolerance samples, PWM 0─► IDLE (+ MEVT_ALIGNED)
+ VERIFY ─out of tolerance─► correction (≤ 2) via DEADTIME/ACCELERATE, else FAULT_NOT_ALIGNED
+ any moving state ── STOP notify ──► STOPPING
+ any state ── limit INTO travel (raw, same tick) / wrong end / both limits / stuck / stale|invalid|jump sonar /
+              move timeout / gate not closed / external fault bit ──► FAULT_LATCHED (PWM 0 on that tick)
+ FAULT_LATCHED ── CLEAR_FAULT, only if NOT both limits pressed and ≥ 350 ms dead-time since the stop and
+                  since the fault ──► HOMING (position forgotten: fresh sonar needed again; moves still need closed gates)
+```
+- PWM is written **before** anything else in the tick, and a DIR change while powered is refused by the HAL
+  itself.
+- A DIR change always passes through DEADTIME: PWM stays at 0 for `MOTOR_REVERSE_DEADTIME_MS` = 350 ms.
+- Limits are NC switches with pull-ups, so HIGH means pressed, open or disconnected. A wire that falls off
+  therefore stops the motor.
+
+## 4. Worst-case latency (analysis; **measurement PENDING-HARDWARE**)
+
+J = release jitter of the motor task. It is the longest stretch during which an ISR or a critical section keeps
+the priority-6 task from running. On a Cortex-M0+, a critical section masks **all** interrupts. Our code
+contains only one critical section: the halt path. The kernel, cyw43 and lwIP have their own short ones. J must
+be measured: it shows up as `worst_late` for MotorSafetyMotion in `rtos`.
+
+| Event | Path | Worst case (design) | How it is measured |
+|---|---|---|---|
+| Limit pressed in the travel direction | raw level sampled each 5 ms tick → PWM 0 on the same tick | ≤ 5 ms + J | `stop_latency_last/worst_us` (limit IRQ timestamps the edge; motor task timestamps PWM 0) + scope on GP16 (test C/D) |
+| Supervisor STOP (fault, gate issue) | notification → next motor tick | ≤ 5 ms + J | scope on GP16 vs a debug log |
+| Fault bit set by Actuators/Supervisor | `egFaults` read each tick | ≤ 5 ms + J | same |
+| Sonar goes silent | last fresh sample t0 → age > `SONAR_STALE_MS` 250 ms → next tick | ≤ t0 + 250 ms + 5 ms + J | test D (disconnect Echo while moving, scope GP16) |
+| Sonar invalid / impossible jump | sample published → next tick | ≤ 70 ms ping period + 60 ms echo wait + 5 ms + J | test D |
+| Any task hangs | heartbeat older than its limit → feed withheld → reset | ≤ HB max age + 250 ms + `WATCHDOG_TIMEOUT_MS` 1000 ms | test J |
+| Reset / boot | GP16 floats (input) during reset until `hal_motor_init()` sets PWM level 0 *before* muxing | until the first instructions of `main()` | **hardware note:** fit an external pull-down (e.g. 10 kΩ) on the MD10C PWM input. It is NOT known to exist |
+
+A camera, Wi-Fi or logging burst cannot add to these figures. All of that work runs at priority ≤ 2, and Diagnostics
+(the only printer) runs at priority 1. USB stdout writes time out after 20 ms (`PICO_STDIO_USB_STDOUT_TIMEOUT_US`).
+
+## 5. Memory budget (measured from the ELF, build of this commit)
+
+`arm-none-eabi-size -A build/team71_final.elf`. These are static figures. The heap use at run time is still
+PENDING-HARDWARE.
+
+| RAM item | Bytes | Source |
+|---|---|---|
+| `.data` | 4,888 | size -A |
+| `.bss` total | 145,708 | size -A |
+| ↳ FreeRTOS heap_4 `ucHeap` | 65,536 | nm. Dynamic users: lwIP tcpip thread stack, mboxes and semaphores, cyw43/lwIP objects. **min-ever-free to be read with `rtos`** |
+| ↳ lwIP `PBUF_POOL` / `ram_heap` / TCP PCBs | 24,515 / 8,019 / 823 | nm |
+| ↳ app task stacks (7) | 25,600 | 6400 words |
+| ↳ cyw43 async-context task stack | 4,096 | 1024 words |
+| ↳ timer task / idle stacks | 2,048 / 1,024 | nm |
+| ↳ `cyw43_state` | 2,448 | nm |
+| **Static RAM total** | **150,596 of 270,336 (55.7 %)** | headroom 119,740 B = 44.3 % (≥ 25 % required) |
+| newlib heap (malloc) + main/IRQ stacks | from the remaining RAM | the SDK's `__HeapLimit` is placed after `.bss` |
+
+Flash: `.text` 148,592 + `.rodata` 249,056 (the CYW43 firmware blob is most of this) + `.data` 4,888 = 402,536 B of
+2 MiB (19 %). UF2: `build/team71_final.uf2` (805,888 B; a UF2 is about twice the binary size).
+
+## 6. Decisions and why
+
+1. **Single core.** The RP2040 port can run SMP, but with one core the priority analysis above holds as written,
+   and Cortex-M0+ critical sections stay simple. Core 1 is unused.
+2. **Static allocation** for everything we create. A creation failure is caught, the motor stays off, and
+   `team71_safe_halt` prints the object index. heap_4 exists only for the SDK, the cyw43 driver and lwIP.
+3. **Echo capture by GPIO IRQ timestamps** (raw shared handler, because CYW43 also uses the GPIO IRQ), followed by
+   a task notification. The trigger pulse is ended by a hardware alarm, so there is no busy-wait. The PIO
+   alternative is not implemented.
+4. **Homing by absolute sonar position.** The carriage never makes a blind move to a limit at boot.
+5. **The radio stack sits below every control task.** CYW43 and lwIP are pinned to priority 2, while the SDK
+   default for cyw43 is priority 4.
+6. **Watchdog** (1 s): Diagnostics feeds it only while every task's heartbeat is fresh. The halt path records its
+   reason in watchdog scratch registers 4–6, and the next boot prints it.
+
+## 7. Known-traps checklist (section 11). Evidence is static: no hardware was available
+
+| Item | Result | Evidence |
+|---|---|---|
+| Stack depths in words | PASS | `rtos_config.h` comments + `xTaskCreateStatic` uses `StackType_t` arrays of `STACK_*` |
+| Priorities 6 > 5 > 4 > 3 = 3 > 2 > 1, radio below motor/sonar | PASS | `test_rtos_config`. `CYW43_TASK_PRIORITY=2`, `TCPIP_THREAD_PRIO 2` |
+| No busy-wait / unbounded sleep in tasks 1/2 | PASS | ownership audit R5/R6 |
+| `vTaskDelayUntil` for periodic tasks | PASS | code review: Motor/Supervisor/Buttons/Actuators/Diag |
+| `pdMS_TO_TICKS` everywhere | PASS | grep |
+| No printf in ISR / tasks 1–6 | PASS | ownership audit R4 |
+| ISR uses FromISR APIs and yields | PASS | `task_sonar.c` `vTaskNotifyGiveFromISR` + `portYIELD_FROM_ISR`. The limit ISR only timestamps |
+| Critical sections short and measured | PARTIAL | only one in our code (halt). Kernel/SDK ones are bounded by design. J must be measured (test I) |
+| Echo IRQ coexists with CYW43 IRQ | IMPLEMENTED, PENDING-HARDWARE | raw shared handlers with masks. Test E |
+| Slice 7 initialised once | PASS (host) / PENDING-HARDWARE | `hal_servo_init` guard + `servo_slice7_inits` counter in `rtos` |
+| GP19 untouched while gated | PASS | ownership audit R7. Test G |
+| GP23/24/25/29 unused | PASS | `pins.h` static asserts + audit R9 |
+| stdio does not block safety tasks | PASS (design) | only Diagnostics prints. 20 ms USB timeout |
+| Wi-Fi credentials gitignored | PASS | `.gitignore` `config/wifi_secrets.h`. Only the `.example` is committed |
+| Both limits active at all times | PASS (host) | `test_motion_safety` |
+| Motor off on creation failure / overflow / malloc fail / watchdog reset | PASS (code) / PENDING-HARDWARE | `safe_halt.c` hooks. `hal_motor_init` first in `main`. Test J |
+| Counter increments once per drop | PASS (host) | `test_fsm`, `test_e2e` |
+| Stale/foreign camera results ignored | PASS (host) | `test_e2e`, `test_proto` |
+| Reversal dead-time real | PASS (host) | `test_motion_safety` (≥ 350 ms between PWM-0 and drive in the other direction) |

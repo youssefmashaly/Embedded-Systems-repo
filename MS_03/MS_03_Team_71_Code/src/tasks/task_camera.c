@@ -44,7 +44,7 @@ static const char *volatile s_ssid = TEAM71_WIFI_SSID;
 static const char *volatile s_laptop_ip = TEAM71_LAPTOP_IP;
 #define WIFI_CONFIGURED (s_ssid[0] != '\0' && s_laptop_ip[0] != '\0')
 
-#define CAM_SLICE_MS          50u    /* longest single wait; also the request pick-up latency */
+#define CAM_SLICE_MS          ((uint32_t)PERIOD_CAMERA_MS)  /* longest single wait; also the request pick-up latency */
 #define CAM_WIFI_CHECK_MS   1000u    /* how often an established link re-checks the Wi-Fi state */
 
 static camlink_t       s_link;

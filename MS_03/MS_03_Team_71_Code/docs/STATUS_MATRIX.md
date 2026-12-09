@@ -1,0 +1,86 @@
+# Team 71 MS3: status matrix for `team71_final`
+
+Labels: NOT STARTED · IMPLEMENTED · HOST TESTED · PICO BUILD PASSED · HARDWARE VERIFIED · PENDING-HARDWARE · BLOCKED.
+
+**No Pico W, motor, sensor, access point or camera was connected while this was produced, and no bench output has
+been pasted by a team member. Nothing here is HARDWARE VERIFIED.** HOST TESTED means pure-logic tests on the PC
+(`ctest`). It says nothing about timing or electrical behaviour. PICO BUILD PASSED means the code compiles and links
+for `pico_w` with `-Wall -Wextra -Werror`.
+
+Host suites (12, all passing):
+- test_debounce 7 checks
+- test_pinout 21
+- test_counters 39
+- test_fsm 90
+- test_fsm_startover_anytime 89
+- test_fsm_ms3 50
+- test_rtos_config 29
+- test_actuators 25
+- test_sonar 15
+- test_motion_safety 49
+- test_e2e 62
+- test_proto 55
+
+Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9 checks).
+
+## Tasks
+| Item | Status | Evidence / what is missing |
+|---|---|---|
+| T1 MotorSafetyMotion (prio 6, 5 ms) | HOST TESTED (logic) · PICO BUILD PASSED · PENDING-HARDWARE | `test_motion_safety`, `test_e2e`. Measured stop latency + scope: tests C, D, J |
+| T2 Ultrasonic (prio 5, 70 ms) | HOST TESTED (validation logic) · PICO BUILD PASSED · PENDING-HARDWARE | `test_sonar`. Echo timing under Wi-Fi: test E |
+| T3 SupervisorFSM (prio 4, 10 ms) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_fsm*`, `test_e2e` (fake queues). Test F/H |
+| T4 Buttons (prio 3, 10 ms) | HOST TESTED (debounce) · PICO BUILD PASSED · PENDING-HARDWARE | `test_debounce`. Test B |
+| T5 Actuators (prio 3, 10 ms) | HOST TESTED (gate machine, interlock, tones) · PICO BUILD PASSED · PENDING-HARDWARE | `test_actuators`, `test_e2e`. "Done" is a travel-time **estimate**, not a measurement. Test F/G |
+| T6 CameraWiFi (prio 2, event-driven) | HOST TESTED (protocol/camlink) · PICO BUILD PASSED · PENDING-HARDWARE | `test_proto`. Sockets and cyw43 never ran: test H |
+| T7 Diagnostics (prio 1, 250 ms) | PICO BUILD PASSED · PENDING-HARDWARE | output format reviewed only. Test A |
+
+## Queues, notifications, event groups (all static, creation checked)
+| Item | Status | Notes |
+|---|---|---|
+| qButtons (16) | HOST TESTED (flow, fake queue) · PICO BUILD PASSED · PENDING-HARDWARE | test B (queue-full) |
+| qMotionCmd (4) | HOST TESTED (full queue never causes motion) · PICO BUILD PASSED · PENDING-HARDWARE | `test_e2e` C |
+| STOP task notification | HOST TESTED (logic) · PICO BUILD PASSED · PENDING-HARDWARE | |
+| qMotionEvt (8) | HOST TESTED (flow) · PICO BUILD PASSED · PENDING-HARDWARE | failed send latches FAULT_QUEUE_FULL |
+| qSonarLatest (1, overwrite) | HOST TESTED (semantics in e2e) · PICO BUILD PASSED · PENDING-HARDWARE | |
+| qActuatorCmd / qActuatorEvt (8/8) | HOST TESTED (flow) · PICO BUILD PASSED · PENDING-HARDWARE | |
+| qCameraReq / qCameraResult (2/4) | HOST TESTED (flow, stale ids) · PICO BUILD PASSED · PENDING-HARDWARE | |
+| qLog (16, lossy) | PICO BUILD PASSED · PENDING-HARDWARE | |
+| qDiagCmd (4) | PICO BUILD PASSED · PENDING-HARDWARE | |
+| qSupStatus / qMotorStatus (1/1, overwrite) | PICO BUILD PASSED · PENDING-HARDWARE | |
+| egFaults | HOST TESTED (latch/clear rules) · PICO BUILD PASSED · PENDING-HARDWARE | only the Motor task clears it |
+| egStatus | PICO BUILD PASSED · PENDING-HARDWARE | |
+| egHeartbeat | PICO BUILD PASSED · PENDING-HARDWARE | test A/J |
+
+## Functions
+| Item | Status | Notes |
+|---|---|---|
+| ISR echo capture (raw shared GPIO IRQ + alarm-ended trigger) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | coexistence with the CYW43 IRQ unproven: test E. PIO path NOT STARTED (not needed unless E fails) |
+| Motor safety state machine | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | 49 + 62 checks. **Motor refuses every move until `TEAM71_CALIBRATION_MEASURED=1`** |
+| Limit handling (same-tick stop, wrong end, both, stuck, release filter) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test C (Zeyad) |
+| Stale-sonar fault | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test D: the latency number must be measured |
+| Reversal dead-time 350 ms | HOST TESTED · PENDING-HARDWARE | scope GP16/GP17 |
+| Buttons (debounce, one event per press) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test B |
+| Actuators (slice 7 once, interlock, gated buzzer) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test G. Buzzer gate OFF (type unconfirmed) |
+| Camera link (Wi-Fi TCP + JSON lines) | HOST TESTED (parser/rules) · PICO BUILD PASSED · PENDING-HARDWARE · protocol **UNCONFIRMED** | Pair C has no TCP server yet. test H |
+| Watchdog (1 s, fed only on fresh heartbeats) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A/J |
+| Halt hooks (stack overflow, malloc fail, assert, creation fail) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | injection build: `TEAM71_INJECT_CREATE_FAIL_TASK` |
+| Diagnostics `rtos` command | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A |
+| USB `hello` / `state` JSON stream for Pair C | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | field names from Pair C's v0.1 doc |
+| Ownership / forbidden-call audit | HOST TESTED | `tools/ownership_audit.py` (also checked to fail on an injected violation) |
+| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | `build/team71_final.uf2`. RAM static 150,596 B / 270,336 B (55.7 %) |
+| Build `team71_stage_a`, `team71_rtos_smoke` | PICO BUILD PASSED | |
+| FreeRTOS POSIX simulator / Renode | NOT STARTED | not available on this PC; skipped as allowed by the prompt |
+
+## Bench tests (`docs/BENCH_CHECKLIST.md`)
+| Test | Status | Witness |
+|---|---|---|
+| A build/flash, 7 tasks alive, `rtos` table | PENDING-HARDWARE (build part: PICO BUILD PASSED) | Ahmed |
+| B buttons, debounce, queue full | PENDING-HARDWARE | Ahmed |
+| C limits, motor uncoupled | PENDING-HARDWARE | Zeyad |
+| D stale sonar stop latency | PENDING-HARDWARE | Zeyad + Adam |
+| E echo capture with Wi-Fi traffic | PENDING-HARDWARE | Adam |
+| F columns, drops, 4th drop rejected | PENDING-HARDWARE (needs calibration first) | Zeyad + Adam |
+| G servos + camera + motor PWM, GP19 silent | PENDING-HARDWARE | Ahmed |
+| H camera loss/timeout/stale ids | PENDING-HARDWARE | Ahmed |
+| I load + logging, measured table | PENDING-HARDWARE | Ahmed |
+| J fault injection | PENDING-HARDWARE | Zeyad + Ahmed |

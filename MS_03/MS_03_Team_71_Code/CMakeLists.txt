@@ -69,6 +69,11 @@ target_compile_definitions(team71_final PRIVATE
     PICO_STDIO_USB_STDOUT_TIMEOUT_US=20000    # a stalled USB host cannot block Diagnostics for 0.5 s
     CYW43_TASK_PRIORITY=2                     # SDK default is tskIDLE+4 = above Buttons/Actuators: pin it to the camera level
     CYW43_TASK_STACK_SIZE=1024)               # words (SDK default configMINIMAL_STACK_SIZE is too small for the driver)
+# Bench test J only (never for a game build): cmake -DTEAM71_INJECT_CREATE_FAIL_TASK=3 ...
+if(DEFINED TEAM71_INJECT_CREATE_FAIL_TASK)
+    message(WARNING "TEAM71_INJECT_CREATE_FAIL_TASK=${TEAM71_INJECT_CREATE_FAIL_TASK}: fault-injection build, not for play")
+    target_compile_definitions(team71_final PRIVATE TEAM71_INJECT_CREATE_FAIL_TASK=${TEAM71_INJECT_CREATE_FAIL_TASK})
+endif()
 pico_enable_stdio_usb(team71_final 1)
 pico_enable_stdio_uart(team71_final 0)
 pico_add_extra_outputs(team71_final)

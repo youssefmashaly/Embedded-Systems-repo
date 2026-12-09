@@ -20,7 +20,7 @@ static void publish(const sup_t *s)
     const fsm_outputs_t *o = &s->out;
     st.change_seq = s->change_seq;
     st.state = (uint8_t)o->state; st.selected = (uint8_t)o->selected_column; st.total = o->total;
-    st.blocked = (uint8_t)o->blocked;
+    st.blocked = (uint8_t)s->last_blocked;          /* Pair C: "last refused action" */
     for (int i = 0; i < 3; i++) { st.counts[i] = o->counts[i]; st.col_enabled[i] = o->col_enabled[i]; }
     st.drop_enabled = o->drop_enabled; st.confirm_enabled = o->confirm_enabled;
     st.start_over_enabled = o->start_over_enabled;
@@ -28,7 +28,7 @@ static void publish(const sup_t *s)
     st.motion_moving = s->in.motion_moving; st.motion_aligned = s->in.aligned_column != 0;
     st.motion_fault = s->in.motion_fault; st.homed = s->in.motion_homed;
     st.pending_request_id = o->pending_request_id;
-    st.message = o->message; st.error_text = o->error_text;
+    st.message = s->last_message; st.error_text = o->error_text;
     st.last_cam_result = s->last_cam_result;
     st.stale_results_ignored = s->stale_results_ignored;
     st.btn_events = s->btn_events;
