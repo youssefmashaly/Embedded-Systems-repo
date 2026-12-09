@@ -1,0 +1,923 @@
+# CSEN701 TEAM 71 — COMPLETE FINAL INTEGRATED FIRMWARE
+
+## YOUR ROLE AND PRIMARY OBJECTIVE
+
+Act as a senior embedded systems architect and C/C++ firmware engineer specializing in the Raspberry Pi Pico W (RP2040), physical motor-control systems, sensors, servos, finite state machines and camera integration.
+
+**Our task is to build ONE NEW, COMPLETE, FULLY INTEGRATED FIRMWARE PROJECT for the CSEN701 Team 71 Surgical Image Reconstruction machine.**
+
+We are finished with the individual B1–B15 testing stages. Those programs were prototypes used to test the components separately.
+
+We now require a new final implementation in which every actual component works together under one central controller.
+
+Use the attached previous project as a reference to understand tested behavior, verified GPIO allocations, drivers, button handling, motor controls, counters and FSM rules. You may reuse working functions where appropriate, but organize the new implementation into a clean production architecture.
+
+**Do not simply modify B14/B15 and call it the final system. Create a proper `team71_final` build target with a real application entry point, real hardware modules and one coordinated state machine.**
+
+Produce the actual source code, CMake configuration, tests, build instructions and complete hardware-verification procedure.
+
+Do not finish with only an implementation proposal.
+
+---
+
+# 1. HARDWARE CONTROLLER
+
+We are replacing our existing Raspberry Pi Pico 2 with:
+
+**Raspberry Pi Pico W — RP2040 with onboard 2.4 GHz Wi-Fi.**
+
+The new Pico W has arrived and will be soldered and installed before the final integration.
+
+Requirements:
+
+- Language: C11 using the Raspberry Pi Pico C/C++ SDK.
+- Board: `pico_w`, NOT `pico2`.
+- Use Pico SDK hardware GPIO, PWM, timing and wireless APIs.
+- Keep USB serial diagnostics enabled.
+- Configure Wi-Fi initialization and connection management.
+- Wi-Fi must be an actual implemented subsystem, not merely a board selection.
+- Do not hardcode personal Wi-Fi credentials into committed source files.
+- Perform all hardware initialization safely, with the motor disabled and both gates commanded closed.
+
+The Pico W controls the motor, sensors, physical buttons, servos and buzzer. Image recognition will run on an appropriate external camera-processing system, communicating with the Pico W through a defined interface.
+
+---
+
+# 2. COMPLETE, AUTHORITATIVE PIN ALLOCATION
+
+Use the following exact pin map from our previously submitted working firmware.
+
+These numbers must be implemented in a centralized `config/pins.h`. Do not duplicate raw GPIO numbers throughout the source.
+
+## Physical buttons
+
+| Component | GPIO | Pico W physical pin | Input behavior |
+|---|---|---|---|
+| Column 1 | GP2 | 4 | Active-low, internal pull-up |
+| Column 2 | GP3 | 5 | Active-low, internal pull-up |
+| Column 3 | GP4 | 6 | Active-low, internal pull-up |
+| Drop | GP5 | 7 | Active-low, internal pull-up |
+| Confirm | GP6 | 9 | Active-low, internal pull-up |
+| Start Over / Reset | GP7 | 10 | Active-low, internal pull-up |
+
+Each physical button connects between its assigned GPIO and GND.
+
+Use a 50 ms stable-state software debounce, as in our previous working code.
+
+Produce one press event per accepted transition. Holding a button must not repeatedly execute its action.
+
+## Servos
+
+| Component | GPIO | Physical pin | Hardware |
+|---|---|---|---|
+| Reset servo | GP14 | 19 | SG90 |
+| Drop servo | GP15 | 20 | SG90 |
+
+The servos are externally powered from a verified regulated 5V supply, with a shared signal ground.
+
+Use 50 Hz hardware PWM.
+
+GP14 and GP15 share PWM slice 7, channels A and B respectively. Initialize their shared PWM timer once while maintaining independent control-pulse widths.
+
+Initial parameters from our submitted code:
+
+| Parameter | Value |
+|---|---|
+| Drop closed pulse | 1100 microseconds |
+| Drop open pulse | 1900 microseconds |
+| Drop travel estimate | 700 ms |
+| Drop hold time | 5000 ms |
+| Reset closed pulse | 1100 microseconds |
+| Reset open pulse | 1900 microseconds |
+| Reset travel estimate | 700 ms |
+| Reset hold time | 3000 ms |
+| Servo movement timeout | 2000 ms |
+
+Treat pulse widths and travel durations as calibration parameters. Do not assume a timed completion means physical position feedback has been measured.
+
+## Motor driver
+
+Our submitted firmware uses the Cytron MD10C motor driver.
+
+| Signal | GPIO | Physical pin |
+|---|---|---|
+| Motor PWM | GP16 | 21 |
+| Motor DIR | GP17 | 22 |
+
+The DC motor is driven through the motor driver's power outputs using an appropriately rated external 12V supply.
+
+Never power the motor directly from Pico GPIO.
+
+Use GP16 hardware PWM for controllable speed, with GP17 setting the direction.
+
+Motor forward/reverse orientation must be calibrated against actual carriage movement.
+
+**Important:** The physical driver must be checked before enabling power. If the final assembled driver is actually an L298N, do not use the MD10C control logic unchanged. In that case implement the proper L298N enable/direction interface and document any additional GPIO allocation.
+
+## Limit switches
+
+| Component | GPIO | Physical pin |
+|---|---|---|
+| Right limit | GP18 | 24 |
+| Left limit | GP20 | 26 |
+
+Both switches use normally-closed wiring:
+
+- COM → GND
+- NC → Pico GPIO
+- NO → disconnected
+
+Input meanings:
+
+- LOW (0) = healthy, unpressed, circuit closed
+- HIGH (1) = pressed, open circuit or disconnected
+
+Both limit switches remain functional safety inputs even after ultrasonic positioning is implemented.
+
+The left switch previously produced intermittent false triggers. Add conservative, documented input conditioning, distinguish possible bounce from sustained activation, and provide raw diagnostics.
+
+Do not simply disable the left limit switch or ignore an actual activation.
+
+## Ultrasonic sensor
+
+HC-SR04:
+
+| Signal | GPIO | Physical pin |
+|---|---|---|
+| Trigger | GP27 | 32 |
+| Echo | GP26 | 31 |
+
+The HC-SR04 uses an appropriately regulated 5V supply.
+
+The 5V Echo signal must reach GP26 through a verified resistor divider or proper level shifter. For a new divider, 2.2kΩ from Echo to GP26 and 3.3kΩ from GP26 to GND is one suitable nominal example. Verify the actual installed resistor values and resulting voltage.
+
+Never connect the 5V Echo directly to the RP2040 GPIO.
+
+The previously implemented asynchronous ultrasonic driver is available for reference.
+
+## Buzzer
+
+Reserve:
+
+| Signal | GPIO | Physical pin |
+|---|---|---|
+| Passive buzzer tone | GP19 | 25 |
+
+The final physical buzzer has NOT yet been wired and electrically verified.
+
+Implement a new nonblocking PWM tone driver for GP19 with hardware output disabled by default until the selected buzzer's safe electrical connection is confirmed.
+
+Do not assume a particular HW-508 board has a safe direct-GPIO input: available HW-508 descriptions disagree on pinout, supply arrangement and current. Inspect the exact module or its schematic before specifying its wiring.
+
+If we choose a passive piezo buzzer with verified low GPIO current, support direct 3.3V PWM operation. Otherwise require a suitable driver stage or an enclosed module with a documented GPIO-safe control input.
+
+GP19 is PWM slice 1 channel B, separate from the motor's PWM slice 0 and the servo's PWM slice 7.
+
+## Additional GPIO and power assignments
+
+- GP12, physical pin 16: optional status LED, reserved; leave disabled unless actually wired with a current-limiting resistor.
+- GP0, physical pin 1: unused/reserved, possible future UART TX.
+- GP1, physical pin 2: unused/reserved, possible future UART RX.
+- Do not allocate another GPIO to a camera if communication occurs over Wi-Fi.
+- Common GND: physical pins 3, 8, 13, 18, 23, 28 and 38 are available. Physical pin 33 is AGND.
+- Pico 3V3(OUT): physical pin 36, for appropriately small 3.3V peripheral loads only.
+- VBUS physical pin 40 and VSYS physical pin 39 must not be used as arbitrary peripheral-power or GPIO pins.
+- Pico W onboard wireless LED is controlled through the wireless chip, not by assuming ordinary GP25 control.
+
+Keep motor and servo current off Pico GPIO. Use properly sized supplies, shared signal reference, and a physical motor-power cutoff.
+
+---
+
+# 3. OVERALL GAME MECHANISM
+
+The system contains a horizontal rail and a motor-driven carriage/drop box.
+
+Below the rail are three physical columns.
+
+Each column has three piece positions, making a complete logical 3×3 image containing nine pieces.
+
+The user chooses the desired column using the physical column buttons.
+
+The motor positions the drop box over that column.
+
+The user presses Drop to release ONE piece into the selected column.
+
+This process repeats until all three columns contain exactly three pieces.
+
+Then Confirm initiates camera recognition.
+
+A correct reconstruction generates a success sound. An incorrect reconstruction generates a different sound and initiates the appropriate reset behavior.
+
+Start Over releases the collected pieces through a dedicated reset gate.
+
+**The controller must coordinate these actions through one coherent FSM and prevent conflicting operations.**
+
+---
+
+# 4. ULTRASONIC POSITIONING AND CALIBRATION
+
+The ultrasonic sensor is attached to the moving rail assembly.
+
+It must measure distance to a fixed reference aligned with the direction of carriage travel.
+
+Verify that the real mounting geometry supports this. A sensor pointing down toward a uniform-height surface cannot determine horizontal carriage position.
+
+## Coordinate system
+
+Use a calibrated home reference.
+
+Illustrative displacement targets:
+
+- Home = 0 cm
+- Column 1 = 10 cm
+- Column 2 = 20 cm
+- Column 3 = 30 cm
+
+These numbers are EXAMPLES, not proven physical measurements.
+
+Create centralized, configurable calibration values such as:
+
+```c
+#define COLUMN_1_CM 10.0f
+#define COLUMN_2_CM 20.0f
+#define COLUMN_3_CM 30.0f
+
+#define MOTION_ALIGN_TOLERANCE_CM 0.5f
+#define MOTION_MOVE_TIMEOUT_MS 10000u
+```
+
+The 0.5 cm tolerance and 10-second timeout also originate as unverified starting values from our earlier project.
+
+The ultrasonic distance reading is not necessarily equal to the displacement from home.
+
+Provide calibration variables for:
+
+- Raw ultrasonic reading at home
+- Distance direction/sign
+- Sensor mounting offset
+- Individual column target positions
+- Physical rail limits
+- Maximum usable stopping speed
+- Position measurement tolerance
+
+Convert raw readings into a logical carriage position.
+
+Require an established, valid home reference after startup before accepting normal column moves.
+
+At boot, determine whether a safe absolute position can be established from calibrated ultrasonic geometry. Otherwise perform a separate guarded homing procedure using the physical reference/limit inputs.
+
+Never blindly drive the carriage toward an unknown endpoint.
+
+A logical home position of 0 cm must not be interpreted as requiring the HC-SR04 to read a literal 0 cm; that is outside its normal measuring range.
+
+## Sensor processing
+
+Use nonblocking ultrasonic measurement.
+
+The existing code uses approximately:
+
+- 12 microsecond trigger pulse
+- 70 ms minimum ping interval
+- Echo timeouts
+- Validity status and sample sequence numbers
+
+Retain or improve these properties.
+
+Use filtering appropriate to the real sensor, such as a short median window, to reject isolated spikes.
+
+Require fresh, plausible samples. Do not repeatedly count the same sample as a new measurement.
+
+Check impossible position jumps, no-echo conditions, stale readings and measurements outside the expected rail range.
+
+The motor must stop safely when required position feedback becomes unreliable.
+
+---
+
+# 5. MOTOR POSITIONING TO EACH COLUMN
+
+When the user presses Column 1, Column 2 or Column 3:
+
+1. Check that the system is in a valid state to accept a move.
+2. Ensure both servos are commanded closed.
+3. Verify that no motion fault is active.
+4. Verify the home/position calibration is valid.
+5. Read the current position using the ultrasonic system.
+6. Set the requested column target.
+7. Determine whether to drive left, right, or remain stopped.
+8. Start moving using a bounded, calibrated PWM speed.
+9. Repeatedly read fresh distance measurements.
+10. Reduce speed or enter a slower approach phase near the target.
+11. Stop the motor before excessive overshoot.
+12. Verify stable position within the configured tolerance after stopping.
+13. Report the chosen column as aligned.
+14. Enable Drop only after alignment is confirmed.
+
+The motor must not use a fixed delay as proof that the carriage has reached a column.
+
+If the carriage is already aligned at the selected column, it should remain stopped without unnecessarily moving.
+
+Do not permit automatic retargeting while another move is active unless explicitly defined and tested.
+
+An ultrasonic sensor samples relatively slowly compared with motor-control PWM. Include conservative speed limits, braking-distance testing and overshoot handling. Do not claim accurate 0.5 cm positioning merely because the tolerance exists in code.
+
+Use a true movement state, such as:
+
+`MOVING_TO_COLUMN`
+
+followed by:
+
+`VERIFYING_ALIGNMENT`
+
+followed by:
+
+`READY_TO_DROP`.
+
+---
+
+# 6. RIGHT LIMIT, LEFT LIMIT AND RETURN TO HOME
+
+This behavior must be implemented carefully.
+
+## Right end reached
+
+If an explicitly permitted rail-travel/home-return operation reaches the right limit:
+
+1. Immediately command motor PWM to zero.
+2. Record `RIGHT_LIMIT_HIT`.
+3. Wait for a safe stopped reversal delay.
+4. Confirm the motor is stopped and direction reversal is permitted.
+5. Start moving left, away from the right limit.
+6. Require the right limit to release within a bounded interval.
+7. Track position continuously using the ultrasonic sensor.
+8. Stop when the calibrated home position is reached.
+9. Verify stable home alignment and return to an appropriate ready state.
+
+The carriage must not oscillate indefinitely during ordinary game operation.
+
+If the right limit is hit unexpectedly during movement toward a selected column, use a safe fault/recovery transition rather than blindly claiming that the requested position was reached.
+
+## Left end reached
+
+The left limit remains an end-of-travel safety switch.
+
+If it activates during ordinary leftward motion:
+
+- Command an immediate stop.
+- Never continue driving farther left.
+- Record the event and its cause.
+- Only allow a guarded movement away from the switch when safety conditions permit.
+- Do not silently ignore it due to its previous sensitivity.
+
+Use the calibrated ultrasonic home position for accurate normal stopping, while preserving the left switch for independent end-limit protection.
+
+## Mechanical and electrical safety
+
+Include motor-off startup, bounded timeouts, dead time during reversals, hardware limits, fault latching and safe-recovery handling.
+
+Do not treat a USB serial command or software-only stop as equivalent to a physical emergency motor-power cutoff.
+
+---
+
+# 7. DROP SEQUENCE
+
+When a column has been reached:
+
+The selected column is now active.
+
+The user presses the physical Drop button on GP5.
+
+Before allowing the drop, verify:
+
+- Selected column is 1, 2 or 3.
+- Carriage motor is stopped.
+- Ultrasonic alignment is valid and stable.
+- Column is not already full.
+- Reset servo is closed.
+- No camera validation or other drop/reset sequence is active.
+- No safety fault is present.
+
+When the press is accepted:
+
+1. Enter `DROP_OPENING`.
+2. Command GP15 drop servo to its calibrated open position.
+3. After estimated travel completion, enter `DROP_HOLDING`.
+4. Hold open for the specified 5 seconds.
+5. Command the gate closed.
+6. Wait for the estimated closing time.
+7. Increment the selected column counter ONCE.
+8. Return to a state that allows another valid user action.
+
+Do not count the piece immediately when the user presses Drop.
+
+Do not accept a second Drop event while the gate cycle is active.
+
+Each accepted Drop press creates one complete drop cycle.
+
+## Counter rules
+
+Use three counters:
+
+`column_counts[3]`
+
+Each counter ranges from 0 through 3.
+
+Examples:
+
+- `[1,0,0]` = one completed drop into Column 1.
+- `[3,2,0]` = Column 1 full, Column 2 contains two.
+- `[3,3,3]` = all nine slots filled.
+
+Attempting to drop into a full column must be rejected.
+
+The counters represent completed commanded drops; there is no extra sensor currently specified that proves the piece physically landed correctly.
+
+After a completed drop in Column 3, for example, the user can select another non-full column and reposition the carriage.
+
+---
+
+# 8. CAMERA VALIDATION OF THE FULL 3×3 IMAGE
+
+After the three counters reach:
+
+`[3,3,3]`
+
+the Confirm button on GP6 becomes available.
+
+The camera must evaluate the actual 3×3 physical reconstruction.
+
+The camera is not directly connected to an assigned Pico GPIO in the current wiring.
+
+Design an explicit external camera-processing component. The recommended architecture is a PC, Raspberry Pi or other camera-capable processor running a small service, with the Pico W issuing validation requests over Wi-Fi.
+
+If the actual camera team's architecture uses another supported transport, document and implement an adapter instead.
+
+## Camera operation
+
+When Confirm is accepted:
+
+1. Stop the carriage.
+2. Ensure all movement and gate cycles are complete.
+3. Capture an image containing all three physical columns.
+4. Normalize and process the image.
+5. Detect the complete reconstruction region.
+6. Account for perspective, lighting and physical gaps.
+7. Determine the logical positions of all nine pieces.
+8. Compare the resulting image/pattern against the official expected reconstruction.
+9. Return `VALID`, `INVALID` or `ERROR`.
+
+### Physical spacing
+
+The three physical columns may have visible spaces between them.
+
+The recognition system must identify the three columns as parts of one logical 3×3 arrangement.
+
+Use a calibrated image region, geometric correction and defined cell boundaries.
+
+The algorithm must establish an unambiguous ordering of the nine cells, with documented row/column mapping.
+
+Do not simply compare raw images pixel-for-pixel, as camera position, lighting and spacing can vary.
+
+Handle unreadable or partially obscured cells as errors rather than guessing.
+
+### Expected image
+
+The exact correct reconstruction image, piece format and image-processing camera implementation must come from our official project requirements and the camera team's assets.
+
+Do not invent a reference answer.
+
+Build the recognition pipeline and configurable reference-pattern interface, but distinguish simulated recognition tests from genuine camera validation.
+
+## Camera communication
+
+Use request identifiers to avoid accepting stale responses.
+
+Define and implement a documented protocol, for example:
+
+Request:
+
+```json
+{
+  "type": "VALIDATE",
+  "request_id": 12,
+  "grid": {
+    "rows": 3,
+    "columns": 3
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "type": "VALIDATION_RESULT",
+  "request_id": 12,
+  "result": "VALID",
+  "confidence": 0.97
+}
+```
+
+The exact protocol can be improved, but both ends must agree and reject mismatched IDs.
+
+Add an initialization/session identifier to prevent responses from a previous Pico reboot being mistaken for current results.
+
+Use a configurable validation timeout, initially 15 seconds.
+
+### Result handling
+
+- `VALID`: enter WIN.
+- `INVALID`: play failure feedback and perform the specified reset sequence.
+- `ERROR` or timeout: enter CAMERA_ERROR and allow a safe retry rather than declaring an incorrect puzzle.
+
+Use actual Wi-Fi communication for the final integration, not USB serial characters `v`, `i` and `e` as the real camera interface.
+
+Those characters may remain available only in an explicitly labeled development simulation mode.
+
+---
+
+# 9. BUZZER SYSTEM — GP19
+
+Implement `buzzer.c` and `buzzer.h`.
+
+The passive buzzer requires PWM tone generation.
+
+Create a nonblocking buzzer service supporting:
+
+- Single test beep
+- Win pattern
+- Lose pattern
+- Optional fault pattern
+- Stop/cancel
+
+Suggested starting patterns:
+
+**Success (VALID)**
+
+- Approximately 2000 Hz for 150 ms
+- Pause 100 ms
+- Approximately 2500 Hz for 250 ms
+
+**Failure (INVALID)**
+
+- Approximately 700 Hz for 300 ms
+- Pause 150 ms
+- Approximately 500 Hz for 400 ms
+
+These are suggested patterns, not verified frequencies for the eventual buzzer module.
+
+Make all frequencies and durations configurable.
+
+The buzzer service must not use long blocking `sleep_ms()` calls that could interrupt motor safety checks or sensor polling.
+
+Keep GP19 hardware output disabled until the buzzer's exact electrical design and GPIO-current safety have been verified.
+
+Include a separate configurable serial `b` test command. When buzzer hardware is disabled, `b` should explicitly report that it is simulating the tone rather than falsely claiming a physical beep.
+
+Ensure PWM initialization for GP19 does not change the PWM periods configured on GP14/GP15 or GP16.
+
+---
+
+# 10. RESET AND START OVER
+
+The reset servo is on GP14.
+
+The reset mechanism releases the pieces from all three columns.
+
+When Start Over is accepted:
+
+1. Stop the motor.
+2. Cancel any pending movement request.
+3. Ensure the drop gate is closed.
+4. Cancel any pending camera request.
+5. Command the reset servo to open.
+6. Wait for its estimated travel time.
+7. Hold the reset gate open for approximately 3 seconds.
+8. Close the reset gate.
+9. Wait for the reset closing time.
+10. Clear all three counters to `[0,0,0]`.
+11. Clear the selected column.
+12. Return to the ready/idle state.
+
+The system must not allow motor movement while either gate is open.
+
+If the user presses Start Over while another operation is active, perform a controlled stop and only open the reset gate after reaching a verified safe logical state.
+
+The previous FSM restricted Start Over in some states. For the new integrated design, implement the physical reset behavior requested here, but document any conflict with the official project specification rather than silently changing a mandatory rule.
+
+If physical clearing cannot be verified by a sensor, do not claim the pieces have definitely left the columns. Expose a reset-completed command status and document the need for visual verification.
+
+---
+
+# 11. CENTRAL FINITE STATE MACHINE
+
+Create one central FSM coordinating all physical subsystems.
+
+At minimum, support these logical states:
+
+| State | Expected behavior |
+|---|---|
+| BOOT | GPIO setup; motor OFF |
+| SELF_CHECK | Check sensors, limits and configuration |
+| HOMING / CALIBRATION_REQUIRED | Establish valid carriage coordinates |
+| IDLE | Accept a column selection |
+| MOVING_TO_COLUMN | Move toward selected target |
+| VERIFYING_ALIGNMENT | Stop and verify measured position |
+| READY_TO_DROP | Drop permitted |
+| DROP_OPENING | Open drop gate |
+| DROP_HOLDING | Hold gate open |
+| DROP_CLOSING | Close gate and count completed cycle |
+| FULL | Nine pieces complete; Confirm permitted |
+| VALIDATING | Await camera result |
+| WIN | Play success tone |
+| CAMERA_ERROR | Camera failure or timeout |
+| RESET_OPENING | Open reset gate |
+| RESET_HOLDING | Hold reset gate open |
+| RESET_CLOSING | Close reset gate and clear counts |
+| RETURNING_HOME | Guarded return to calibrated origin |
+| FAULT | Stop unsafe operation; require recovery |
+
+The FSM must distinguish user button events from continuous hardware states.
+
+Examples:
+
+- A Drop button press cannot bypass alignment checking.
+- A new column selection cannot interrupt a physical drop cycle.
+- The camera cannot declare a win before nine completed drops.
+- A stale camera result cannot affect the current game.
+- A motor fault must stop the motor regardless of the current game state.
+- Buzzer playback cannot block limit-switch or sensor processing.
+
+Document state-transition priorities, including emergency stops, faults, reset requests, camera results and normal button presses.
+
+---
+
+# 12. WI-FI AND SYSTEM INTEGRATION
+
+Because this is now a Pico W, implement the required Wi-Fi capability using supported Raspberry Pi Pico SDK libraries.
+
+The primary expected use is communication with the camera processor and optional status reporting.
+
+Implement:
+
+- Wi-Fi initialization and connection state
+- Connection timeout and reconnect handling
+- Configurable camera service IP/hostname and port
+- Validation request/response communication
+- USB serial diagnostics independent of network availability
+- Wi-Fi status reporting in diagnostics
+
+Wi-Fi failure should not cause uncontrolled motor movement.
+
+The physical safety controller must continue operating locally regardless of camera/network status.
+
+Do not require a permanent Wi-Fi connection merely to keep a motor safely stopped.
+
+Do not introduce blocking networking operations that prevent timely limit-switch servicing.
+
+---
+
+# 13. POWER AND HARDWARE SAFETY
+
+Treat power distribution as part of the system, not an afterthought.
+
+Use:
+
+- Pico W: USB power during development.
+- Motor: appropriately rated external 12V supply through the verified motor driver.
+- Servos: regulated external 5V supply with sufficient peak-current capacity.
+- HC-SR04: suitable 5V supply with a safe Echo interface.
+- All signal circuits: correct common ground.
+- Buzzer: supply arrangement determined by the actual electrically verified module.
+
+Check PWM outputs, power supply and component initialization for conflicts.
+
+The firmware must command motor OFF:
+
+- At boot
+- During a safety fault
+- On invalid or stale position data when moving
+- On an unsafe limit condition
+- During drop or reset cycles
+- During an explicitly commanded stop
+- Before motor direction reversal
+
+Implement explicit fault reasons and meaningful diagnostics.
+
+Never bypass real end switches simply because an ultrasonic coordinate is available.
+
+---
+
+# 14. REQUIRED FINAL CODE STRUCTURE
+
+Create a new organized final-project implementation, for example:
+
+```text
+CSEN701_Team71_Final/
+|
+|-- CMakeLists.txt
+|-- main.c
+|
+|-- config/
+|   |-- pins.h
+|   |-- tuning.h
+|   |-- calibration.h
+|   |-- wifi_config.example.h
+|
+|-- drivers/
+|   |-- buttons.c / buttons.h
+|   |-- debounce.c / debounce.h
+|   |-- motor.c / motor.h
+|   |-- limit_switches.c / limit_switches.h
+|   |-- ultrasonic.c / ultrasonic.h
+|   |-- motion_controller.c / motion_controller.h
+|   |-- servo_drop.c / servo_drop.h
+|   |-- servo_reset.c / servo_reset.h
+|   |-- buzzer.c / buzzer.h
+|
+|-- system/
+|   |-- fsm.c / fsm.h
+|   |-- counters.c / counters.h
+|   |-- camera_client.c / camera_client.h
+|   |-- wifi_manager.c / wifi_manager.h
+|   |-- diagnostics.c / diagnostics.h
+|
+|-- camera_service/
+|   |-- Camera capture and recognition service
+|   |-- Reference/calibration configuration
+|   |-- Network protocol implementation
+|
+|-- tests/
+|   |-- Host unit tests
+|   |-- Simulated motion and camera tests
+|
+|-- docs/
+|   |-- Wiring and power map
+|   |-- Calibration instructions
+|   |-- Build and flashing instructions
+|   |-- Final acceptance test sheet
+```
+
+The structure can be refined, but there must be a clear separation between hardware drivers, FSM logic, camera/networking, configuration and diagnostics.
+
+**The normal production build must include the real motion controller and the real camera communication adapter. Do not accidentally compile `motion_mock.c` into the final target.**
+
+Mock implementations should be selectable only for automated tests and explicitly labeled demonstration builds.
+
+---
+
+# 15. MAIN APPLICATION LOOP
+
+Design the firmware with a continuously serviced, nonblocking main loop.
+
+Conceptually:
+
+```c
+int main(void)
+{
+    // Safe hardware and controller initialization.
+
+    while (true) {
+        // Service motor safety and limit inputs.
+        // Service ultrasonic Echo timing.
+        // Update button debounce states.
+        // Update motion positioning.
+        // Process Wi-Fi and camera communication.
+        // Update the central FSM.
+        // Apply servo commands.
+        // Update buzzer tone scheduling.
+        // Print useful rate-limited diagnostics.
+    }
+}
+```
+
+This is conceptual structure, not exact required source order.
+
+Safety and timing-critical input handling must be serviced at appropriate frequencies.
+
+Ultrasonic Echo timing, PWM output and Wi-Fi work must coexist without causing missed sensor pulses, unsafe motor delays or timing conflicts.
+
+Use Pico SDK-supported timers, interrupts or suitable other nonblocking methods where necessary.
+
+---
+
+# 16. FULL INTEGRATION TESTS
+
+Deliver automated host tests and a supervised hardware acceptance plan.
+
+### GPIO tests
+
+Verify all six buttons, their press events, debounce behavior and assigned pins.
+
+### Servo tests
+
+Verify independent opening/closing of both servo outputs without shared PWM conflicts.
+
+### Positioning tests
+
+Test each column target from home and from other columns, in both directions.
+
+Verify proper handling of target overshoot, invalid distance measurements and stopping tolerance.
+
+### Motor limit tests
+
+Verify right-limit stop, safe departure and return-home behavior.
+
+Verify that the left limit prevents dangerous overtravel.
+
+Verify that switch bounce cannot cause uncontrolled repeated reversals.
+
+### Full drop tests
+
+Perform three completed drops in each column.
+
+Confirm counters reach `[3,3,3]` and a fourth drop is rejected.
+
+### Camera tests
+
+Simulate correct, incorrect, unreadable, delayed and stale camera responses.
+
+Then test the real camera service with actual sample images containing physical gaps between columns.
+
+### Buzzer tests
+
+Verify generated PWM frequency and duration in software.
+
+After the hardware is verified, confirm that `b`, success and failure produce distinct audible patterns.
+
+### Reset tests
+
+Verify that both gates, motor and counters transition safely through reset.
+
+### Complete game acceptance
+
+Run one complete game:
+
+1. Boot and establish home.
+2. Select Column 1.
+3. Travel and align.
+4. Drop three pieces using three separate Drop presses.
+5. Repeat with Column 2.
+6. Repeat with Column 3.
+7. Confirm a full 3×3 reconstruction.
+8. Receive camera validation.
+9. Play correct win/lose feedback.
+10. Reset when appropriate.
+11. Return to a fresh game state.
+
+Repeat with an intentionally incorrect reconstruction.
+
+---
+
+# 17. IMPORTANT IMPLEMENTATION INSTRUCTIONS
+
+You are expected to GENERATE the complete integrated implementation, not just explain how it could work.
+
+Use the attached existing source as the source of truth for previous GPIO allocation and already-tested software behavior.
+
+However:
+
+- Do not carry test-only limitations unnecessarily into production.
+- Do not use simulated alignment as real position feedback.
+- Do not use serial mock camera responses as the final camera system.
+- Do not claim a servo has physical feedback when it only has a timer.
+- Do not assume the buzzer module is safe without its electrical specifications.
+- Do not assume 10/20/30 cm are final measured targets.
+- Do not disable either end-limit switch.
+- Do not silently change our confirmed GPIO assignments.
+- Do not write another temporary isolated bench firmware as the main deliverable.
+
+Make all missing calibration and external camera requirements explicit.
+
+Where physical calibration is still required, implement the real code structure, configuration, tests and a safe CALIBRATION_REQUIRED state rather than inventing values and claiming success.
+
+The final deliverables must include:
+
+1. Complete Pico W C/C++ SDK source code.
+2. One final CMake target producing `team71_final.uf2`.
+3. A clear GPIO and wiring table.
+4. All required hardware drivers.
+5. A real motor-positioning controller.
+6. One complete integrated FSM.
+7. Camera service/network client and documented protocol.
+8. Nonblocking PWM buzzer system.
+9. Wi-Fi setup and communication implementation.
+10. Host-based unit/integration test results.
+11. Exact build, flash and operation instructions.
+12. A hardware-calibration and acceptance checklist.
+13. A list of functions requiring unverified physical hardware, camera assets or additional components.
+
+**Do not report full physical integration as verified unless it was actually tested on the assembled hardware.**
+
+## FINAL OBJECTIVE
+
+We want to power on one Raspberry Pi Pico W and operate an entire surgical image reconstruction machine using its six physical buttons.
+
+The intended normal sequence is:
+
+**Boot → Establish Home → Select Column → Move and Align → Drop One Piece → Repeat Until 3×3 Complete → Confirm → Camera Recognition → Win/Lose Sound → Reset → New Game.**
+
+The right limit must prevent overtravel and support a guarded return home. The left limit remains a safety input. The ultrasonic system determines column positions, and the motor must be stopped before any drop or reset operation.
+
+Build the final project as a coherent system, with real hardware control, not disconnected demonstrations.
+
+Start by auditing the attached source and presenting the finalized architecture and conflict list. Then implement the full code and tests in the same task, reporting any real-world requirements that cannot be verified without our assembled hardware.

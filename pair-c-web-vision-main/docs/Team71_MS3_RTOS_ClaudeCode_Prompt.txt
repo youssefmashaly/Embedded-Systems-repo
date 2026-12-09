@@ -1,0 +1,320 @@
+TEAM 71 / CSEN701 - MILESTONE 3 - FREERTOS SCHEDULING: IMPLEMENT, VERIFY, DOCUMENT
+Master prompt for Claude Code (replaces Ahmed's short handoff prompt; his design is the source of the task table)
+
+=====================================================================
+0. RULES OF ENGAGEMENT (read first, they override everything below)
+=====================================================================
+R1. You are implementing REAL FreeRTOS scheduling inside the Pico W (RP2040) C firmware. A PDF, a Gantt chart or a
+    wrapper around the old blocking main loop does NOT count. The MS3 rubric grades real RTOS scheduling,
+    state-machine orchestration, parallel safety monitoring and synchronized activities.
+R2. NEVER fabricate. No invented build output, test results, timings, SDK paths, library names or file contents.
+    Everything you report must come from a command you actually ran or a file you actually read.
+    If something cannot be run here (no Pico W, no motor, no Wi-Fi AP, no laptop camera), label it PENDING-HARDWARE.
+R3. Use ONLY these status labels, per requirement, in a table at the end:
+      NOT STARTED | IMPLEMENTED | HOST TESTED | PICO BUILD PASSED | HARDWARE VERIFIED (only with real bench evidence
+      pasted by a team member) | PENDING-HARDWARE | BLOCKED (say why).
+    "Works" is never a status. Nothing may be labelled HARDWARE VERIFIED by you alone.
+R4. Work in PHASES (section 9). After each phase: build, run the tests of that phase, commit with a clear message,
+    print a 10-line status, then CONTINUE to the next phase unless a STOP condition (section 10) applies.
+R5. Safety first. When two requirements conflict, the one that keeps the motor from moving unsafely wins.
+    Do not claim software scheduling replaces a physical emergency motor-power cutoff.
+R6. Course rules: C/C++ and CMake only for firmware. AI/CV runs on the LAPTOP, never on the Pico. No credentials in
+    source control. Append THIS prompt (and every follow-up prompt used) to MS_03/MS_03_Prompts.txt.
+R7. Do not touch the statechart .slx (separate deliverable) and do not write an RTOS PDF.
+R8. Be honest about "1000% works": no one can prove that from a laptop. Your job is to reach the highest level that
+    can be proven here (host-tested logic + successfully built UF2 + instrumented diagnostics) and to hand the team an
+    exact bench checklist for the rest.
+
+=====================================================================
+1. ROLE AND GOAL
+=====================================================================
+Act as the project's senior FreeRTOS / Pico SDK integration engineer. Convert Youssef's new complete integrated Pico W
+firmware (target team71_final, board pico_w) from a foreground polling super-loop into a preemptive FreeRTOS
+application with the 7 tasks, queues and safety contracts below, wired into the full game pipeline:
+
+  Boot -> self-check / homing -> select column (physical button) -> calibrated ultrasound distance -> safe move ->
+  stop + verify alignment -> Drop button -> GP15 gate opens (700 ms est.), holds 5000 ms, closes (700 ms est.) ->
+  increment chosen counter EXACTLY ONCE -> fill [3,3,3] -> Confirm -> laptop camera validates the gap-separated 3x3
+  picture -> result to Pico over Wi-Fi -> valid / invalid / error -> distinct NON-BLOCKING buzzer signal (only after
+  buzzer hardware is verified; compile-time gate) -> reset gate GP14 opens, holds 3000 ms, closes -> counters clear /
+  new game.  Keep existing reset restrictions unless the official game requirement mandates a change.
+
+=====================================================================
+1B. BASELINE SITUATION (confirmed by Ahmed on 2026-12-09) - READ BEFORE STEP 0
+=====================================================================
+ - The final integrated firmware team71_final does NOT exist yet. Ahmed's RTOS files are a SPECIFICATION only.
+ - The only existing firmware is the MS2 / B1-B14 test project (CSEN701_Team71_B13_Full_Team_Bench): config/pins.h,
+   config/tuning.h, drivers/{fsm,fsm_motion,motor,motor_md10c,ultrasonic_async,servo_drop,servo_reset,buttons,debounce,
+   limit_switches,counters,motion_mock}.c, tests/b1..b14*.c, CMakeLists.txt. Its CMake currently says PICO_BOARD pico2;
+   the target board is now pico_w. The python folder pair-c-web-vision-main is the laptop dashboard/camera side and is NOT firmware.
+ - Therefore the job has TWO STAGES, both required:
+     STAGE A: create MS_03/MS_03_Team_71_Code with a NEW integrated firmware (target team71_final, PICO_BOARD=pico_w), reusing the
+              tested drivers/guards from the baseline, following docs/FINAL_FIRMWARE_PROMPT.txt (the team's earlier "complete final
+              integrated firmware" brief; if it conflicts with THIS file on RTOS/safety matters, THIS file wins).
+              Stage A may first be a plain non-RTOS integrated build to prove the modules and pins; keep it compiling.
+     STAGE B: convert it to the FreeRTOS design in sections 3-12 of this file.
+ - Do not mark Stage B complete until the actual firmware builds and passes the tests it can run here.
+ - Find the baseline in the repo (look for CSEN701_Team71_B13_Full_Team_Bench or any folder with config/pins.h). If you cannot find it,
+   STOP and ask the user for the folder.
+
+=====================================================================
+2. STEP 0 - INSPECT BEFORE YOU WRITE (mandatory, no code yet)
+=====================================================================
+2.1 Locate and read: the baseline firmware project (section 1B; MS_03/MS_03_Team_71_Code does not exist yet), config/pins.h, config/tuning.h, drivers or modules for fsm, motor, ultrasonic (ultrasonic_async), servo_drop,
+    servo_reset, buttons, wifi/camera code if any, CMakeLists.txt, and the MS3 brief PDF pages 3-5 if present in the repo.
+    Also read: Team71_MS3_RTOS_Scheduling_Design.pdf and Team71_MS3_RTOS_Scheduling_Quick_Reference.md (Ahmed's spec).
+2.2 Detect the toolchain you really have: pico-sdk version and path (PICO_SDK_PATH), arm-none-eabi-gcc, cmake, ninja/make,
+    picotool, python. Find FreeRTOS-Kernel: the Pico SDK does NOT ship it. Look for FREERTOS_KERNEL_PATH, a submodule or a
+    clone. If missing, try `git clone` of the official FreeRTOS-Kernel (with submodules) into a third_party/ folder; if the
+    network is blocked, STOP and ask the user for the path (do not invent one). Record the exact kernel version/commit.
+2.3 Write docs/RTOS_STEP0_REPORT.md containing:
+    a) repo map (files, what each owns), b) differences between the repo and this contract (pin conflicts, missing modules,
+       blocking calls, globals shared between "tasks", printf in time-critical code), c) toolchain/versions found,
+    d) which of the items in section 3 already exist, e) the list of assumptions you must NOT make silently.
+    Then continue; do not wait unless a STOP condition applies.
+2.4 If pins.h disagrees with the pin table in section 3, the repo (pins.h) is the source of truth: report the mismatch,
+    do not "fix" pins silently.
+
+=====================================================================
+3. NON-NEGOTIABLE HARDWARE CONTRACT
+=====================================================================
+Board: pico_w (RP2040), USB stdio on, Wi-Fi via cyw43. Language C11.
+Buttons (active-low, internal pull-up, 50 ms stable debounce): GP2 Col1, GP3 Col2, GP4 Col3, GP5 Drop, GP6 Confirm,
+  GP7 Start Over.  One event per accepted press; holding must not repeat.
+Servos 50 Hz: GP14 reset, GP15 drop, SAME PWM slice 7 (channel A=GP14, B=GP15). Initialise the shared slice ONCE;
+  the second init must not reset the timer. Drop: closed 1100 us, open 1900 us, travel est. 700 ms, hold 5000 ms.
+  Reset: closed 1100 us, open 1900 us, travel est. 700 ms, hold 3000 ms (reset unverified). Servo movement timeout 2000 ms.
+  "Reached" is a TIME ESTIMATE, never position feedback.
+Motor: Cytron MD10C, GP16 PWM / GP17 DIR. If the physical driver is actually an L298N, STOP and ask; implement the correct
+  driver only after the user confirms. Motor outputs are 0/safe at boot and whenever safety data is invalid.
+Limits (normally closed): GP18 right, GP20 left. HIGH = pressed / open / disconnected, LOW = healthy released. BOTH remain
+  active safety inputs forever. The left switch had intermittent false triggers: keep conservative conditioning for the
+  RELEASE side, expose raw values in diagnostics, never disable or ignore a real activation.
+Buzzer: GP19 passive, hardware electrically UNVERIFIED. Implement a non-blocking tone scheduler, but keep it behind a
+  compile-time gate (e.g. TEAM71_BUZZER_ENABLED=0) so GP19 stays an untouched input until the team flips it.
+Ultrasonic HC-SR04: GP27 trigger, GP26 echo through a verified 5V->3.3V divider. Position depends on calibration and
+  physical direction; calibration constants live in tuning.h, never inline.
+Pico W reserved pins: GP23, GP24, GP25, GP29 belong to the CYW43 radio; none of our signals may use them (verify).
+Pin numbers live ONLY in config/pins.h. Task parameters (priority, period, stack words) live ONLY in one central
+  config/rtos_config.h with a comment justifying each.
+
+=====================================================================
+4. TASK TABLE (initial values from Ahmed; MEASURE and tune, then report final numbers)
+=====================================================================
+Preemptive scheduler, tick 1 ms (configTICK_RATE_HZ 1000), configMAX_PRIORITIES >= 7, idle = 0. Stack sizes are in
+32-bit WORDS (StackType_t), not bytes.  Single core (core 0) by default; no SMP unless you document why it is safer.
+
+ #  Task                 Pri  Period/trigger          Stack  Sole owner of
+ 1  MotorSafetyMotion    6    5 ms (vTaskDelayUntil)  768    GP16/GP17, GP18/GP20 reads, motion + safety logic
+ 2  Ultrasonic           5    70 ms trigger + echo ISR 768   GP27 trigger, GP26 echo capture
+ 3  SupervisorFSM        4    10 ms                   1024   fsm_t, counters, game rules (ONLY writer)
+ 4  Buttons              3    10 ms                   512    GP2..GP7 sampling + debounce
+ 5  Actuators            3    10 ms                   768    GP14/GP15 PWM, GP19 tone driver (if enabled)
+ 6  CameraWiFi           2    event-driven, bounded   2048   cyw43/lwIP/TCP to the laptop
+ 7  Diagnostics          1    250 ms                  512    USB serial output / logger / `rtos` command
+Application stacks total 6400 words (~25 KiB) PLUS kernel, queues, lwIP/cyw43 internal tasks and heap. RP2040 has 264 KiB
+RAM: compute and print the real budget (static + heap + stacks) and keep >= 25% headroom.
+
+Wi-Fi tasks created by the cyw43 library have their own priority (CYW43_TASK_PRIORITY etc.). Set them explicitly BELOW
+the motor/ultrasonic tasks and document it; prove the radio can never starve task 1 or 2.
+
+=====================================================================
+5. SYNCHRONIZATION AND OWNERSHIP (all objects created and checked BEFORE the scheduler starts)
+=====================================================================
+ qButtons      len 16  Buttons -> Supervisor   typed event {id, press|release, tick}
+ qMotionCmd    len 4   Supervisor -> Motor     move(target_cm | column), return_home, stop
+ qMotionEvt    len 8   Motor -> Supervisor     aligned, stopped, limit_hit(side), aborted, stale_sonar, fault
+ qSonarLatest  len 1   Ultrasonic -> Motor     xQueueOverwrite of {cm, timestamp_us, sequence, valid}
+ qActuatorCmd  len 8   Supervisor -> Actuators open_drop, close_drop, open_reset, close_reset, tone(kind)
+ qActuatorEvt  len 8   Actuators -> Supervisor done(op) / fault(op)   (mutually safe gates: never both open)
+ qCameraReq    len 2   Supervisor -> CameraWiFi {request_id, session_id}
+ qCameraResult len 4   CameraWiFi -> Supervisor {request_id, session_id, VALID|INVALID|ERROR|TIMEOUT}
+ egFaults      EventGroup  latched fault bits (e-stop, limit stuck, wrong-end hit, stale/no echo, watchdog, queue
+                full); cleared ONLY by an explicit recovery action from the Supervisor after safe conditions.
+ qLog          small bounded queue to Diagnostics; DROPPING LOGS IS OK, DROPPING SAFETY FAULTS IS NOT.
+ + a direct-to-task notification (xTaskNotify) to the Motor task for "STOP NOW" that bypasses qMotionCmd.
+Rules: a stop/fault must never wait on a queue slot, a log or a network. No unprotected shared writable globals;
+single-writer snapshots only via queue / critical section / atomic with a written justification. Check EVERY
+xTaskCreate/xQueueCreate/xEventGroupCreate return value; on any failure keep the motor off and halt in a safe loop that
+blinks/prints an error code.
+
+=====================================================================
+6. PER-MODULE REQUIREMENTS
+=====================================================================
+6.1 MotorSafetyMotion (task 1)
+ - PWM = 0 and DIR defined BEFORE vTaskStartScheduler and whenever safety data is invalid.
+ - Every 5 ms: read GP18/GP20 raw, read the latest sonar sample (non-blocking), check egFaults and the stop
+   notification, then run a small explicit state machine: IDLE, ACCELERATE, CRUISE, DECEL/ALIGN, STOPPING, DEADTIME,
+   FAULT_LATCHED, HOMING.  Document it in docs/.
+ - Limit switch activation INTO the travel direction stops IMMEDIATELY (no 35 ms or other debounce on the stop path).
+   Release filtering applies only when moving AWAY from a just-pressed switch, with an independently bounded stable-release
+   time. Repeated trigger at the wrong end, or both limits at once, or a limit stuck active beyond a bound -> latched fault.
+ - Direction reversal: PWM 0, wait a genuine stopped dead-time (configurable, in tuning.h), only then change DIR and ramp.
+ - If sonar data is stale (initial target ~250 ms for a 70 ms ping cadence, calibrate and justify), invalid, or jumps
+   impossibly while moving -> stop, latch fault, report via qMotionEvt AND egFaults.
+ - Compute and document the worst-case stop latency: task period + scheduling jitter + ISR/critical-section length +
+   PWM write time. A 5 ms period does NOT mean a 5 ms guaranteed response; measure it (section 8) and report the number.
+ - Alignment verified = within a tuning.h tolerance for N consecutive fresh samples with motor stopped.
+ - No printf, no blocking calls, no network in this task. Log via a non-blocking qLog send.
+6.2 Ultrasonic (task 2)
+ - The old fast-polling ultrasonic_async cannot simply run at 70 ms: it would miss sub-millisecond echoes.
+   Implement echo timing with GPIO edge timestamps in a minimal ISR (record time_us_64 on rise and fall, notify the
+   task with vTaskNotifyGiveFromISR/xTaskNotifyFromISR and portYIELD_FROM_ISR) OR PIO capture. Pick one, justify it, and
+   document latency. PIO is more jitter-immune; the raw-IRQ route is the baseline. Put the choice behind one config macro.
+ - PICO W TRAP: the CYW43 driver already owns a GPIO IRQ. Do NOT call gpio_set_irq_enabled_with_callback for the echo pin
+   if that would replace its callback; use the SDK's raw/shared IRQ handler API (gpio_add_raw_irq_handler_masked) and
+   check the radio still works afterwards. Document it.
+ - RP2040 is Cortex-M0+: there is no BASEPRI/configMAX_SYSCALL_INTERRUPT_PRIORITY masking as on M3/M4. FreeRTOS critical
+   sections disable ALL interrupts there, so keep every critical section very short and measure the longest one.
+ - ISR: timestamps only. No printf, no sleep, no queue overwrite of large structs, no network.
+ - Task: trigger a 10 us pulse, wait for the notification with a bounded timeout, validate (min/max range, no-echo,
+   timeout), compute cm using the calibrated formula, publish ONE latest sample with xQueueOverwrite including
+   sequence + timestamp + validity. Reject impossible jumps; mark stale on timeout.
+6.3 SupervisorFSM (task 4)
+ - Port the tested fsm.c guards and output rules; keep fsm_step pure and host-testable (no hardware calls inside it).
+ - Ordered stages are FSM states/transitions driven by events, NEVER sleeps or delays.
+ - Allow Drop only after: column chosen, motor STOPPED event received, alignment verified, column count < 3, no fault,
+   gates both closed. Increment the counter exactly once, on the actuator "drop closed/done" event.
+ - Confirm only when [3,3,3]. Camera request carries a fresh request_id + session_id; ignore results with a stale id or
+   a previous session; TIMEOUT/ERROR never becomes WIN. On INVALID follow the current game rule (ask the user via
+   a comment in code and docs if the rule is ambiguous, do not guess silently).
+ - Start Over/reset keeps the existing restrictions. A latched fault is shown and recovery is explicit.
+6.4 Buttons (task 3): sample GP2..GP7 every 10 ms, 50 ms stable debounce, one event per press, non-blocking send to
+    qButtons; on a full queue count the drop and report it to qLog and a counter, but NEVER cause motion.
+6.5 Actuators (task 5): own GP14/GP15 PWM and the optional GP19 tone driver. Non-blocking timers (tick-based state
+    machines): opening -> holding -> closing -> done. Never open both gates at once. Slice 7 configured once at 50 Hz.
+    Report done/fault. Servo "done" is a time estimate: say so in code and docs.
+6.6 CameraWiFi (task 6): see section 7. Every operation timeout-bounded. Reconnect with backoff. It can never block or
+    delay tasks 1 and 2.
+6.7 Diagnostics (task 7): sole owner of stdio output. 250 ms status line plus a `rtos` command (section 8.3).
+    Collect heartbeats, queue depths, min free heap, stack high-water marks, raw limits, sonar status, fault bits.
+    Safety-critical tasks never call printf.
+6.8 Safety extras: FreeRTOS stack-overflow hook (configCHECK_FOR_STACK_OVERFLOW=2) that forces motor off and latches a
+    fault; malloc-failed hook; hardware watchdog fed ONLY when all task heartbeats are fresh (event-group heartbeat bits);
+    motor PWM must be 0 on every reset/boot path. Document that GP16/GP17 float during reset and recommend an external
+    pull-down on the motor PWM/enable line (hardware note for the team, do not claim it exists).
+
+=====================================================================
+7. WI-FI / CAMERA LINK TO THE LAPTOP (AI STAYS ON THE LAPTOP)
+=====================================================================
+ - Use the RTOS-compatible stack: pico_cyw43_arch_lwip_sys_freertos (NO_SYS=0) with the official FreeRTOS import.
+   Do not link polling-mode lwIP (threadsafe_background / poll) together with it. Verify the exact library target names
+   in the INSTALLED pico-sdk before using them; do not invent names or paths.
+ - Credentials: read SSID/password/laptop-IP/port from a gitignored header (e.g. config/wifi_secrets.h with a committed
+   wifi_secrets.h.example) or build-time defines. Never commit real secrets. Add to .gitignore.
+ - Define the wire protocol in docs/WIFI_CAMERA_PROTOCOL.md: TCP or UDP choice justified; one JSON object per line is the
+   preferred format because the team's laptop dashboard (Pair C, docs/COMMUNICATION_PROTOCOL.md in their repo) already
+   parses newline-delimited JSON. Messages: validation_requested {request_id, session_id, boot_id}, and the reply
+   validation_result {request_id, session_id, result: valid|invalid|error, reason, wrong_cells?}. Reuse Pair C's field names
+   if you can read that file; otherwise propose and mark the protocol UNCONFIRMED. Keep the USB-serial status stream that
+   Pair C reads working (hello + state JSON lines) from the Diagnostics task.
+ - Timeouts: connect, send and receive each bounded; the overall validation timeout is configurable (15 s legacy default,
+   not a performance claim). Handle: AP unreachable, laptop unreachable, connection reset, partial line, garbage, stale ids.
+ - Provide a HOST-SIDE STUB so the Pico link can be tested without the real camera: tools/laptop_camera_stub.py (a TCP
+   server that answers valid / invalid / error / delayed / no-answer / stale-id / garbage on command). Do not fake the
+   vision itself and do not claim it validates a picture.
+
+=====================================================================
+8. TEST AND VERIFICATION PLAN
+=====================================================================
+8.1 Make the logic host-testable: keep pure logic (fsm_step, debounce, sonar validation/stale rules, motor-safety state
+    machine, queue-message encoding, protocol parsing) in files with NO pico/FreeRTOS includes, behind small interfaces.
+    Write host unit tests (plain C + a tiny test runner, built with the host gcc/cmake, run with ctest) covering at minimum:
+    debounce single event / hold / bounce; FSM happy path, 4th drop rejected, drop blocked until aligned, counter
+    increments once, stale/other-session camera result ignored, TIMEOUT never = WIN; motor safety: stop into limit is
+    immediate, away-from-limit release filter, wrong-end fault, both limits fault, stale sonar fault, reversal dead-time,
+    queue-full never causes motion; sonar: no-echo, out-of-range, impossible jump; protocol parser: garbage, partial line.
+    Optionally run the FreeRTOS POSIX/Linux simulator port for queue/priority behavior tests if it can be set up.
+8.2 Static checks: compile with -Wall -Wextra -Werror (or justified exceptions); check no forbidden calls (printf,
+    sleep_ms, busy_wait, vTaskDelay inside tasks 1/2 safety paths, unbounded portMAX_DELAY in safety tasks); grep-based
+    "ownership audit" script that fails if a pin is written outside its owner task. Check no raw GPIO numbers outside pins.h.
+8.3 `rtos` diagnostic command prints one table: task name, priority, nominal period, last/worst observed wake latency,
+    stack high-water (words), state, queue free slots (per queue), free heap + min-ever free heap, fault bits, raw
+    GP18/GP20, latest sonar cm/age/sequence. Implement observed-latency measurement with time_us_64 at each wake.
+8.4 Pico build: configure and build team71_final for PICO_BOARD=pico_w; keep the produced .uf2 and its size/RAM report
+    (arm-none-eabi-size, map summary). If the SDK or kernel is missing, report BLOCKED with the exact missing item.
+8.5 Optional emulation: if Renode (RP2040) is available, run the firmware headless and report only what it can honestly
+    show; otherwise skip and say so.
+8.6 Bench checklist (PENDING-HARDWARE until a team member runs it and pastes evidence). Generate docs/BENCH_CHECKLIST.md
+    with the exact steps, expected result, measurement method and a blank result column for these tests:
+  A  Build/flash; all 7 tasks created and alive; serial task table with priority, observed period, min spare stack.
+  B  50 ms debounce gives exactly one event; no repeat on hold; queue-full handled without uncontrolled motion.
+  C  Motor UNCOUPLED first: each limit stops the matching direction at once; wrong-end activation latches a fault; the left
+     limit is never bypassed.
+  D  While moving, silence/disconnect Echo or force stale: motor PWM stops within the declared, MEASURED latency (scope or
+     logic analyser on GP16; record the number).
+  E  Echo capture at near (~7-10 cm) and far distances WITH simultaneous Wi-Fi traffic: no missed echoes.
+  F  Columns 1/2/3 reachable from either side with calibrated coordinates; motor stopped before drop; 3 cycles per column;
+     the 4th drop is rejected.
+  G  Concurrent servos + camera traffic: GP14/GP15 (slice 7) and GP16 PWM do not interfere; GP19 stays untouched while
+     the buzzer gate is off.
+  H  Camera loss/reconnect/timeout/stale ids never freeze the motor safety task and never produce a false WIN.
+  I  High logging rate + Wi-Fi load: record worst wake delays and stack marks; adjust priorities/stacks from the
+     evidence and report the final measured table.
+  J  Fault injection: task-creation failure, queue full, sensor disconnect, Wi-Fi unreachable, operator reset, limit stuck,
+     motor stop path.
+ For every bench test also write how Ahmed/Zeyad/Adam witness it (Ahmed: priorities, periods, ownership and bench timing;
+ Zeyad: motor + limits; Adam: ultrasonic timing and positions).
+
+=====================================================================
+9. PHASES (build + test + commit after each)
+=====================================================================
+ P0  Step 0 report (section 2).
+ PA  STAGE A: create MS_03/MS_03_Team_71_Code for pico_w from the baseline, one coordinated (non-RTOS) integrated firmware that
+     builds as team71_final; fix pins/board config; host tests for fsm/debounce; commit. Then continue to P1.
+ P1  Build system: FreeRTOS kernel import, FreeRTOSConfig.h (preemption, 1 ms tick, >=7 priorities, stack-overflow check,
+     malloc hook, run-time stats/high-water, static vs dynamic allocation decision, heap_4 sizing incl. Wi-Fi), a
+     blinking/printing smoke task, UF2 builds. Choose the heap scheme and document RAM.
+ P2  rtos_config.h, typed message headers (rtos_msgs.h), queue/event-group creation with checks, empty task skeletons
+     with heartbeats, Diagnostics + `rtos` command. Verify 7 tasks run (host-side: stub; target: build only).
+ P3  Buttons + Actuators tasks (simple, isolated): debounce, servo state machines, shared slice init once.
+ P4  Ultrasonic task + ISR/PIO capture, qSonarLatest, validation; host tests for validation logic.
+ P5  MotorSafetyMotion task + safety state machine + latched faults + stop notification; host tests.
+ P6  SupervisorFSM integration: port fsm.c, wire all queues, full game pipeline, host tests of the FSM and of the
+     end-to-end event flow using fake queues.
+ P7  CameraWiFi task + protocol + laptop stub; reconnect/timeouts/stale ids; host tests for the parser.
+ P8  Watchdog + fault paths + buzzer gate; measurement hooks; ownership audit script; docs; bench checklist.
+ P9  Final: clean full rebuild, run ALL host tests, produce UF2 + RAM report, fill the status matrix honestly.
+
+=====================================================================
+10. STOP AND ASK (only for these; otherwise keep going and note assumptions)
+=====================================================================
+ - FreeRTOS kernel or Pico SDK cannot be found or fetched.
+ - The motor driver turns out not to be the MD10C.
+ - pins.h contradicts the section 3 map in a way that changes what is safe to drive.
+ - A requirement would make the motor able to move while a fault is latched.
+ - The official game rule for INVALID camera result or reset is unclear and changes motor/servo behavior.
+
+=====================================================================
+11. KNOWN TRAPS CHECKLIST (verify each, report PASS/FAIL with evidence)
+=====================================================================
+ [ ] Stack depths are in WORDS. [ ] Priorities: motor 6 > sonar 5 > FSM 4 > buttons/actuators 3 > camera 2 > diag 1, radio
+ tasks below motor/sonar. [ ] No busy-wait and no unbounded sleep in tasks 1/2. [ ] vTaskDelayUntil for periodic tasks.
+ [ ] pdMS_TO_TICKS everywhere. [ ] No printf in ISR/tasks 1-6. [ ] ISR uses FromISR APIs and yields correctly.
+ [ ] Cortex-M0+ critical sections disable all IRQs, so they are short and measured. [ ] Echo IRQ coexists with the CYW43
+ IRQ. [ ] Slice 7 initialised once. [ ] GP19 untouched while gated. [ ] GP23/24/25/29 unused by our code.
+ [ ] stdio USB output does not block the safety tasks (only Diagnostics prints). [ ] Wi-Fi credentials gitignored.
+ [ ] Both limits active at all times. [ ] Motor off on any creation failure, overflow, malloc failure, watchdog reset.
+ [ ] Counter increments exactly once per drop. [ ] Stale/foreign camera results ignored. [ ] Reversal dead-time real.
+
+=====================================================================
+12. DELIVERABLES AND REPO LAYOUT
+=====================================================================
+ MS_03/MS_03_Team_71_Code/  (CMakeLists.txt, config/pins.h, config/tuning.h, config/rtos_config.h, FreeRTOSConfig.h,
+   src/ or drivers/ for tasks and modules, tests/host/, tools/laptop_camera_stub.py, config/wifi_secrets.h.example)
+ MS_03/MS_03_Prompts.txt (this prompt + any later ones)
+ docs/: RTOS_STEP0_REPORT.md, RTOS_ARCHITECTURE.md (task table with measured values, queue/event-group ownership diagram,
+   motor safety state machine, worst-case latency analysis, memory budget), WIFI_CAMERA_PROTOCOL.md, BENCH_CHECKLIST.md,
+   BUILD.md (exact commands for Windows PowerShell and the SDK/kernel paths actually used), STATUS_MATRIX.md.
+ Commit small and often. Do not commit build output except the final UF2 if the team wants it.
+
+=====================================================================
+13. FINAL RESPONSE FORMAT
+=====================================================================
+ 1) Exact files created/changed with a one-line purpose each.  2) Final task table: priority, period, stack words
+ (initial vs measured; mark which numbers are measured and which are still initial).  3) The ownership diagram.
+ 4) The REAL build and host-test output (trimmed, never invented), UF2 path and RAM/flash usage.
+ 5) STATUS MATRIX (section 0 labels) for: each of the 7 tasks, each queue/event group, ISR echo capture, motor safety,
+    limit handling, stale-sonar fault, buttons, actuators, camera link, watchdog, diagnostics `rtos`, build, each test A-J.
+ 6) What still needs the physical machine and exactly who does it.  7) Open questions/assumptions, listed plainly.
+ Remember: no hardware was available to you unless the user pasted bench output; say so.
