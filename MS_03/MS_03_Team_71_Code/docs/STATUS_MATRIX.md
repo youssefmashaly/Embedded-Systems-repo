@@ -7,7 +7,7 @@ been pasted by a team member. Nothing here is HARDWARE VERIFIED.** HOST TESTED m
 (`ctest`). It says nothing about timing or electrical behaviour. PICO BUILD PASSED means the code compiles and links
 for `pico_w` with `-Wall -Wextra -Werror`.
 
-Host suites (18 after R4, all passing, 877 checks; R1 added test_calib, test_cal_ctl, test_console; R2 test_netcfg; R3 test_link; R4 test_selftest):
+Host suites (19, all passing, 931 checks; R1 added test_calib, test_cal_ctl, test_console; R2 test_netcfg; R3 test_link; R4 test_selftest; V4 cross-check test_stateflow_contract):
 - test_debounce 7 checks
 - test_pinout 21
 - test_counters 39
@@ -26,6 +26,7 @@ Host suites (18 after R4, all passing, 877 checks; R1 added test_calib, test_cal
 - test_netcfg 36
 - test_link 49
 - test_selftest 38
+- test_stateflow_contract 54 (Ahmed's V4 contract points a/b/c through the real supervisor layer)
 
 Also passing: `tools/ownership_audit.py` (R1–R10), the stub `--self-test` (9 checks), `tools/link_e2e.py` (33 checks,
 firmware camlink against Pair C's real backend with a simulated camera) and Pair C's pytest (88 passed, 2 skipped).
@@ -109,4 +110,5 @@ firmware camlink against Pair C's real backend with a simulated camera) and Pair
 | R3 camera link over USB AND Wi-Fi (`link usb|wifi|both`, first valid answer wins) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_link`, `tools/link_e2e.py` (valid/invalid/error/timeout/stale/garbage/duplicate × USB/Wi-Fi/both). docs/CAMERA_LINK_DECISION.md |
 | R3 Pair C `--pico-listen` TCP listener + shared validator | HOST TESTED (Pair C pytest) | real Pico W, network and camera: NOT VERIFIED |
 | R4 `selftest` + docs/HARDWARE_DAY.md | HOST TESTED (verdict logic) · PICO BUILD PASSED · PENDING-HARDWARE | output on a real board never seen |
+| V4 Stateflow cross-check (docs/STATEFLOW_CROSSCHECK.md) | HOST TESTED | one mismatch fixed: column/drop/motion now also need `motion_homed` in every state (position lost mid-game -> NOT_HOMED, not a later FAULT). V4 chart itself not simulated here |
 | R5 re-verification (motor off on boot/fault, GP16/17 owner, no printf in tasks 1–6, no tracked credentials, invalid calibration ⇒ no move, Wi-Fi unconfigured ⇒ ERROR) | PASS (static + host evidence) / PENDING-HARDWARE | audit R1/R2/R4/R10, `test_cal_ctl` property, `test_link` routing + no-channel, `test_netcfg`, link_e2e "no channel -> immediate ERROR" |

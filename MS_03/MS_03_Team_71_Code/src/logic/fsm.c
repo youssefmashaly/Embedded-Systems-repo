@@ -72,6 +72,7 @@ static fsm_block_t column_guard(const fsm_t *f, const fsm_inputs_t *in, int col)
     fsm_block_t b = busy_reason(f->state);
     if (b != FSM_BLOCK_NONE)          return b;
     if (in->motion_fault)             return FSM_BLOCK_FAULT;
+    if (!in->motion_homed)            return FSM_BLOCK_NOT_HOMED;   /* position lost (e.g. calibration cleared) */
     if (f->state == FSM_MOVING)       return FSM_BLOCK_MOVING;
     if (in_complete(f->state))        return FSM_BLOCK_COLUMN_FULL;
     if (!counters_can_add(&f->counters, col)) return FSM_BLOCK_COLUMN_FULL;
@@ -87,6 +88,7 @@ static fsm_block_t drop_guard(const fsm_t *f, const fsm_inputs_t *in)
     if (b != FSM_BLOCK_NONE)          return b;
     if (in->motion_fault)             return FSM_BLOCK_FAULT;
     if (in_complete(f->state))        return FSM_BLOCK_COLUMN_FULL;
+    if (!in->motion_homed)            return FSM_BLOCK_NOT_HOMED;
     if (f->selected == 0)             return FSM_BLOCK_NO_COLUMN;
     if (f->state == FSM_MOVING || in->motion_moving) return FSM_BLOCK_MOVING;
     if (in->aligned_column != f->selected)           return FSM_BLOCK_NOT_ALIGNED;
@@ -365,7 +367,10 @@ void fsm_step(fsm_t *f, const fsm_inputs_t *in, fsm_outputs_t *out)
     /* 5. Levels. Gate positions are derived from the state only. */
     out->drop_gate_open  = f->state == FSM_DROP_OPENING  || f->state == FSM_DROP_HOLDING;
     out->reset_gate_open = f->state == FSM_RESET_OPENING || f->state == FSM_RESET_HOLDING;
-    out->motion_allowed  = f->state == FSM_IDLE || f->state == FSM_MOVING || f->state == FSM_READY;
+    /* Motion only with an established position: the motor task reported HOMED and has not lost it since
+     * (calibration cleared / calibration mode / fault clear all drop it). Stateflow contract point c. */
+    out->motion_allowed  = in->motion_homed &&
+                           (f->state == FSM_IDLE || f->state == FSM_MOVING || f->state == FSM_READY);
     for (int c = 1; c <= COUNTERS_NUM_COLUMNS; c++) {
         out->col_enabled[c - 1] = column_guard(f, in, c) == FSM_BLOCK_NONE;
         out->counts[c - 1] = counters_get(&f->counters, c);

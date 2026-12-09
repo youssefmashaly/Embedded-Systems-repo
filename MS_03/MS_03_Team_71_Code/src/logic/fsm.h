@@ -8,6 +8,8 @@
  *  - request_fault_clear: Start Over in FAULT asks the motor task to clear its latched fault
  *    (the motor task decides whether it is safe); a second Start Over then runs the reset sequence.
  *  - Move timeout is FSM_MOVE_TIMEOUT_MS (a backstop after the motor task's own timeout).
+ *  - Column/Drop guards and motion_allowed also require motion_homed in every state (not only HOMING), so a
+ *    position lost mid-game (calibration cleared while parked) refuses moves cleanly as NOT_HOMED.
  *
  * The caller (SupervisorFSM task) fills fsm_inputs_t from queue events, calls fsm_step(), and turns
  * fsm_outputs_t into queue commands. Ordered stages are states + transitions, never sleeps.
