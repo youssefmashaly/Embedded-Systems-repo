@@ -1,0 +1,3 @@
+[submodule "MS_03/MS_03_Team_71_Code/third_party/FreeRTOS-Kernel"]
+	path = MS_03/MS_03_Team_71_Code/third_party/FreeRTOS-Kernel
+	url = https://github.com/FreeRTOS/FreeRTOS-Kernel.git

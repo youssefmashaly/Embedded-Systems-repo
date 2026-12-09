@@ -1,0 +1,14 @@
+build/
+build-*/
+tests/host/build/
+release/
+*.uf2
+*.elf
+*.bin
+*.hex
+*.map
+*.dis
+*.o
+# Wi-Fi credentials: never commit the real file
+config/wifi_secrets.h
+__pycache__/
