@@ -45,3 +45,11 @@ const char *cam_result_name(uint8_t r)
     static const char *const k[] = { "NONE", "VALID", "INVALID", "ERROR", "TIMEOUT" };
     return r <= CAM_TIMEOUT ? k[r] : "?";
 }
+
+const char *wt_stage_name(int s)
+{
+    static const char *const n[WT_COUNT] = { "config", "radio init", "SSID found", "joined", "got IP",
+                                             "TCP connect", "done" };
+    return (unsigned)s < WT_COUNT ? n[s] : "?";
+}
+const char *wt_result_name(int r) { return r == WT_PASS ? "PASS" : r == WT_SKIP ? "SKIP" : "FAIL"; }

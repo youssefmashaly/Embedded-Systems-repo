@@ -108,6 +108,7 @@
 /* ======================= Camera validation (laptop over Wi-Fi) ======================= */
 #define VALIDATION_TIMEOUT_MS     15000u /* legacy default, not a performance claim */
 #define WIFI_CONNECT_TIMEOUT_MS   15000u
+#define WIFI_SCAN_TIMEOUT_MS      10000u /* POLICY: "wifi test" SSID scan bound (a 2.4 GHz scan normally ends sooner) */
 #define WIFI_BACKOFF_MIN_MS        1000u
 #define WIFI_BACKOFF_MAX_MS       30000u
 #define CAMERA_TCP_CONNECT_TIMEOUT_MS 3000u

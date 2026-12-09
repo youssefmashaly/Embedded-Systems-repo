@@ -49,7 +49,8 @@ set(T71_RTOS_LOGIC ${T71_LOGIC}
     ${T71}/src/logic/calib.c
     ${T71}/src/logic/cal_ctl.c
     ${T71}/src/logic/motor_ctl.c
-    ${T71}/src/logic/console.c)
+    ${T71}/src/logic/console.c
+    ${T71}/src/logic/netcfg.c)
 set(T71_HAL_FLASH ${T71}/src/hal/hal_flash_store.c)   # record sectors (team71_final only)
 set(T71_TASKS
     ${T71}/src/tasks/rtos_app.c
@@ -60,7 +61,8 @@ set(T71_TASKS
     ${T71}/src/tasks/task_buttons.c
     ${T71}/src/tasks/task_actuators.c
     ${T71}/src/tasks/task_camera.c
-    ${T71}/src/tasks/task_diag.c)
+    ${T71}/src/tasks/task_diag.c
+    ${T71}/src/tasks/net_defaults.c)
 # Our own sources are warning-free (-Werror); SDK sources keep the SDK's flags.
 set_source_files_properties(${T71}/src/main.c ${T71}/src/stage_a_main.c ${T71_RTOS_LOGIC} ${T71_HAL} ${T71_HAL_FLASH} ${T71_TASKS}
     PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Werror")
@@ -76,6 +78,16 @@ target_compile_definitions(team71_final PRIVATE
     CYW43_TASK_PRIORITY=2                     # SDK default is tskIDLE+4 = above Buttons/Actuators: pin it to the camera level
     CYW43_TASK_STACK_SIZE=1024                # words (SDK default configMINIMAL_STACK_SIZE is too small for the driver)
     PICO_FLASH_ASSUME_CORE1_SAFE=1)           # core 1 is never started: flash_safe_execute = IRQs off on core 0
+# Wi-Fi credentials are OPTIONAL at build time (R2). config/wifi_secrets.h is gitignored; without it the
+# image has no compile-time credentials and Wi-Fi works only after "wifi set ... / wifi save" on the console.
+if(EXISTS ${T71}/config/wifi_secrets.h)
+    target_compile_definitions(team71_final PRIVATE TEAM71_HAVE_WIFI_SECRETS=1)
+else()
+    target_compile_definitions(team71_final PRIVATE TEAM71_HAVE_WIFI_SECRETS=0)
+    message(WARNING "config/wifi_secrets.h not found: building with WIFI_CONFIGURED=0 (no compile-time Wi-Fi "
+                    "credentials). Provision at run time with 'wifi set ssid|pass|host|port' + 'wifi save', "
+                    "see docs/WIFI_SETUP.md. Until then camera requests over Wi-Fi answer ERROR, never WIN.")
+endif()
 # Bench test J only (never for a game build): cmake -DTEAM71_INJECT_CREATE_FAIL_TASK=3 ...
 if(DEFINED TEAM71_INJECT_CREATE_FAIL_TASK)
     message(WARNING "TEAM71_INJECT_CREATE_FAIL_TASK=${TEAM71_INJECT_CREATE_FAIL_TASK}: fault-injection build, not for play")

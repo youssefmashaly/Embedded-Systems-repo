@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "cal_ctl.h"
+#include "netcfg.h"
 
 #define CONSOLE_LINE_MAX 128
 
@@ -15,12 +16,17 @@ typedef enum {
     CON_EMPTY = 0, CON_UNKNOWN, CON_BAD_ARGS, CON_TOO_LONG,
     CON_HELP, CON_RTOS, CON_BUZZER,
     CON_CAL_HELP, CON_CAL_STATUS, CON_CAL_CMD,      /* CON_CAL_CMD -> qCalCmd (MotorSafetyMotion) */
+    CON_WIFI_HELP, CON_WIFI_SET_SSID, CON_WIFI_SET_PASS, CON_WIFI_SET_HOST, CON_WIFI_SET_PORT,
+    CON_WIFI_SAVE, CON_WIFI_SHOW, CON_WIFI_CLEAR, CON_WIFI_TEST,
     CON_KIND_COUNT
 } con_kind_t;
 
 typedef struct {
     con_kind_t kind;
     cal_cmd_t  cal;
+    uint32_t   num;                    /* port */
+    char       text[NET_PASS_MAX + 2]; /* ssid / password / host, verbatim (case and spaces kept);
+                                          one byte longer than allowed so "too long" is detectable */
     char       err[64];
 } con_cmd_t;
 

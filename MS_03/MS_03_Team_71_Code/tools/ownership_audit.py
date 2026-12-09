@@ -17,6 +17,10 @@ the usual mistakes; it is NOT a proof. Rules:
   R7 GP19 (PIN_BUZZER) is referenced in hal_io.c only inside `#if TEAM71_BUZZER_ENABLED`.
   R8 src/logic/ includes no pico/, hardware/ or FreeRTOS headers (host-testable).
   R9 GP23/24/25/29 (CYW43) are never named by our code.
+  R10 No credentials in source control: config/wifi_secrets.h must be gitignored and untracked, and no
+     git-tracked text file may contain a likely Wi-Fi credential (a non-placeholder TEAM71_WIFI_SSID /
+     TEAM71_WIFI_PASSWORD value, a quoted password/psk assignment, or a "wifi set pass <literal>" line).
+     Test fixtures use the FAKE_ prefix; documentation uses <placeholders>.
 """
 import os
 import re
@@ -158,10 +162,52 @@ for rel, path in files(SRC):
             elif "PIN_BUZZER" in strip(line) and not any(depth_gate):
                 bad("R7", rel, ln, "PIN_BUZZER used outside #if TEAM71_BUZZER_ENABLED")
 
-print(f"ownership_audit: {checked} files checked under src/")
+# ---------------- R10: credentials ----------------
+import subprocess
+PLACEHOLDER = re.compile(r'^(|your[-_].*|<.*>|FAKE_.*|x+|\*+|\.\.\.|%s|\$\{?\w+\}?|changeme)$', re.I)
+CRED_RULES = [
+    (re.compile(r'TEAM71_WIFI_(?:SSID|PASSWORD)\s+"([^"]*)"'), "TEAM71_WIFI_* value"),
+    (re.compile(r'(?i)\b(?:wifi_?)?(?:password|passwd|passphrase|psk|wpa_?pass)\b\s*[:=]\s*["\']([^"\'\n]{8,})["\']'), "password assignment"),
+    (re.compile(r'(?i)\bwifi\s+set\s+pass(?:word)?\s+([^\s`"|]{8,})'), "wifi set pass literal"),
+]
+cred_files = 0
+try:
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=ROOT, capture_output=True, text=True,
+                         check=True).stdout.strip()
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=top, capture_output=True, text=True,
+                             check=True).stdout.split("\0")
+    for t in tracked:
+        if not t or t.endswith("tools/ownership_audit.py"):   # its own patterns would match themselves
+            continue
+        if t.endswith("wifi_secrets.h"):
+            bad("R10", t, 0, "wifi_secrets.h is TRACKED by git: remove it (git rm --cached) and rotate the password")
+        fp = os.path.join(top, t)
+        try:
+            if os.path.getsize(fp) > 2_000_000:
+                continue
+            data = open(fp, "rb").read()
+        except OSError:
+            continue
+        if b"\0" in data[:4096]:
+            continue                       # binary
+        cred_files += 1
+        text = data.decode("utf-8", errors="replace")
+        for ln, line in enumerate(text.split("\n"), 1):
+            for rx, what in CRED_RULES:
+                for m in rx.finditer(line):
+                    val = m.group(1).strip().rstrip(";,)")
+                    if not PLACEHOLDER.match(val):
+                        bad("R10", t, ln, f"likely credential ({what}); use a placeholder or FAKE_ fixture")
+    ign = subprocess.run(["git", "check-ignore", "-q", "config/wifi_secrets.h"], cwd=ROOT)
+    if ign.returncode != 0:
+        bad("R10", ".gitignore", 0, "config/wifi_secrets.h is NOT gitignored")
+except (OSError, subprocess.CalledProcessError) as e:
+    bad("R10", "-", 0, f"could not run git to check tracked files: {e}")
+
+print(f"ownership_audit: {checked} files checked under src/, {cred_files} tracked text files scanned for credentials")
 if violations:
     for v in violations:
         print("VIOLATION", v)
     print(f"ownership_audit: FAILED ({len(violations)} violation(s))")
     sys.exit(1)
-print("ownership_audit: PASSED (R1-R9)")
+print("ownership_audit: PASSED (R1-R10)")

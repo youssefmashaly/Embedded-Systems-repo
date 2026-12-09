@@ -6,6 +6,7 @@
 #define RTOS_MSGS_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "netcfg.h"
 
 /* ---- qButtons: Buttons -> Supervisor ---- */
 typedef enum { BTN_COL1 = 0, BTN_COL2, BTN_COL3, BTN_DROP, BTN_CONFIRM, BTN_START_OVER, BTN_COUNT } btn_id_t;
@@ -62,6 +63,23 @@ typedef struct { uint32_t request_id; uint32_t session_id; uint8_t result; char 
 /* ---- qDiagCmd: Diagnostics (USB console) -> Supervisor ---- */
 typedef enum { DCMD_TONE_TEST = 1 } dcmd_kind_t;
 typedef struct { uint8_t kind; } diag_cmd_t;
+
+/* ---- qStoreReq / qStoreResult: Diagnostics <-> MotorSafetyMotion (the only flash writer).
+ *      Carries the encoded Wi-Fi/link record (it contains the password: never logged, zeroed after use). */
+typedef enum { STORE_NET_SAVE = 1, STORE_NET_CLEAR } store_kind_t;
+typedef struct { uint8_t kind; uint8_t len; uint8_t rec[NET_REC_SIZE]; } store_req_t;
+typedef struct { uint8_t kind; uint8_t ok; int16_t rc; uint32_t blocked_us; char why[40]; } store_res_t;
+
+/* ---- qCamCtl: Diagnostics -> CameraWiFi ---- */
+typedef enum { CAMCTL_RELOAD = 1, CAMCTL_TEST } camctl_kind_t;
+typedef struct { uint8_t kind; } cam_ctl_t;
+
+/* ---- qWifiTest: CameraWiFi -> Diagnostics ("wifi test" stage reports) ---- */
+typedef enum { WT_CONFIG = 0, WT_RADIO_INIT, WT_SSID_FOUND, WT_JOINED, WT_GOT_IP, WT_TCP_CONNECT, WT_DONE, WT_COUNT } wt_stage_t;
+typedef enum { WT_FAIL = 0, WT_PASS, WT_SKIP } wt_result_t;
+typedef struct { uint8_t stage; uint8_t result; int32_t detail; } wifi_test_step_t;
+const char *wt_stage_name(int s);
+const char *wt_result_name(int r);
 
 /* ---- qLog: any task -> Diagnostics (lossy) ---- */
 typedef struct { uint8_t src; uint8_t code; int16_t a; int32_t b; uint32_t t_ms; } log_msg_t;

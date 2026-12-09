@@ -30,7 +30,7 @@
 
 extern QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qActuatorEvt,
                      qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
-                     qCalCmd, qCalReply, qCalStatus;
+                     qCalCmd, qCalReply, qCalStatus, qStoreReq, qStoreRes, qCamCtl, qWifiTest;
 extern EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 extern TaskHandle_t g_task[TASK_COUNT];
 extern uint32_t g_boot_id;   /* written once before the scheduler */
@@ -136,10 +136,16 @@ void task_diag(void *arg);
 /* Read-only view of the CameraWiFi link counters (single writer: task_camera; 32-bit reads are atomic). */
 const camlink_t *camera_link_snapshot(void);
 
+/* Compile-time Wi-Fi defaults from config/wifi_secrets.h (net_defaults.c, the ONLY file that includes it).
+ * NULL when the header was absent at build time (TEAM71_HAVE_WIFI_SECRETS=0). */
+const netcfg_t *net_compiled_cfg(void);
+/* Current effective Wi-Fi/link selection (flash record > header > none); reads flash via XIP. */
+void net_select_now(netcfg_sel_t *out);
+
 /* Log codes (src, code) -> text in task_diag.c */
 enum {
     LOG_BOOT = 1, LOG_FSM_MSG, LOG_BTN_DROP, LOG_MEVT, LOG_AEVT, LOG_CAM, LOG_WIFI, LOG_SONAR,
-    LOG_FAULT, LOG_TONE_SIM, LOG_CMD_REFUSED, LOG_QFULL, LOG_FLASH
+    LOG_FAULT, LOG_TONE_SIM, LOG_CMD_REFUSED, LOG_QFULL, LOG_FLASH, LOG_WIFI_CFG
 };
 
 #endif /* RTOS_APP_H */

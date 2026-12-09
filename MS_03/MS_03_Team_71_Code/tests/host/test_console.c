@@ -31,6 +31,24 @@ int main(int argc, char **argv)
     CHECK(strncmp(c.cal.text, "Zeyad+Adam 2026-12-10 _", 23) == 0 && strlen(c.cal.text) == CAL_NOTE_LEN - 1, "note keeps case, truncated, quotes sanitised");
     CHECK(P("cal frobnicate").kind == CON_BAD_ARGS, "cal unknown sub-command");
 
+    /* wifi */
+    CHECK(P("wifi").kind == CON_WIFI_HELP && P("wifi show").kind == CON_WIFI_SHOW && P("WIFI SAVE").kind == CON_WIFI_SAVE &&
+          P("wifi clear").kind == CON_WIFI_CLEAR && P("wifi test").kind == CON_WIFI_TEST, "wifi help/show/save/clear/test");
+    c = P("wifi set ssid Team 71 Hotspot"); CHECK(c.kind == CON_WIFI_SET_SSID && strcmp(c.text, "Team 71 Hotspot") == 0, "ssid keeps case and spaces");
+    CHECK(P("wifi set ssid 0123456789012345678901234567890123").kind == CON_BAD_ARGS, "ssid > 32 rejected");
+    CHECK(P("wifi set ssid").kind == CON_BAD_ARGS, "empty ssid rejected");
+    c = P("wifi set pass FAKE_Pa ss word"); CHECK(c.kind == CON_WIFI_SET_PASS && strcmp(c.text, "FAKE_Pa ss word") == 0, "password verbatim");
+    c = P("wifi set pass short"); CHECK(c.kind == CON_BAD_ARGS && c.text[0] == 0 && !strstr(c.err, "short"), "short password rejected, not echoed");
+    { char l[100] = "wifi set pass "; memset(l + 14, 'x', 64); l[78] = 0;
+      c = P(l); CHECK(c.kind == CON_BAD_ARGS && c.text[0] == 0, "64-char password rejected"); }
+    c = P("wifi set host 192.168.43.20"); CHECK(c.kind == CON_WIFI_SET_HOST && strcmp(c.text, "192.168.43.20") == 0, "host");
+    CHECK(P("wifi set host laptop.local").kind == CON_BAD_ARGS && P("wifi set host 300.1.1.1").kind == CON_BAD_ARGS &&
+          P("wifi set host 1.2.3").kind == CON_BAD_ARGS && P("wifi set host 01.2.3.4").kind == CON_BAD_ARGS, "bad hosts");
+    c = P("wifi set port 5005"); CHECK(c.kind == CON_WIFI_SET_PORT && c.num == 5005, "port");
+    CHECK(P("wifi set port 0").kind == CON_BAD_ARGS && P("wifi set port 70000").kind == CON_BAD_ARGS &&
+          P("wifi set port 50a").kind == CON_BAD_ARGS, "bad ports");
+    CHECK(P("wifi set mtu 1500").kind == CON_BAD_ARGS && P("wifi frob").kind == CON_BAD_ARGS, "bad wifi sub-commands");
+
     /* line assembler */
     con_line_t l; memset(&l, 0, sizeof l); bool ov; int got = 0;
     const char *in = "rtos\r\n\ncal  status\n";

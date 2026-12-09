@@ -15,7 +15,7 @@ Laptop test stub: `tools/laptop_camera_stub.py` (**it never looks at a picture**
 |---|---|---|
 | Network | 2.4 GHz Wi-Fi, WPA2-PSK, DHCP (cyw43 + lwIP, `pico_cyw43_arch_lwip_sys_freertos`) | The only radio on the Pico W. The RTOS-mode lwIP has its own thread, so the socket calls are bounded and never run inside the control tasks |
 | Protocol | **TCP**, Pico = client, laptop = server | A validation answer must arrive exactly once and in order. With UDP the firmware would need its own retries, acks and duplicate filtering. TCP also reports a dead peer (reset or close), which becomes a CAMERA_ERROR |
-| Address | `TEAM71_LAPTOP_IP` : `TEAM71_LAPTOP_PORT` (default 5005) from `config/wifi_secrets.h` (gitignored) | No DNS on the Pico. Credentials never go into git |
+| Address | laptop IPv4 : port (default 5005), from the runtime flash record (`wifi set host/port` + `wifi save`), else `config/wifi_secrets.h` (gitignored), else not configured (docs/WIFI_SETUP.md) | No DNS on the Pico. Credentials never go into git (audit rule R10) |
 | Framing | One JSON object per line, UTF-8, ends with `\n` (`\r\n` accepted). Max line 512 bytes | Same as Pair C's USB format, so their parser can be reused |
 | Lines | Only lines that start with `{` are protocol. Others are ignored. Unknown fields are ignored. Oversize lines are dropped and counted | Same rules as Pair C |
 

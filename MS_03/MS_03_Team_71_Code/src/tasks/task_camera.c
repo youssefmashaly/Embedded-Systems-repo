@@ -10,6 +10,10 @@
  * stale heartbeat). It runs below every control task, so even a CPU-hungry network burst cannot delay
  * Motor (6) or Sonar (5); cyw43 and lwIP's own tasks are pinned to priority 2 too (CMakeLists.txt).
  *
+ * Configuration (R2): loaded at start and on CAMCTL_RELOAD from the flash record / wifi_secrets.h via
+ * net_select_now() (netcfg.c, host-tested). Not configured -> every request answers CAM_ERROR at once.
+ * "wifi test" (CAMCTL_TEST) reports each stage to Diagnostics through qWifiTest (never the password).
+ *
  * Results: only an answer to the pending request of THIS boot's session is forwarded (camlink, host-
  * tested); the Supervisor/FSM check request and session ids again. Link down, laptop silent, connection
  * reset, garbage: the pending request ends as CAM_ERROR / CAM_TIMEOUT, never as a WIN.
@@ -23,26 +27,13 @@
 #include "lwip/sockets.h"
 #include "lwip/inet.h"
 
-#if __has_include("wifi_secrets.h")
-#include "wifi_secrets.h"
-#endif
-#ifndef TEAM71_WIFI_SSID
-#define TEAM71_WIFI_SSID ""
-#endif
-#ifndef TEAM71_WIFI_PASSWORD
-#define TEAM71_WIFI_PASSWORD ""
-#endif
-#ifndef TEAM71_LAPTOP_IP
-#define TEAM71_LAPTOP_IP ""
-#endif
-#ifndef TEAM71_LAPTOP_PORT
-#define TEAM71_LAPTOP_PORT 5005
-#endif
-/* Read through volatile pointers on purpose: the check happens at run time, so the full cyw43/lwIP
- * path is always compiled AND linked, and a build without secrets has the real image size/RAM. */
-static const char *volatile s_ssid = TEAM71_WIFI_SSID;
-static const char *volatile s_laptop_ip = TEAM71_LAPTOP_IP;
-#define WIFI_CONFIGURED (s_ssid[0] != '\0' && s_laptop_ip[0] != '\0')
+/* The configuration is chosen at RUN time (flash record > wifi_secrets.h > none), so the full
+ * cyw43/lwIP path is always compiled and linked, whatever the build had. */
+static netcfg_sel_t s_cfg;
+static bool s_radio_tried, s_radio_ok;
+static int  s_radio_rc;
+static volatile bool s_reload, s_test;
+#define WIFI_CONFIGURED (s_cfg.wifi_ok)
 
 #define CAM_SLICE_MS          ((uint32_t)PERIOD_CAMERA_MS)  /* longest single wait; also the request pick-up latency */
 #define CAM_WIFI_CHECK_MS   1000u    /* how often an established link re-checks the Wi-Fi state */
@@ -54,6 +45,17 @@ static char            s_tx[160];
 static char            s_rx[128];
 
 const camlink_t *camera_link_snapshot(void) { return &s_link; }
+
+/* Control requests from Diagnostics: only set flags; the loops below act on them at a safe point. */
+static void poll_ctl(void)
+{
+    cam_ctl_t c;
+    while (xQueueReceive(qCamCtl, &c, 0) == pdPASS) {
+        if (c.kind == CAMCTL_RELOAD) s_reload = true;
+        else if (c.kind == CAMCTL_TEST) s_test = true;
+    }
+}
+static bool ctl_pending(void) { poll_ctl(); return s_reload || s_test; }
 
 static uint32_t now_ms(void) { return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS); }
 
@@ -83,7 +85,7 @@ static void wait_without_link(uint32_t ms, const char *why)
     for (;;) {
         app_heartbeat(TASK_CAMERA);
         uint32_t spent = now_ms() - start;
-        if (spent >= ms) return;
+        if (spent >= ms || ctl_pending()) return;
         uint32_t slice = ms - spent < CAM_SLICE_MS ? ms - spent : CAM_SLICE_MS;
         cam_req_t rq;
         if (xQueueReceive(qCameraReq, &rq, pdMS_TO_TICKS(slice)) == pdPASS) {
@@ -106,7 +108,7 @@ static bool wifi_is_up(void)
 static bool wifi_connect(void)
 {
     set_state(CAMLINK_WIFI_CONNECTING, 0);
-    if (cyw43_arch_wifi_connect_async(s_ssid, TEAM71_WIFI_PASSWORD, CYW43_AUTH_WPA2_AES_PSK) != 0) {
+    if (cyw43_arch_wifi_connect_async(s_cfg.cfg.ssid, s_cfg.cfg.pass, CYW43_AUTH_WPA2_AES_PSK) != 0) {
         set_state(CAMLINK_WIFI_FAILED, -100);
         return false;
     }
@@ -142,8 +144,8 @@ static bool tcp_connect(void)
     struct sockaddr_in a;
     memset(&a, 0, sizeof a);
     a.sin_family = AF_INET;
-    a.sin_port = lwip_htons((uint16_t)TEAM71_LAPTOP_PORT);
-    if (!inet_aton(s_laptop_ip, &a.sin_addr)) { set_state(CAMLINK_TCP_FAILED, -2); return false; }
+    a.sin_port = lwip_htons(s_cfg.cfg.port);
+    if (!inet_aton(s_cfg.cfg.host, &a.sin_addr)) { set_state(CAMLINK_TCP_FAILED, -2); return false; }
 
     s_sock = lwip_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s_sock < 0) { set_state(CAMLINK_TCP_FAILED, -3); return false; }
@@ -211,6 +213,7 @@ static const char *run_session(void)
     for (;;) {
         app_heartbeat(TASK_CAMERA);
         cam_req_t rq; cam_result_t r;
+        if (ctl_pending()) return s_reload ? "configuration reloaded" : "wifi test requested";
 
         while (xQueueReceive(qCameraReq, &rq, 0) == pdPASS) {
             camlink_on_request(&s_link, &rq, now_ms());
@@ -244,25 +247,172 @@ static const char *run_session(void)
     }
 }
 
+static void load_config(void)
+{
+    net_select_now(&s_cfg);           /* reads the flash record through XIP; never logs the password */
+    app_log(TASK_CAMERA, LOG_WIFI_CFG, (int16_t)s_cfg.wifi_source, s_cfg.wifi_ok);
+}
+
+static bool radio_init(void)
+{
+    if (!s_radio_tried) {
+        s_radio_tried = true;
+        /* cyw43_arch_init() must run inside a task with the scheduler started (sys_freertos mode). */
+        s_radio_rc = cyw43_arch_init();
+        s_radio_ok = s_radio_rc == 0;
+        if (s_radio_ok) cyw43_arch_enable_sta_mode();
+    }
+    return s_radio_ok;
+}
+
+static void wifi_leave(void)
+{
+    close_socket();
+    if (s_radio_ok) {
+        cyw43_arch_lwip_begin();
+        cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+        cyw43_arch_lwip_end();
+    }
+    xEventGroupClearBits(egStatus, STATUS_WIFI_UP | STATUS_LINK_UP);
+}
+
+/* ---------------- "wifi test": radio init, SSID found, joined, got IP, TCP connect ---------------- */
+static void wt_report(wt_stage_t st, wt_result_t res, int32_t detail)
+{
+    wifi_test_step_t w = { (uint8_t)st, (uint8_t)res, detail };
+    if (xQueueSend(qWifiTest, &w, 0) != pdPASS) g_stats[TASK_CAMERA].q_drops++;
+}
+
+static volatile bool s_scan_found;
+static volatile int16_t s_scan_rssi;
+static volatile uint32_t s_scan_count;
+
+static int scan_cb(void *env, const cyw43_ev_scan_result_t *r)      /* runs in the cyw43 context */
+{
+    (void)env;
+    s_scan_count++;
+    size_t n = strnlen(s_cfg.cfg.ssid, NET_SSID_MAX);
+    if (r && r->ssid_len == n && memcmp(r->ssid, s_cfg.cfg.ssid, n) == 0) {
+        if (!s_scan_found || r->rssi > s_scan_rssi) s_scan_rssi = r->rssi;
+        s_scan_found = true;
+    }
+    return 0;
+}
+
+static void wait_slices(uint32_t ms)  /* bounded wait that keeps the heartbeat and fails requests */
+{
+    uint32_t start = now_ms();
+    while (now_ms() - start < ms) {
+        app_heartbeat(TASK_CAMERA);
+        cam_req_t rq; cam_result_t r;
+        if (xQueueReceive(qCameraReq, &rq, pdMS_TO_TICKS(CAM_SLICE_MS)) == pdPASS) {
+            camlink_on_request(&s_link, &rq, now_ms());
+            if (camlink_fail_pending(&s_link, "wifi test running", &r)) post(&r);
+        }
+    }
+}
+
+static void run_wifi_test(void)
+{
+    wifi_leave();
+    load_config();
+    wt_report(WT_CONFIG, s_cfg.wifi_ok ? WT_PASS : WT_FAIL, s_cfg.wifi_source);
+    s_radio_tried = s_radio_ok ? true : false;          /* a failed init is retried by the test */
+    bool radio = radio_init();
+    wt_report(WT_RADIO_INIT, radio ? WT_PASS : WT_FAIL, s_radio_rc);
+    if (!radio || !s_cfg.wifi_ok) {
+        for (int st = WT_SSID_FOUND; st <= WT_TCP_CONNECT; st++) wt_report((wt_stage_t)st, WT_SKIP, 0);
+        wt_report(WT_DONE, WT_FAIL, 0);
+        return;
+    }
+    /* SSID visible? (passive information: a hidden SSID can still join) */
+    s_scan_found = false; s_scan_rssi = -127; s_scan_count = 0;
+    cyw43_wifi_scan_options_t opts;
+    memset(&opts, 0, sizeof opts);
+    cyw43_arch_lwip_begin();
+    int src = cyw43_wifi_scan(&cyw43_state, &opts, NULL, scan_cb);
+    cyw43_arch_lwip_end();
+    uint32_t start = now_ms();
+    for (;;) {
+        cyw43_arch_lwip_begin();
+        bool active = cyw43_wifi_scan_active(&cyw43_state);
+        cyw43_arch_lwip_end();
+        if (src != 0 || !active || now_ms() - start > WIFI_SCAN_TIMEOUT_MS) break;
+        wait_slices(CAM_SLICE_MS * 2);
+    }
+    wt_report(WT_SSID_FOUND, s_scan_found ? WT_PASS : WT_FAIL, s_scan_found ? s_scan_rssi : (src ? src : (int32_t)s_scan_count));
+    /* join + DHCP */
+    bool joined = false, got_ip = false;
+    int last = 0;
+    if (cyw43_arch_wifi_connect_async(s_cfg.cfg.ssid, s_cfg.cfg.pass, CYW43_AUTH_WPA2_AES_PSK) == 0) {
+        start = now_ms();
+        while (now_ms() - start < WIFI_CONNECT_TIMEOUT_MS) {
+            cyw43_arch_lwip_begin();
+            int ws = cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA);
+            int ts = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
+            cyw43_arch_lwip_end();
+            last = ts;
+            if (ws == CYW43_LINK_JOIN || ts == CYW43_LINK_NOIP || ts == CYW43_LINK_UP) joined = true;
+            if (ts == CYW43_LINK_UP) { got_ip = true; break; }
+            if (ts == CYW43_LINK_FAIL || ts == CYW43_LINK_NONET || ts == CYW43_LINK_BADAUTH) break;
+            wait_slices(CAM_SLICE_MS * 2);
+        }
+    } else {
+        last = -100;
+    }
+    wt_report(WT_JOINED, joined ? WT_PASS : WT_FAIL, last);
+    uint32_t ip = 0;
+    if (got_ip) {
+        cyw43_arch_lwip_begin();
+        ip = cyw43_state.netif[CYW43_ITF_STA].ip_addr.addr;     /* network byte order */
+        cyw43_arch_lwip_end();
+        xEventGroupSetBits(egStatus, STATUS_WIFI_UP);
+    }
+    wt_report(WT_GOT_IP, got_ip ? WT_PASS : (joined ? WT_FAIL : WT_SKIP), (int32_t)ip);
+    bool tcp = false;
+    if (got_ip) {
+        tcp = tcp_connect();
+        close_socket();
+        wt_report(WT_TCP_CONNECT, tcp ? WT_PASS : WT_FAIL, tcp ? (int32_t)s_cfg.cfg.port : -1);
+    } else {
+        wt_report(WT_TCP_CONNECT, WT_SKIP, 0);
+    }
+    wt_report(WT_DONE, tcp ? WT_PASS : WT_FAIL, 0);
+}
+
 void task_camera(void *arg)
 {
     (void)arg;
     camlink_init(&s_link);
     xEventGroupClearBits(egStatus, STATUS_WIFI_UP | STATUS_LINK_UP);
-
-    if (!WIFI_CONFIGURED) {
-        set_state(CAMLINK_NOT_CONFIGURED, 0);
-        for (;;) wait_without_link(1000, "wifi not configured");
-    }
-    /* cyw43_arch_init() must run inside a task with the scheduler started (sys_freertos mode). */
-    int rc = cyw43_arch_init();
-    if (rc != 0) {
-        set_state(CAMLINK_INIT_FAILED, rc);
-        for (;;) wait_without_link(1000, "wifi chip init failed");
-    }
-    cyw43_arch_enable_sta_mode();
+    load_config();
 
     for (;;) {
+        poll_ctl();
+        if (s_reload) {
+            s_reload = false;
+            wifi_leave();
+            load_config();
+            camlink_backoff_reset(&s_link);
+        }
+        if (s_test) {
+            s_test = false;
+            cam_result_t r;
+            if (camlink_fail_pending(&s_link, "wifi test running", &r)) post(&r);
+            run_wifi_test();
+            set_state(CAMLINK_LOST, 0);
+            continue;
+        }
+        if (!WIFI_CONFIGURED) {
+            set_state(CAMLINK_NOT_CONFIGURED, 0);
+            wait_without_link(1000, "wifi not configured");
+            continue;
+        }
+        if (!radio_init()) {
+            set_state(CAMLINK_INIT_FAILED, s_radio_rc);
+            wait_without_link(1000, "wifi chip init failed");
+            continue;
+        }
         if (!wifi_is_up()) {
             xEventGroupClearBits(egStatus, STATUS_WIFI_UP);
             if (!wifi_connect()) { wait_without_link(camlink_backoff_next(&s_link), "wifi down"); continue; }
@@ -275,6 +425,6 @@ void task_camera(void *arg)
         close_socket();
         set_state(CAMLINK_LOST, 0);
         app_log(TASK_CAMERA, LOG_WIFI, CAMLINK_LOST, s_link.link_errors);
-        wait_without_link(camlink_backoff_next(&s_link), why);
+        if (!ctl_pending()) wait_without_link(camlink_backoff_next(&s_link), why);
     }
 }

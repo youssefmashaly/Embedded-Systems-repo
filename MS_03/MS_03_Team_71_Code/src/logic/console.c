@@ -75,6 +75,53 @@ static void parse_cal(const char *p, con_cmd_t *o)
     bad(o, "unknown cal command (try: cal help)");
 }
 
+/* Rest of the line verbatim (case and inner spaces kept), at most cap-1 chars; false if longer. */
+static bool rest(const char *p, char *dst, size_t cap)
+{
+    p = skip_ws(p);
+    size_t n = strlen(p);
+    if (n >= cap) { dst[0] = '\0'; return false; }
+    memcpy(dst, p, n + 1);
+    return true;
+}
+
+static void parse_wifi(const char *p, con_cmd_t *o)
+{
+    char a[16], b[16];
+    p = next_tok(p, a, sizeof a);
+    if (!a[0] || !strcmp(a, "help")) { o->kind = CON_WIFI_HELP; return; }
+    if (!strcmp(a, "save"))  { o->kind = CON_WIFI_SAVE; return; }
+    if (!strcmp(a, "show"))  { o->kind = CON_WIFI_SHOW; return; }
+    if (!strcmp(a, "clear")) { o->kind = CON_WIFI_CLEAR; return; }
+    if (!strcmp(a, "test"))  { o->kind = CON_WIFI_TEST; return; }
+    if (strcmp(a, "set") != 0) { bad(o, "unknown wifi command (try: wifi help)"); return; }
+    p = next_tok(p, b, sizeof b);
+    if (!strcmp(b, "ssid")) {
+        if (!rest(p, o->text, NET_SSID_MAX + 1) || !netcfg_ssid_ok(o->text)) { bad(o, "ssid: 1..32 printable characters"); return; }
+        o->kind = CON_WIFI_SET_SSID;
+    } else if (!strcmp(b, "pass") || !strcmp(b, "password")) {
+        if (!rest(p, o->text, sizeof o->text) || !netcfg_pass_ok(o->text)) {
+            memset(o->text, 0, sizeof o->text);
+            bad(o, "password: 8..63 printable characters (WPA2-PSK)");
+            return;
+        }
+        o->kind = CON_WIFI_SET_PASS;
+    } else if (!strcmp(b, "host") || !strcmp(b, "ip")) {
+        if (!rest(p, o->text, NET_HOST_MAX + 1) || !netcfg_host_ok(o->text)) { bad(o, "host: laptop IPv4 address, e.g. 192.168.43.20"); return; }
+        o->kind = CON_WIFI_SET_HOST;
+    } else if (!strcmp(b, "port")) {
+        char t[16];
+        next_tok(p, t, sizeof t);
+        char *end = NULL;
+        long v = strtol(t, &end, 10);
+        if (!t[0] || *end || v < 1 || v > 65535) { bad(o, "port: 1..65535"); return; }
+        o->kind = CON_WIFI_SET_PORT;
+        o->num = (uint32_t)v;
+    } else {
+        bad(o, "usage: wifi set ssid|pass|host|port <value>");
+    }
+}
+
 void console_parse(const char *line, con_cmd_t *out)
 {
     memset(out, 0, sizeof *out);
@@ -85,6 +132,7 @@ void console_parse(const char *line, con_cmd_t *out)
     if (!strcmp(w, "rtos")) { out->kind = CON_RTOS; return; }
     if (!strcmp(w, "b")) { out->kind = CON_BUZZER; return; }
     if (!strcmp(w, "cal")) { parse_cal(p, out); return; }
+    if (!strcmp(w, "wifi")) { parse_wifi(p, out); return; }
     out->kind = CON_UNKNOWN;
     snprintf(out->err, sizeof out->err, "unknown command '%.20s' (try: help)", w);
 }

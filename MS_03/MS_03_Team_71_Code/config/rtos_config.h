@@ -67,6 +67,10 @@ typedef enum {
 #define QLEN_DIAG_CMD       4
 #define QLEN_CAL_CMD        4    /* Diagnostics -> MotorSafetyMotion "cal ..." commands */
 #define QLEN_CAL_REPLY      8    /* MotorSafetyMotion -> Diagnostics replies (lossy, counted) */
+#define QLEN_STORE_REQ      1    /* Diagnostics -> MotorSafetyMotion: one Wi-Fi/link record write at a time */
+#define QLEN_STORE_RES      2
+#define QLEN_CAM_CTL        2    /* Diagnostics -> CameraWiFi: reload config / run "wifi test" */
+#define QLEN_WIFI_TEST      8    /* CameraWiFi -> Diagnostics: test stage reports */
 
 /* ---------------- heartbeat freshness for the watchdog (ms) ----------------
  * Diagnostics feeds the hardware watchdog only if EVERY task set its heartbeat bit within its limit. */

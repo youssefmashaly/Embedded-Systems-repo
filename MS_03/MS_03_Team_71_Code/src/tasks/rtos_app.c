@@ -5,7 +5,7 @@
 
 QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qActuatorEvt,
               qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
-              qCalCmd, qCalReply, qCalStatus;
+              qCalCmd, qCalReply, qCalStatus, qStoreReq, qStoreRes, qCamCtl, qWifiTest;
 EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 TaskHandle_t g_task[TASK_COUNT];
 uint32_t g_boot_id;
@@ -40,6 +40,10 @@ QSTORE(qMotorStatus,  1,                  motor_status_t)
 QSTORE(qCalCmd,       QLEN_CAL_CMD,       cal_cmd_t)
 QSTORE(qCalReply,     QLEN_CAL_REPLY,     cc_reply_t)
 QSTORE(qCalStatus,    1,                  cal_status_t)
+QSTORE(qStoreReq,     QLEN_STORE_REQ,     store_req_t)
+QSTORE(qStoreRes,     QLEN_STORE_RES,     store_res_t)
+QSTORE(qCamCtl,       QLEN_CAM_CTL,       cam_ctl_t)
+QSTORE(qWifiTest,     QLEN_WIFI_TEST,     wifi_test_step_t)
 static StaticEventGroup_t egFaults_cb, egStatus_cb, egHeartbeat_cb;
 
 static StackType_t stk_motor[STACK_MOTOR], stk_sonar[STACK_SONAR], stk_sup[STACK_SUPERVISOR],
@@ -69,6 +73,10 @@ void rtos_app_create(void)
     MKQ(qCalCmd,       QLEN_CAL_CMD,       cal_cmd_t,      113);
     MKQ(qCalReply,     QLEN_CAL_REPLY,     cc_reply_t,     114);
     MKQ(qCalStatus,    1,                  cal_status_t,   115);
+    MKQ(qStoreReq,     QLEN_STORE_REQ,     store_req_t,    116);
+    MKQ(qStoreRes,     QLEN_STORE_RES,     store_res_t,    117);
+    MKQ(qCamCtl,       QLEN_CAM_CTL,       cam_ctl_t,      118);
+    MKQ(qWifiTest,     QLEN_WIFI_TEST,     wifi_test_step_t, 119);
 
     egFaults    = xEventGroupCreateStatic(&egFaults_cb);
     egStatus    = xEventGroupCreateStatic(&egStatus_cb);

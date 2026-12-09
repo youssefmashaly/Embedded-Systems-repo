@@ -4,7 +4,9 @@
  *    change + heartbeat (200 ms while moving, 1 s otherwise). Lines starting with '{' are protocol.
  *  - 250 ms human status line "[S] ..." (Pair C ignores non-'{' lines).
  *  - Console (non-blocking getchar, parsed by logic/console.c): "help", "rtos", "b" (buzzer test),
- *    "cal ..." (calibration: forwarded to MotorSafetyMotion through qCalCmd; this task only prints).
+ *    "cal ..." (calibration: forwarded to MotorSafetyMotion through qCalCmd; this task only prints),
+ *    "wifi ..." (Wi-Fi provisioning: this task keeps the draft; MotorSafetyMotion writes the flash record;
+ *    CameraWiFi reloads it). The Wi-Fi password is NEVER printed and never sent to qLog.
  *  - Hardware watchdog: fed ONLY when every task's heartbeat bit was seen within its limit.
  * USB writes can stall (host not reading): this task is lowest priority, and the stdout timeout
  * is shortened in CMake (PICO_STDIO_USB_STDOUT_TIMEOUT_US) so a stall cannot starve the watchdog.
@@ -33,6 +35,10 @@ static const struct { const char *name; QueueHandle_t *q; } k_queues[] = {
     { "qDiagCmd", &qDiagCmd }, { "qCalCmd", &qCalCmd }, { "qCalReply", &qCalReply },
 };
 
+static netcfg_t s_net_draft;        /* "wifi set ..." draft (contains the password: never printed) */
+static netcfg_sel_t s_net_sel;      /* scratch for "wifi show" */
+static store_req_t s_store;         /* scratch for qStoreReq (zeroed after the send) */
+static char s_show[200];
 static cal_status_t s_cal;          /* last calibration snapshot (static: keeps this task's stack small) */
 static bool s_have_cal;
 
@@ -71,6 +77,56 @@ static void print_cal_status(void)
            (unsigned long)c->flash_ops, (unsigned long)c->flash_fails, (unsigned long)c->flash_last_us,
            (unsigned long)c->flash_worst_us, (unsigned long)c->jog_cmds, (unsigned long)c->aborts,
            (unsigned long)c->limit_stops, (unsigned long)c->sonar_stops, (unsigned long)c->reply_drops);
+}
+
+static void print_wifi_help(void)
+{
+    printf("[WIFI] provisioning (docs/WIFI_SETUP.md; 2.4 GHz WPA2-PSK only, a phone hotspot is easiest):\n"
+           "  wifi set ssid <name>    network name (spaces allowed)\n"
+           "  wifi set pass <pw>      8..63 characters; never shown again (wifi show prints only its length)\n"
+           "  wifi set host <ip>      laptop IPv4 address running the camera service\n"
+           "  wifi set port <n>       laptop TCP port (default %u)\n"
+           "  wifi save               validate + write flash (motor must be idle), then reconnect\n"
+           "  wifi show               active and draft settings (password masked)\n"
+           "  wifi clear              erase the record (falls back to wifi_secrets.h if built in, else not configured)\n"
+           "  wifi test               radio init, SSID found, joined, got IP, TCP connect: one line each\n",
+           NET_DEFAULT_PORT);
+}
+
+static void print_wifi_show(void)
+{
+    net_select_now(&s_net_sel);
+    netcfg_format_show(&s_net_sel.cfg, netcfg_source_name(s_net_sel.wifi_source), s_show, sizeof s_show);
+    printf("[WIFI] active: %s %s\n", s_net_sel.wifi_ok ? "CONFIGURED" : "NOT CONFIGURED", s_net_sel.reason);
+    printf("[WIFI]   %s\n", s_show);
+    netcfg_format_show(&s_net_draft, "draft", s_show, sizeof s_show);
+    printf("[WIFI] draft: %s\n", s_show);
+    memset(&s_net_sel, 0, sizeof s_net_sel);
+    EventBits_t st = xEventGroupGetBits(egStatus);
+    printf("[WIFI] link=%s wifi_up=%u tcp_up=%u compile-time header=%s\n",
+           camlink_state_name((int)g_stats[TASK_CAMERA].state), (unsigned)!!(st & STATUS_WIFI_UP),
+           (unsigned)!!(st & STATUS_LINK_UP), net_compiled_cfg() ? "present" : "absent (WIFI_CONFIGURED=0)");
+}
+
+static void send_store(uint8_t kind)
+{
+    memset(&s_store, 0, sizeof s_store);
+    s_store.kind = kind;
+    if (kind == STORE_NET_SAVE) {
+        char why[64];
+        if (!netcfg_wifi_valid(&s_net_draft, why, sizeof why)) { printf("[WIFI] ERR save refused: %s\n", why); return; }
+        s_store.len = (uint8_t)netcfg_encode(&s_net_draft, 1, s_store.rec, sizeof s_store.rec);
+    }
+    if (xQueueSend(qStoreReq, &s_store, 0) != pdPASS) printf("[WIFI] ERR busy (a flash write is pending)\n");
+    else printf("[WIFI] %s requested (written by the motor task while the motor is idle)\n",
+                kind == STORE_NET_SAVE ? "save" : "clear");
+    memset(&s_store, 0, sizeof s_store);
+}
+
+static void print_wifi_ip(uint32_t a)   /* lwIP stores IPv4 in network byte order */
+{
+    printf("%u.%u.%u.%u", (unsigned)(a & 0xFF), (unsigned)((a >> 8) & 0xFF), (unsigned)((a >> 16) & 0xFF),
+           (unsigned)(a >> 24));
 }
 
 static void print_cal_help(void)
@@ -206,6 +262,7 @@ static void print_log(const log_msg_t *m)
     case LOG_CMD_REFUSED: printf("command refused (code %d, detail %ld)\n", m->a, (long)m->b); break;
     case LOG_QFULL:       printf("queue full (id %d), dropped\n", m->a); break;
     case LOG_FLASH:       printf("flash record op rc=%d, CPU blocked %ld us\n", m->a, (long)m->b); break;
+    case LOG_WIFI_CFG:    printf("wifi config loaded: source=%s configured=%ld\n", netcfg_source_name(m->a), (long)m->b); break;
     default:              printf("code %u a=%d b=%ld\n", m->code, m->a, (long)m->b); break;
     }
 }
@@ -229,6 +286,14 @@ void task_diag(void *arg)
     TickType_t last = xTaskGetTickCount();
     uint32_t hb_last_ms[TASK_COUNT];
     for (int i = 0; i < TASK_COUNT; i++) hb_last_ms[i] = to_ms_since_boot(get_absolute_time());
+    {   /* "wifi set" draft starts from the saved record (if any) */
+        const uint8_t *rec = hal_store_peek(HAL_STORE_NET);
+        if (netcfg_decode(rec, HAL_STORE_SECTOR_BYTES, &s_net_draft) != REC_OK) netcfg_init(&s_net_draft);
+        net_select_now(&s_net_sel);
+        printf("[BOOT] wifi: %s (%s) link_mode=%s compile-time header=%s\n", s_net_sel.wifi_ok ? "CONFIGURED" : "NOT CONFIGURED",
+               s_net_sel.reason, link_mode_name(s_net_sel.link_mode), net_compiled_cfg() ? "present" : "absent");
+        memset(&s_net_sel, 0, sizeof s_net_sel);
+    }
     static con_line_t line;           /* static: 128-byte line buffer off the stack */
     static con_cmd_t cmd;
     uint32_t last_change_seq = 0xFFFFFFFFu, last_state_ms = 0;
@@ -259,6 +324,28 @@ void task_diag(void *arg)
         cc_reply_t rep;
         for (int n = 0; n < QLEN_CAL_REPLY && xQueueReceive(qCalReply, &rep, 0) == pdPASS; n++)
             printf("[CAL] %s %s\n", rep.ok ? "OK " : "ERR", rep.text);
+        store_res_t sr;
+        while (xQueueReceive(qStoreRes, &sr, 0) == pdPASS) {
+            if (sr.ok) {
+                printf("[WIFI] OK %s done (CPU blocked %lu us); camera link reloads the configuration\n",
+                       sr.kind == STORE_NET_SAVE ? "save" : "clear", (unsigned long)sr.blocked_us);
+                cam_ctl_t cc = { CAMCTL_RELOAD };
+                if (xQueueSend(qCamCtl, &cc, 0) != pdPASS) printf("[WIFI] ERR camera busy: reload not sent, reboot to apply\n");
+                if (sr.kind == STORE_NET_CLEAR) netcfg_init(&s_net_draft);
+            } else {
+                printf("[WIFI] ERR %s failed: %s (rc=%d)\n", sr.kind == STORE_NET_SAVE ? "save" : "clear", sr.why, sr.rc);
+            }
+        }
+        wifi_test_step_t wt;
+        for (int n = 0; n < QLEN_WIFI_TEST && xQueueReceive(qWifiTest, &wt, 0) == pdPASS; n++) {
+            printf("[WIFI-TEST] %-11s %s", wt_stage_name(wt.stage), wt_result_name(wt.result));
+            if (wt.stage == WT_CONFIG) printf(" (source=%s)", netcfg_source_name((int)wt.detail));
+            else if (wt.stage == WT_GOT_IP && wt.result == WT_PASS) { printf(" ip="); print_wifi_ip((uint32_t)wt.detail); }
+            else if (wt.stage == WT_SSID_FOUND && wt.result == WT_PASS) printf(" (rssi %ld dBm)", (long)wt.detail);
+            else if (wt.stage == WT_TCP_CONNECT && wt.result == WT_PASS) printf(" (port %ld)", (long)wt.detail);
+            else if (wt.result == WT_FAIL && wt.stage != WT_DONE) printf(" (code %ld)", (long)wt.detail);
+            printf("\n");
+        }
         sup_status_t s; motor_status_t ms; sonar_sample_t ss;
         bool have_s = xQueuePeek(qSupStatus, &s, 0) == pdPASS;
         bool have_ms = xQueuePeek(qMotorStatus, &ms, 0) == pdPASS;
@@ -290,7 +377,7 @@ void task_diag(void *arg)
             switch (cmd.kind) {
             case CON_EMPTY: break;
             case CON_HELP:
-                printf("[CMD] commands: rtos | b (buzzer test) | cal help | cal status | cal start | ...\n");
+                printf("[CMD] commands: rtos | b (buzzer test) | cal help | cal status | cal ... | wifi help | wifi show | wifi ...\n");
                 break;
             case CON_RTOS: print_rtos_table(&ms, have_ms, &ss, have_ss); break;
             case CON_BUZZER: {
@@ -302,11 +389,46 @@ void task_diag(void *arg)
             }
             case CON_CAL_HELP: print_cal_help(); break;
             case CON_CAL_STATUS: print_cal_status(); break;
+            case CON_WIFI_HELP: print_wifi_help(); break;
+            case CON_WIFI_SET_SSID:
+                memcpy(s_net_draft.ssid, cmd.text, sizeof s_net_draft.ssid);
+                s_net_draft.ssid[NET_SSID_MAX] = '\0';
+                s_net_draft.wifi_set = true;
+                printf("[WIFI] OK ssid set to \"%s\" (draft; 'wifi save' to store)\n", s_net_draft.ssid);
+                break;
+            case CON_WIFI_SET_PASS:
+                memcpy(s_net_draft.pass, cmd.text, sizeof s_net_draft.pass);
+                s_net_draft.pass[NET_PASS_MAX] = '\0';
+                s_net_draft.wifi_set = true;
+                printf("[WIFI] OK password set (len %u, not shown; draft)\n", (unsigned)strlen(s_net_draft.pass));
+                break;
+            case CON_WIFI_SET_HOST:
+                memcpy(s_net_draft.host, cmd.text, sizeof s_net_draft.host);
+                s_net_draft.host[NET_HOST_MAX] = '\0';
+                s_net_draft.wifi_set = true;
+                printf("[WIFI] OK laptop host %s (draft)\n", s_net_draft.host);
+                break;
+            case CON_WIFI_SET_PORT:
+                s_net_draft.port = (uint16_t)cmd.num;
+                printf("[WIFI] OK laptop port %u (draft)\n", (unsigned)s_net_draft.port);
+                break;
+            case CON_WIFI_SAVE: send_store(STORE_NET_SAVE); break;
+            case CON_WIFI_CLEAR: send_store(STORE_NET_CLEAR); break;
+            case CON_WIFI_SHOW: print_wifi_show(); break;
+            case CON_WIFI_TEST: {
+                cam_ctl_t cc = { CAMCTL_TEST };
+                if (xQueueSend(qCamCtl, &cc, 0) != pdPASS) printf("[WIFI] ERR camera task busy\n");
+                else printf("[WIFI] test started (up to ~%u s); results follow as [WIFI-TEST] lines\n",
+                            (unsigned)((WIFI_SCAN_TIMEOUT_MS + WIFI_CONNECT_TIMEOUT_MS + CAMERA_TCP_CONNECT_TIMEOUT_MS) / 1000u));
+                break;
+            }
             case CON_CAL_CMD:
                 if (xQueueSend(qCalCmd, &cmd.cal, 0) != pdPASS) printf("[CAL] ERR busy (command queue full), not sent\n");
                 break;
             default: printf("[CMD] %s\n", cmd.err[0] ? cmd.err : "?"); break;
             }
+            memset(&cmd, 0, sizeof cmd);      /* may hold a password */
+            memset(line.buf, 0, sizeof line.buf);
         }
     }
 }

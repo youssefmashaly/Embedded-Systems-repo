@@ -9,6 +9,8 @@
  *   3. write PWM/DIR FIRST, then latch faults in egFaults, then send events / replies (non-blocking)
  *   4. only if calibration mode asked for it AND the motor is off: one flash record write/erase
  *      (blocks the whole CPU for the measured time; see hal.h), read back, CRC check, then report.
+ *   5. otherwise, a Wi-Fi/link record write from Diagnostics (qStoreReq), only while the motor is quiet
+ *      (PWM 0, no move in progress, no calibration motion); refused with "busy" otherwise.
  * A fault never waits for a queue slot: bits go to egFaults directly; a failed event send itself
  * latches FAULT_QUEUE_FULL. Logs and calibration replies are lossy (counted).
  */
@@ -21,6 +23,7 @@
 static motor_ctl_t s_mc;              /* task-private (static: keeps the 5 ms stack small) */
 static cal_values_t s_active;         /* the saved record when source == flash */
 static cal_status_t s_cs;             /* status snapshot being built */
+static store_req_t s_sreq;            /* Wi-Fi/link record being written (contains the password: zeroed after) */
 
 static void send_evt(const motion_evt_t *e)
 {
@@ -110,6 +113,46 @@ static void do_clear(uint32_t now_ms, mc_outputs_t *out)
         motion_evt_t e = { MEVT_CALIBRATING, 0, 0, 0, 0, 0.0f };
         send_evt(&e);
     }
+}
+
+static bool motor_quiet(const mc_outputs_t *out)
+{
+    const motion_safety_t *m = &s_mc.ms;
+    return out->duty == 0 && hal_motor_duty() == 0 && !ms_is_moving_state(m->st) && !m->have_target &&
+           !cc_moving(&s_mc.cc);
+}
+
+/* Wi-Fi/link record (Diagnostics built and encoded it; we only write, read back and compare). */
+static void do_store_req(const mc_outputs_t *out)
+{
+    store_res_t r;
+    memset(&r, 0, sizeof r);
+    r.kind = s_sreq.kind;
+    uint32_t us = 0;
+    int rc;
+    if (!motor_quiet(out)) {
+        copy_str(r.why, sizeof r.why, "motor busy: retry when the carriage is idle");
+    } else if (s_sreq.kind == STORE_NET_SAVE && s_sreq.len == NET_REC_SIZE) {
+        rc = hal_store_write(HAL_STORE_NET, s_sreq.rec, s_sreq.len, &us);
+        netcfg_t chk;
+        r.ok = rc == 0 && memcmp(hal_store_peek(HAL_STORE_NET), s_sreq.rec, s_sreq.len) == 0 &&
+               netcfg_decode(hal_store_peek(HAL_STORE_NET), s_sreq.len, &chk) == REC_OK;
+        memset(&chk, 0, sizeof chk);
+        r.rc = (int16_t)rc;
+        note_flash(rc, us, r.ok);
+        if (!r.ok) copy_str(r.why, sizeof r.why, rc ? "flash write error" : "read-back mismatch / bad CRC");
+    } else if (s_sreq.kind == STORE_NET_CLEAR) {
+        rc = hal_store_erase(HAL_STORE_NET, &us);
+        netcfg_t chk;
+        r.ok = rc == 0 && netcfg_decode(hal_store_peek(HAL_STORE_NET), NET_REC_SIZE, &chk) == REC_EMPTY;
+        r.rc = (int16_t)rc;
+        note_flash(rc, us, r.ok);
+        if (!r.ok) copy_str(r.why, sizeof r.why, rc ? "flash erase error" : "sector not erased");
+    } else {
+        copy_str(r.why, sizeof r.why, "bad request");
+    }
+    r.blocked_us = us;
+    if (xQueueSend(qStoreRes, &r, 0) != pdPASS) s_cs.reply_drops++;
 }
 
 void task_motor(void *arg)
@@ -208,6 +251,10 @@ void task_motor(void *arg)
             hal_motor_drive_level(-1, 0);            /* belt and braces: still off */
             flush_replies(&o2.cc);
             last_cal_status_ms = 0;                  /* publish now */
+        } else if (xQueueReceive(qStoreReq, &s_sreq, 0) == pdPASS) {
+            do_store_req(&out);                      /* 5) at most one flash operation per tick */
+            memset(&s_sreq, 0, sizeof s_sreq);
+            last_cal_status_ms = 0;
         }
 
         /* status snapshot for Supervisor/Diagnostics (single writer, overwrite) */
