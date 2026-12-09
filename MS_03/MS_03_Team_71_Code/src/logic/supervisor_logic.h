@@ -21,6 +21,7 @@ typedef struct {
     fsm_outputs_t out;
     uint32_t      session_id;
     bool          drop_cmd_open, reset_cmd_open;   /* last gate command actually SENT */
+    uint32_t      drop_close_ms, reset_close_ms;   /* when the last CLOSE was SENT (FAULT re-send pacing) */
     uint32_t      stale_results_ignored;
     uint32_t      change_seq;
     uint8_t       last_cam_result;

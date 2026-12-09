@@ -231,5 +231,53 @@ int main(int argc, char **argv)
     done(&h, ACT_OP_CLOSE_RESET); step(&h, 10);
     CHECK(st(&h) == FSM_HOMING && h.s.out.total == 0, "c: reset done after fault -> counters 0, HOMING (position re-established first)");
 
+    /* F1 (docs/STATEFLOW_V5_AUDIT.md): the drop gate's CLOSE "done" event is LOST (e.g. qActuatorEvt overflow).
+     * DROP_CLOSING times out to FAULT; the supervisor must re-send CLOSE (never OPEN) so the actuator can confirm
+     * "closed" again and the two-step Start Over recovery can finish. */
+    boot(&h, true); go_col(&h, 1);
+    press(&h, BTN_DROP); step(&h, 10);
+    done(&h, ACT_OP_OPEN_DROP); step(&h, 10);
+    step(&h, DROP_HOLD_MS);
+    CHECK(st(&h) == FSM_DROP_CLOSING && h.close_drop, "F1: hold over -> CLOSE_DROP sent");
+    bool resent_early = false;                      /* CLOSE "done" never arrives */
+    for (int i = 0; i < (int)(SERVO_MOVE_TIMEOUT_MS / 10u) + 5 && st(&h) != FSM_FAULT; i++) {
+        step(&h, 10); resent_early |= h.close_drop && st(&h) != FSM_FAULT;
+    }
+    CHECK(st(&h) == FSM_FAULT && h.tone == TONE_FAULT && h.s.out.counts[0] == 0, "F1: lost CLOSE done -> FAULT, nothing counted");
+    CHECK(!resent_early, "F1: no extra CLOSE before FAULT (normal closing path unchanged)");
+    h.faults = FAULT_SUPERVISOR;                    /* task_supervisor.c latches FSM-level faults on target */
+    press(&h, BTN_START_OVER); step(&h, 10);
+    CHECK(h.clear_fault && st(&h) == FSM_FAULT && !h.open_reset, "F1: Start Over #1 -> CLEAR_FAULT request only");
+    h.faults = 0; mevt(&h, MEVT_FAULT_CLEARED, 0); step(&h, 10);
+    bool resent = false, opened = false;
+    for (int i = 0; i < (int)(SERVO_MOVE_TIMEOUT_MS / 10u) + 5; i++) {
+        step(&h, 10); resent |= h.close_drop; opened |= h.open_drop || h.open_reset;
+    }
+    CHECK(resent, "F1: in FAULT with the drop gate not reported closed, CLOSE_DROP is re-sent");
+    CHECK(!opened && !h.s.out.drop_gate_open && !h.s.out.reset_gate_open, "F1: no gate is ever commanded OPEN in FAULT");
+    done(&h, ACT_OP_CLOSE_DROP); step(&h, 10);      /* actuator: already CLOSED -> NOOP -> DONE */
+    bool resent_after = false;
+    for (int i = 0; i < 300; i++) { step(&h, 10); resent_after |= h.close_drop; }
+    CHECK(!resent_after, "F1: once reported closed, no more CLOSE re-sends");
+    press(&h, BTN_START_OVER); step(&h, 10);
+    CHECK(st(&h) == FSM_RESET_OPENING && h.open_reset, "F1: Start Over #2 -> reset sequence (recovery completes)");
+
+    /* F1, reset gate: CLOSE_RESET "done" lost during RESET_CLOSING */
+    done(&h, ACT_OP_OPEN_RESET); step(&h, 10); step(&h, RESET_HOLD_MS);
+    CHECK(st(&h) == FSM_RESET_CLOSING && h.close_reset, "F1r: reset hold over -> CLOSE_RESET sent");
+    for (int i = 0; i < (int)(SERVO_MOVE_TIMEOUT_MS / 10u) + 5 && st(&h) != FSM_FAULT; i++) step(&h, 10);
+    CHECK(st(&h) == FSM_FAULT, "F1r: lost CLOSE_RESET done -> FAULT");
+    h.faults = FAULT_SUPERVISOR; press(&h, BTN_START_OVER); step(&h, 10);
+    CHECK(h.clear_fault && !h.open_reset, "F1r: Start Over #1 -> CLEAR_FAULT request only");
+    h.faults = 0; mevt(&h, MEVT_FAULT_CLEARED, 0); step(&h, 10);
+    resent = false; opened = false;
+    for (int i = 0; i < (int)(SERVO_MOVE_TIMEOUT_MS / 10u) + 5; i++) {
+        step(&h, 10); resent |= h.close_reset; opened |= h.open_drop || h.open_reset;
+    }
+    CHECK(resent && !opened, "F1r: CLOSE_RESET re-sent in FAULT, never an OPEN");
+    done(&h, ACT_OP_CLOSE_RESET); step(&h, 10);
+    press(&h, BTN_START_OVER); step(&h, 10);
+    CHECK(st(&h) == FSM_RESET_OPENING, "F1r: Start Over #2 -> reset sequence");
+
     TT_END("test_stateflow_contract");
 }

@@ -1,5 +1,6 @@
 #include "supervisor_logic.h"
 #include "actuator_logic.h"
+#include "tuning.h"
 #include <string.h>
 
 void sup_init(sup_t *s, uint32_t now_ms, uint32_t session_id)
@@ -70,9 +71,11 @@ void sup_act_sent(sup_t *s, uint8_t op)
 {
     switch (op) {
     case ACT_OP_OPEN_DROP:   s->drop_cmd_open = true;   s->in.drop_gate_closed = false; s->in.drop_gate_opened = false; break;
-    case ACT_OP_CLOSE_DROP:  s->drop_cmd_open = false;  s->in.drop_gate_opened = false; s->in.drop_gate_closed = false; break;
+    case ACT_OP_CLOSE_DROP:  s->drop_cmd_open = false;  s->in.drop_gate_opened = false; s->in.drop_gate_closed = false;
+                             s->drop_close_ms = s->in.now_ms; break;
     case ACT_OP_OPEN_RESET:  s->reset_cmd_open = true;  s->in.reset_gate_closed = false; s->in.reset_gate_opened = false; break;
-    case ACT_OP_CLOSE_RESET: s->reset_cmd_open = false; s->in.reset_gate_opened = false; s->in.reset_gate_closed = false; break;
+    case ACT_OP_CLOSE_RESET: s->reset_cmd_open = false; s->in.reset_gate_opened = false; s->in.reset_gate_closed = false;
+                             s->reset_close_ms = s->in.now_ms; break;
     default: break;
     }
 }
@@ -135,6 +138,15 @@ void sup_step(sup_t *s, uint32_t now_ms, uint32_t fault_bits, sup_cmds_t *c)
     if (!s->out.reset_gate_open && s->reset_cmd_open) push_act(c, ACT_OP_CLOSE_RESET);
     if (s->out.drop_gate_open && !s->drop_cmd_open)   push_act(c, ACT_OP_OPEN_DROP);
     if (s->out.reset_gate_open && !s->reset_cmd_open) push_act(c, ACT_OP_OPEN_RESET);
+    /* F1: in FAULT, a gate last commanded CLOSED that never reported closed (lost AEVT_DONE) gets CLOSE again,
+     * at most once per SERVO_MOVE_TIMEOUT_MS. Closing is always safe; an already-closed gate answers DONE (NOOP).
+     * Never OPEN. Without this, start_over_guard() (gates closed) could never pass and FAULT never be left. */
+    if (s->f.state == FSM_FAULT) {
+        if (!s->drop_cmd_open && !s->in.drop_gate_closed && now_ms - s->drop_close_ms >= SERVO_MOVE_TIMEOUT_MS)
+            push_act(c, ACT_OP_CLOSE_DROP);
+        if (!s->reset_cmd_open && !s->in.reset_gate_closed && now_ms - s->reset_close_ms >= SERVO_MOVE_TIMEOUT_MS)
+            push_act(c, ACT_OP_CLOSE_RESET);
+    }
 
     /* tone */
     if (s->out.tone != FSM_TONE_NONE) {
