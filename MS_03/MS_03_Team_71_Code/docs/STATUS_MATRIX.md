@@ -7,7 +7,7 @@ been pasted by a team member. Nothing here is HARDWARE VERIFIED.** HOST TESTED m
 (`ctest`). It says nothing about timing or electrical behaviour. PICO BUILD PASSED means the code compiles and links
 for `pico_w` with `-Wall -Wextra -Werror`.
 
-Host suites (12, all passing):
+Host suites (15 after R1, all passing; R1 added test_calib 72, test_cal_ctl 104, test_console 27):
 - test_debounce 7 checks
 - test_pinout 21
 - test_counters 39
@@ -84,3 +84,10 @@ Also passing: `tools/ownership_audit.py` (R1–R9) and the stub `--self-test` (9
 | H camera loss/timeout/stale ids | PENDING-HARDWARE | Ahmed |
 | I load + logging, measured table | PENDING-HARDWARE | Ahmed |
 | J fault injection | PENDING-HARDWARE | Zeyad + Ahmed |
+
+## Hardware-readiness follow-up (R1..R5)
+| Item | Status | Evidence / what is missing |
+|---|---|---|
+| R1 runtime calibration record (flash, CRC, version, validation rules) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_calib` (encode/decode, torn write, wrong version, bad CRC, every rule good/bad, boot policy). Flash write/read-back and the CPU blocking time never ran on a Pico |
+| R1 calibration mode (`cal ...`, jog / findends / mark / save / clear / abort) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_cal_ctl`: simulated rail, all 4 GP17/sonar orientations, abort at every step, limit/stale sonar/both limits, command flood, property "invalid calibration never moves outside fenced calibration motion". docs/CALIBRATION_RUNBOOK.md |
+| R1 console parser | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_console` |

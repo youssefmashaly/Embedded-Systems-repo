@@ -2,6 +2,8 @@
  * hal.h - thin Pico SDK hardware layer. No printf, no sleeps, no RTOS calls (except the
  * notify callback the echo ISR invokes). In the RTOS build each group has ONE owner task:
  *   hal_motor_*, hal_limit_*  -> MotorSafetyMotion task
+ *   hal_store_write/erase     -> MotorSafetyMotion task ONLY, and only with PWM 0 (blocks the CPU)
+ *   hal_store_peek/layout     -> anyone (read-only XIP view)
  *   hal_echo_*                -> Ultrasonic task (+ echo ISR)
  *   hal_buttons_*             -> Buttons task
  *   hal_servo_*, hal_buzzer_* -> Actuators task
@@ -14,11 +16,12 @@
 #include <stdint.h>
 
 /* ---------- Motor (MD10C: PWM GP16 20 kHz, DIR GP17) ---------- */
-typedef enum { HAL_DIR_LEFT = -1, HAL_DIR_NONE = 0, HAL_DIR_RIGHT = 1 } hal_dir_t;
 void hal_motor_init(void);                       /* DIR low, PWM level 0 BEFORE the pin becomes PWM */
-/* Applies duty (0..MOTOR_MAX_DUTY_PCT) in dir. Never changes DIR while PWM != 0: if asked to,
- * it forces PWM 0 and returns false (the safety state machine owns the real dead-time). */
-bool hal_motor_drive(hal_dir_t dir, uint8_t duty_pct);
+/* Applies duty (0..MOTOR_MAX_DUTY_PCT) with GP17 = dir_level (0/1; -1 or duty 0 = motor off).
+ * Which level means "right" is a CALIBRATION value (runtime record), not known to the HAL.
+ * Never changes GP17 while PWM != 0: if asked to, it forces PWM 0 and returns false (the safety
+ * logic owns the real dead-time). */
+bool hal_motor_drive_level(int8_t dir_level, uint8_t duty_pct);
 void hal_motor_off(void);                        /* PWM level 0, DIR unchanged */
 uint8_t hal_motor_duty(void);                    /* last applied duty % */
 
@@ -55,5 +58,20 @@ typedef struct { bool got_rise, got_fall; uint64_t rise_us, fall_us; } hal_echo_
 void hal_echo_read(hal_echo_capture_t *c);       /* call after disarm or after the notify */
 uint32_t hal_echo_isr_count(void);
 uint32_t hal_echo_isr_max_us(void);              /* longest ISR body observed (diagnostics) */
+
+/* ---------- Flash record store: the LAST two 4 KiB sectors of the 2 MiB flash ----------
+ * HAL_STORE_CAL = last sector (calibration), HAL_STORE_NET = the one before (Wi-Fi/link record).
+ * The firmware image must end below the lowest record sector (hal_store_layout_ok, checked at boot
+ * and by tools/build_and_test.sh). A write = erase + program of one sector inside flash_safe_execute():
+ * on this single-core FreeRTOS build that disables interrupts on core 0 for the whole operation, so
+ * EVERY task (and the tick) is frozen for its duration; the time is measured and returned. */
+#include <stddef.h>
+typedef enum { HAL_STORE_CAL = 0, HAL_STORE_NET = 1, HAL_STORE_COUNT } hal_store_id_t;
+#define HAL_STORE_SECTOR_BYTES 4096u
+bool hal_store_layout_ok(uint32_t *image_end_offset, uint32_t *store_offset);
+const uint8_t *hal_store_peek(hal_store_id_t id);                       /* XIP view, HAL_STORE_SECTOR_BYTES */
+/* 0 = OK, else a PICO_ERROR_* code (<0). *blocked_us = interrupts-off time. len <= 256 (one page). */
+int hal_store_write(hal_store_id_t id, const uint8_t *rec, size_t len, uint32_t *blocked_us);
+int hal_store_erase(hal_store_id_t id, uint32_t *blocked_us);
 
 #endif /* HAL_H */

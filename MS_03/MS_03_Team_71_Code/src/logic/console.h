@@ -1,0 +1,34 @@
+/*
+ * console.h - USB console line parser (PURE LOGIC, host-tested). Diagnostics reads characters,
+ * assembles a bounded line and calls console_parse(); it never interprets commands itself.
+ * Keywords are case-insensitive; free-text arguments (note text) keep their case.
+ */
+#ifndef CONSOLE_H
+#define CONSOLE_H
+#include <stdbool.h>
+#include <stddef.h>
+#include "cal_ctl.h"
+
+#define CONSOLE_LINE_MAX 128
+
+typedef enum {
+    CON_EMPTY = 0, CON_UNKNOWN, CON_BAD_ARGS, CON_TOO_LONG,
+    CON_HELP, CON_RTOS, CON_BUZZER,
+    CON_CAL_HELP, CON_CAL_STATUS, CON_CAL_CMD,      /* CON_CAL_CMD -> qCalCmd (MotorSafetyMotion) */
+    CON_KIND_COUNT
+} con_kind_t;
+
+typedef struct {
+    con_kind_t kind;
+    cal_cmd_t  cal;
+    char       err[64];
+} con_cmd_t;
+
+void console_parse(const char *line, con_cmd_t *out);
+
+/* Bounded line assembler: feed characters; returns true when a complete line is in buf.
+ * Lines longer than CONSOLE_LINE_MAX-1 are discarded whole (reported as overflow). */
+typedef struct { char buf[CONSOLE_LINE_MAX]; size_t len; bool overflow; } con_line_t;
+bool console_feed(con_line_t *l, int c, bool *was_overflow);
+
+#endif

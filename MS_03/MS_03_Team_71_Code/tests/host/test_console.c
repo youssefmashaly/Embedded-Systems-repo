@@ -1,0 +1,56 @@
+/* Host test: console line assembler and command parser (console.c). */
+#include "tiny_test.h"
+#include "console.h"
+
+static con_cmd_t P(const char *s) { con_cmd_t c; console_parse(s, &c); return c; }
+
+int main(int argc, char **argv)
+{
+    TT_BEGIN(argc, argv);
+    con_cmd_t c;
+    CHECK(P("").kind == CON_EMPTY && P("   ").kind == CON_EMPTY, "empty line");
+    CHECK(P("rtos").kind == CON_RTOS && P("RTOS").kind == CON_RTOS && P("  rtos  ").kind == CON_RTOS, "rtos (any case)");
+    CHECK(P("b").kind == CON_BUZZER && P("help").kind == CON_HELP, "b / help");
+    c = P("launch missiles"); CHECK(c.kind == CON_UNKNOWN && strstr(c.err, "launch"), "unknown command echoed");
+    CHECK(P("cal").kind == CON_CAL_HELP && P("cal help").kind == CON_CAL_HELP, "cal help");
+    CHECK(P("cal status").kind == CON_CAL_STATUS, "cal status");
+    c = P("CAL START"); CHECK(c.kind == CON_CAL_CMD && c.cal.kind == CCMD_START, "cal start");
+    c = P("cal jog left"); CHECK(c.kind == CON_CAL_CMD && c.cal.kind == CCMD_JOG_LEFT, "cal jog left");
+    c = P("cal jog R"); CHECK(c.kind == CON_CAL_CMD && c.cal.kind == CCMD_JOG_RIGHT, "cal jog r");
+    CHECK(P("cal jog up").kind == CON_BAD_ARGS && P("cal jog").kind == CON_BAD_ARGS, "cal jog bad direction");
+    CHECK(P("cal jog left now").kind == CON_BAD_ARGS, "cal jog extra argument");
+    c = P("cal mark C2"); CHECK(c.kind == CON_CAL_CMD && c.cal.kind == CCMD_MARK && c.cal.arg == CAL_MARK_C2, "cal mark c2");
+    c = P("cal mark home"); CHECK(c.cal.arg == CAL_MARK_HOME, "cal mark home");
+    CHECK(P("cal mark c4").kind == CON_BAD_ARGS && P("cal mark").kind == CON_BAD_ARGS, "cal mark bad");
+    CHECK(P("cal findends").cal.kind == CCMD_FINDENDS && P("cal save").cal.kind == CCMD_SAVE &&
+          P("cal clear").cal.kind == CCMD_CLEAR && P("cal abort").cal.kind == CCMD_ABORT, "findends/save/clear/abort");
+    c = P("cal tol 0.75"); CHECK(c.kind == CON_CAL_CMD && c.cal.kind == CCMD_TOL && c.cal.value > 0.74f && c.cal.value < 0.76f, "cal tol");
+    CHECK(P("cal tol abc").kind == CON_BAD_ARGS && P("cal tol").kind == CON_BAD_ARGS && P("cal tol 1x").kind == CON_BAD_ARGS &&
+          P("cal tol nan").kind == CON_BAD_ARGS, "cal tol bad");
+    c = P("cal note Zeyad+Adam 2026-12-10 \"x\""); CHECK(c.kind == CON_CAL_CMD && c.cal.kind == CCMD_NOTE, "cal note");
+    CHECK(strncmp(c.cal.text, "Zeyad+Adam 2026-12-10 _", 23) == 0 && strlen(c.cal.text) == CAL_NOTE_LEN - 1, "note keeps case, truncated, quotes sanitised");
+    CHECK(P("cal frobnicate").kind == CON_BAD_ARGS, "cal unknown sub-command");
+
+    /* line assembler */
+    con_line_t l; memset(&l, 0, sizeof l); bool ov; int got = 0;
+    const char *in = "rtos\r\n\ncal  status\n";
+    for (const char *p = in; *p; p++) if (console_feed(&l, *p, &ov)) {
+        got++;
+        if (got == 1) CHECK(strcmp(l.buf, "rtos") == 0, "line 1");
+        if (got == 2) CHECK(strcmp(l.buf, "cal  status") == 0, "line 2 (CRLF + blank line ignored)");
+    }
+    CHECK(got == 2, "two complete lines");
+    bool saw_ov = false; got = 0;
+    for (int i = 0; i < 1000; i++) console_feed(&l, 'x', &ov);
+    if (console_feed(&l, '\n', &ov)) got++;
+    saw_ov = ov;
+    CHECK(got == 0 && saw_ov, "1000-char line discarded whole, overflow reported");
+    for (const char *p = "rtos\n"; *p; p++) if (console_feed(&l, *p, &ov)) got++;
+    CHECK(got == 1 && strcmp(l.buf, "rtos") == 0, "next line after an overflow is fine");
+    const unsigned char junk[] = { 0x00, 0x1B, 0xFF, 0x80, 'b', 0x07, '\n' };
+    got = 0;
+    for (unsigned i = 0; i < sizeof junk; i++) if (console_feed(&l, junk[i], &ov)) got++;
+    CHECK(got == 1 && strcmp(l.buf, "b") == 0, "control / non-ASCII bytes ignored");
+    for (const char *p = "rtoz\bs\n"; *p; p++) if (console_feed(&l, *p, &ov)) CHECK(strcmp(l.buf, "rtos") == 0, "backspace");
+    TT_END("test_console");
+}

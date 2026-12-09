@@ -3,7 +3,8 @@
  *  - Pair C USB protocol (docs/COMMUNICATION_PROTOCOL.md): one `hello` per boot, `state` lines on
  *    change + heartbeat (200 ms while moving, 1 s otherwise). Lines starting with '{' are protocol.
  *  - 250 ms human status line "[S] ..." (Pair C ignores non-'{' lines).
- *  - Console commands (non-blocking getchar): "rtos" -> task/queue/heap/fault table, "b" -> buzzer test.
+ *  - Console (non-blocking getchar, parsed by logic/console.c): "help", "rtos", "b" (buzzer test),
+ *    "cal ..." (calibration: forwarded to MotorSafetyMotion through qCalCmd; this task only prints).
  *  - Hardware watchdog: fed ONLY when every task's heartbeat bit was seen within its limit.
  * USB writes can stall (host not reading): this task is lowest priority, and the stdout timeout
  * is shortened in CMake (PICO_STDIO_USB_STDOUT_TIMEOUT_US) so a stall cannot starve the watchdog.
@@ -19,6 +20,9 @@
 #include "motion_safety.h"
 #include "actuator_logic.h"
 #include "proto.h"
+#include "console.h"
+#include "calib.h"
+#include "cal_ctl.h"
 
 #define DIAG_FW_NAME "team71-ms3-rtos"
 
@@ -26,8 +30,63 @@ static const struct { const char *name; QueueHandle_t *q; } k_queues[] = {
     { "qButtons", &qButtons }, { "qMotionCmd", &qMotionCmd }, { "qMotionEvt", &qMotionEvt },
     { "qSonarLatest", &qSonarLatest }, { "qActuatorCmd", &qActuatorCmd }, { "qActuatorEvt", &qActuatorEvt },
     { "qCameraReq", &qCameraReq }, { "qCameraResult", &qCameraResult }, { "qLog", &qLog },
-    { "qDiagCmd", &qDiagCmd },
+    { "qDiagCmd", &qDiagCmd }, { "qCalCmd", &qCalCmd }, { "qCalReply", &qCalReply },
 };
+
+static cal_status_t s_cal;          /* last calibration snapshot (static: keeps this task's stack small) */
+static bool s_have_cal;
+
+static void print_cal_values(const char *what, const cal_values_t *v)
+{
+    printf("  %s: ends=%s", what, v->ends_found ? "measured" : "NOT measured");
+    if (v->ends_found)
+        printf(" right=GP17 %u sonar %s-to-right rail %.2f..%.2f cm (right end %.2f)", v->dir_right_level,
+               v->sonar_increases_to_right ? "increases" : "decreases", (double)v->rail_min_cm,
+               (double)v->rail_max_cm, (double)v->right_end_cm);
+    printf("\n   ");
+    for (int i = 0; i < CAL_MARK_COUNT; i++) {
+        if (v->marks & (1u << i)) printf(" %s=%.2f", cal_mark_name(i), (double)v->pos_cm[i]);
+        else printf(" %s=--", cal_mark_name(i));
+    }
+    printf(" tol=%.2f note=\"%.*s\"\n", (double)v->align_tol_cm, (int)CAL_NOTE_LEN, v->note);
+}
+
+static void print_cal_status(void)
+{
+    if (!s_have_cal) { printf("[CAL] no status yet\n"); return; }
+    const cal_status_t *c = &s_cal;
+    printf("[CAL] calibration: %s (%s) source=%s\n", c->valid ? "VALID" : "INVALID", c->reason, cal_source_name(c->source));
+    printf("  mode=%s step=%s direction_map=%s", c->mode_active ? "ON" : "off", cc_state_name((cc_state_t)c->cc_state),
+           c->map_known ? "known" : "unknown");
+    if (c->map_known) printf(" (right = GP17 %u)", c->map_right_level);
+    printf("\n");
+    if (c->source == CAL_SRC_FLASH) print_cal_values("saved", &c->active);
+    if (c->mode_active) {
+        char why[96];
+        print_cal_values("draft", &c->draft);
+        printf("  draft check: %s\n", cal_validate(&c->draft, why, sizeof why) ? "would save OK" : why);
+    }
+    printf("  flash: layout=%s ops=%lu fails=%lu last_block=%luus worst_block=%luus | jogs=%lu aborts=%lu "
+           "limit_stops=%lu sonar_stops=%lu reply_drops=%lu\n", c->flash_layout_ok ? "ok" : "OVERLAP",
+           (unsigned long)c->flash_ops, (unsigned long)c->flash_fails, (unsigned long)c->flash_last_us,
+           (unsigned long)c->flash_worst_us, (unsigned long)c->jog_cmds, (unsigned long)c->aborts,
+           (unsigned long)c->limit_stops, (unsigned long)c->sonar_stops, (unsigned long)c->reply_drops);
+}
+
+static void print_cal_help(void)
+{
+    printf("[CAL] calibration commands (docs/CALIBRATION_RUNBOOK.md; motor UNCOUPLED first time):\n"
+           "  cal status              show the active / draft calibration\n"
+           "  cal start               enter calibration mode (game idle, no fault, gates closed, sonar fresh)\n"
+           "  cal jog left|right      one short low-duty pulse (<= %u ms); repeat the command to keep moving\n"
+           "  cal findends            find both limits step by step (discovers GP17 direction + rail ends)\n"
+           "  cal mark home|c1|c2|c3  average %u fresh sonar readings at the current position\n"
+           "  cal tol <cm>            alignment tolerance (%.2f..%.2f)   cal note <text>  who/when\n"
+           "  cal save                validate, write flash, read back, CRC -> active; leaves the mode\n"
+           "  cal clear               erase the saved record (motor then refuses every game move)\n"
+           "  cal abort               stop the motor and leave the mode, nothing saved\n",
+           CAL_JOG_PULSE_MS, CAL_MARK_SAMPLES, (double)CAL_TOL_MIN_CM, (double)CAL_TOL_MAX_CM);
+}
 
 static const char *task_state_name(eTaskState s)
 {
@@ -92,6 +151,10 @@ static void print_rtos_table(const motor_status_t *ms, bool have_ms, const sonar
            (unsigned)!!(st & STATUS_LINK_UP), hal_buzzer_hw_enabled() ? "ENABLED" : "GATED_OFF",
            (unsigned long)hal_servo_init_count());
     const camlink_t *cl = camera_link_snapshot();
+    if (s_have_cal)
+        printf("calibration: %s (%s) source=%s mode=%s flash_worst_block=%luus\n", s_cal.valid ? "VALID" : "INVALID",
+               s_cal.reason, cal_source_name(s_cal.source), s_cal.mode_active ? "ON" : "off",
+               (unsigned long)s_cal.flash_worst_us);
     printf("camera: link=%s answered=%lu stale=%lu garbage=%lu timeouts=%lu link_errors=%lu result_q_drops=%lu\n",
            camlink_state_name((int)g_stats[TASK_CAMERA].state), (unsigned long)cl->answered, (unsigned long)cl->stale,
            (unsigned long)cl->garbage, (unsigned long)cl->timeouts, (unsigned long)cl->link_errors,
@@ -142,6 +205,7 @@ static void print_log(const log_msg_t *m)
                                  tone_kind_name((tone_kind_t)m->a)); break;
     case LOG_CMD_REFUSED: printf("command refused (code %d, detail %ld)\n", m->a, (long)m->b); break;
     case LOG_QFULL:       printf("queue full (id %d), dropped\n", m->a); break;
+    case LOG_FLASH:       printf("flash record op rc=%d, CPU blocked %ld us\n", m->a, (long)m->b); break;
     default:              printf("code %u a=%d b=%ld\n", m->code, m->a, (long)m->b); break;
     }
 }
@@ -159,11 +223,14 @@ void task_diag(void *arg)
     if (wd_reboot || prev_code)
         printf("[BOOT] previous reset: watchdog=%u halt=%s detail=%lu\n", (unsigned)wd_reboot,
                team71_halt_name(prev_code), (unsigned long)prev_detail);
+    printf("[BOOT] calibration: %s(%s) source=%s\n", g_cal_boot.valid ? "VALID" : "INVALID", g_cal_boot.reason,
+           cal_source_name(g_cal_boot.source));
 
     TickType_t last = xTaskGetTickCount();
     uint32_t hb_last_ms[TASK_COUNT];
     for (int i = 0; i < TASK_COUNT; i++) hb_last_ms[i] = to_ms_since_boot(get_absolute_time());
-    char cmd[16]; unsigned cmd_len = 0;
+    static con_line_t line;           /* static: 128-byte line buffer off the stack */
+    static con_cmd_t cmd;
     uint32_t last_change_seq = 0xFFFFFFFFu, last_state_ms = 0;
     uint32_t wd_withheld = 0;
 
@@ -188,6 +255,10 @@ void task_diag(void *arg)
         for (int n = 0; n < 8 && xQueueReceive(qLog, &m, 0) == pdPASS; n++) print_log(&m);
 
         /* --- status snapshots --- */
+        if (xQueuePeek(qCalStatus, &s_cal, 0) == pdPASS) s_have_cal = true;
+        cc_reply_t rep;
+        for (int n = 0; n < QLEN_CAL_REPLY && xQueueReceive(qCalReply, &rep, 0) == pdPASS; n++)
+            printf("[CAL] %s %s\n", rep.ok ? "OK " : "ERR", rep.text);
         sup_status_t s; motor_status_t ms; sonar_sample_t ss;
         bool have_s = xQueuePeek(qSupStatus, &s, 0) == pdPASS;
         bool have_ms = xQueuePeek(qMotorStatus, &ms, 0) == pdPASS;
@@ -199,28 +270,42 @@ void task_diag(void *arg)
                 last_change_seq = s.change_seq;
                 last_state_ms = now;
             }
-            printf("[S] %s cnt=[%u,%u,%u] x=%s%.1f duty=%u sonar=%s faults=0x%lx wd_skip=%lu\n",
+            printf("[S] %s cnt=[%u,%u,%u] x=%s%.1f duty=%u sonar=%s faults=0x%lx wd_skip=%lu%s\n",
                    fsm_state_name((fsm_state_t)s.state), s.counts[0], s.counts[1], s.counts[2],
                    (have_ms && ms.x_valid) ? "" : "?", have_ms ? (double)ms.x_cm : 0.0, have_ms ? ms.duty : 0,
                    have_ss ? us_status_name(ss.status) : "-", (unsigned long)xEventGroupGetBits(egFaults),
-                   (unsigned long)wd_withheld);
+                   (unsigned long)wd_withheld,
+                   !s_have_cal ? "" : s_cal.mode_active ? " CAL-MODE" : s_cal.valid ? "" : " CAL-INVALID");
         }
 
         /* --- console (non-blocking) --- */
-        int c;
-        while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
-            if (c == '\r' || c == '\n') {
-                cmd[cmd_len] = 0;
-                if (strcmp(cmd, "rtos") == 0) print_rtos_table(&ms, have_ms, &ss, have_ss);
-                else if (strcmp(cmd, "b") == 0) {
-                    diag_cmd_t d = { DCMD_TONE_TEST };
-                    if (xQueueSend(qDiagCmd, &d, 0) != pdPASS) printf("[CMD] busy\n");
-                    else printf("[CMD] buzzer test requested (%s)\n",
-                                hal_buzzer_hw_enabled() ? "GP19 PWM" : "GATED OFF: simulated, GP19 untouched");
-                } else if (cmd_len) printf("[CMD] unknown '%s' (try: rtos, b)\n", cmd);
-                cmd_len = 0;
-            } else if (cmd_len < sizeof cmd - 1) {
-                cmd[cmd_len++] = (char)c;
+        int c, budget = 256;              /* bounded work per cycle */
+        while (budget-- > 0 && (c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
+            bool overflow;
+            if (!console_feed(&line, c, &overflow)) {
+                if (overflow) printf("[CMD] line too long (max %u chars), ignored\n", CONSOLE_LINE_MAX - 1);
+                continue;
+            }
+            console_parse(line.buf, &cmd);
+            switch (cmd.kind) {
+            case CON_EMPTY: break;
+            case CON_HELP:
+                printf("[CMD] commands: rtos | b (buzzer test) | cal help | cal status | cal start | ...\n");
+                break;
+            case CON_RTOS: print_rtos_table(&ms, have_ms, &ss, have_ss); break;
+            case CON_BUZZER: {
+                diag_cmd_t d = { DCMD_TONE_TEST };
+                if (xQueueSend(qDiagCmd, &d, 0) != pdPASS) printf("[CMD] busy\n");
+                else printf("[CMD] buzzer test requested (%s)\n",
+                            hal_buzzer_hw_enabled() ? "GP19 PWM" : "GATED OFF: simulated, GP19 untouched");
+                break;
+            }
+            case CON_CAL_HELP: print_cal_help(); break;
+            case CON_CAL_STATUS: print_cal_status(); break;
+            case CON_CAL_CMD:
+                if (xQueueSend(qCalCmd, &cmd.cal, 0) != pdPASS) printf("[CAL] ERR busy (command queue full), not sent\n");
+                break;
+            default: printf("[CMD] %s\n", cmd.err[0] ? cmd.err : "?"); break;
             }
         }
     }

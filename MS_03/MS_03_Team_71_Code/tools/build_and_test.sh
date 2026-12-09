@@ -19,4 +19,10 @@ echo "=== firmware (pico_w) ==="
 cmake -S . -B build -G Ninja -DPICO_SDK_PATH="$P/sdk/2.3.1" -Dpicotool_DIR="$P/picotool/2.3.1/picotool" > /dev/null
 cmake --build build
 arm-none-eabi-size build/team71_final.elf build/team71_stage_a.elf build/team71_rtos_smoke.elf
+echo "=== flash layout: image must end below the 2 record sectors (last 8 KiB of the 2 MiB flash) ==="
+END_HEX=$(arm-none-eabi-nm build/team71_final.elf | awk '/ __flash_binary_end$/ {print $1}')
+END_OFF=$(( 0x$END_HEX - 0x10000000 ))
+STORE_OFF=$(( 2 * 1024 * 1024 - 2 * 4096 ))
+echo "image end offset = $END_OFF B, record sectors start at $STORE_OFF B, free gap = $(( STORE_OFF - END_OFF )) B"
+if [ "$END_OFF" -gt "$STORE_OFF" ]; then echo "FLASH LAYOUT OVERLAP"; exit 1; fi
 ls -l build/*.uf2

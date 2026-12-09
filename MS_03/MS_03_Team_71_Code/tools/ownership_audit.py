@@ -7,7 +7,8 @@ This is a grep-level audit run on the source text with comments and string liter
 the usual mistakes; it is NOT a proof. Rules:
   R1 Each output pin macro may be WRITTEN (gpio_put / gpio_set_* / pwm_set_* / gpio_init / gpio_set_function)
      only in its owner HAL file.
-  R2 Each HAL write function may be called only from its owner task (plus main.c init and safe_halt.c).
+  R2 Each HAL write function may be called only from its owner task (plus main.c init and safe_halt.c);
+     flash record writes/erases (hal_store_write/erase) only from the MotorSafetyMotion task.
   R3 No raw GPIO number in gpio_* / pwm_* calls outside config/pins.h.
   R4 No printf/puts/putchar/stdio in src/tasks or src/hal except task_diag.c and safe_halt.c.
   R5 No sleep_ms/sleep_us/busy_wait* in src/tasks or src/hal (one justified exception: the pre-scheduler
@@ -45,7 +46,13 @@ WRITE_CALL = re.compile(r"\b(gpio_put|gpio_set_\w+|gpio_init|gpio_pull_\w+|gpio_
 # R2: HAL write function -> files allowed to call it (main.c = init before the scheduler)
 STAGE_A = "src/stage_a_main.c"   # the non-RTOS Stage A super-loop owns everything by design
 HAL_OWNER = {
-    "hal_motor_drive": {"src/tasks/task_motor.c", STAGE_A},
+    "hal_motor_drive_level": {"src/tasks/task_motor.c", STAGE_A},
+    # flash record writes freeze the CPU: only the motor task, and only with the motor off
+    "hal_store_write": {"src/tasks/task_motor.c"},
+    "hal_store_erase": {"src/tasks/task_motor.c"},
+    "flash_range_erase": {"src/hal/hal_flash_store.c"},
+    "flash_range_program": {"src/hal/hal_flash_store.c"},
+    "flash_safe_execute": {"src/hal/hal_flash_store.c"},
     "hal_motor_off": {"src/tasks/task_motor.c", "src/tasks/safe_halt.c", "src/main.c", STAGE_A},
     "hal_motor_init": {"src/main.c", "src/rtos_smoke_main.c", STAGE_A},
     "hal_servo_set_us": {"src/tasks/task_actuators.c", STAGE_A},

@@ -43,7 +43,8 @@ typedef enum {
 #define PERIOD_DIAG_MS       250
 
 /* ---------------- stacks (WORDS) ---------------- */
-#define STACK_MOTOR        768   /* small state machine, no printf: generous margin first */
+#define STACK_MOTOR       1024   /* motion + calibration state machines, snprintf of calibration replies,
+                                    flash record encode (R1: raised from 768) */
 #define STACK_SONAR        768
 #define STACK_SUPERVISOR  1024   /* fsm_step + output mapping */
 #define STACK_BUTTONS      512
@@ -51,7 +52,7 @@ typedef enum {
 #define STACK_CAMERA      2048   /* lwIP sockets + JSON line buffers */
 #define STACK_DIAG         512   /* printf of the status line; watch this one first */
 #define STACK_APP_TOTAL_WORDS (STACK_MOTOR + STACK_SONAR + STACK_SUPERVISOR + STACK_BUTTONS + \
-                               STACK_ACTUATORS + STACK_CAMERA + STACK_DIAG)   /* 6400 words = 25 600 B */
+                               STACK_ACTUATORS + STACK_CAMERA + STACK_DIAG)   /* 6656 words = 26 624 B */
 
 /* ---------------- queue lengths ---------------- */
 #define QLEN_BUTTONS       16
@@ -64,6 +65,8 @@ typedef enum {
 #define QLEN_CAMERA_RESULT  4
 #define QLEN_LOG           16    /* dropping logs is OK, dropping faults is not (faults use egFaults) */
 #define QLEN_DIAG_CMD       4
+#define QLEN_CAL_CMD        4    /* Diagnostics -> MotorSafetyMotion "cal ..." commands */
+#define QLEN_CAL_REPLY      8    /* MotorSafetyMotion -> Diagnostics replies (lossy, counted) */
 
 /* ---------------- heartbeat freshness for the watchdog (ms) ----------------
  * Diagnostics feeds the hardware watchdog only if EVERY task set its heartbeat bit within its limit. */

@@ -433,3 +433,140 @@ DO NOT write a PDF in place of implementing RTOS. This design is provided by Ahm
 
 OFFICIAL REFERENCE: CSEN701 Milestone 3 Description, page 3-4 (RTOS requirements), page 5 (submission). Pico SDK networking: https://www.raspberrypi.com/documentation/pico-sdk/networking.html . FreeRTOS RTOS stack usage: https://freertos.org/Documentation/02-Kernel/02-Kernel-features/09-Memory-management/02-Stack-usage-and-stack-overflow-checking .
 --- Referenced: FINAL_FIRMWARE_PROMPT.txt is kept in pair-c-web-vision-main/docs/ (not copied, 922 lines) ---
+
+
+=====================================================================
+FOLLOW-UP PROMPT (2026-12-09): user message
+=====================================================================
+Read docs/Team71_MS3_Hardware_Readiness_Prompt.txt completely and follow it exactly, phases R1 to R5. It is a follow-up to docs/Team71_MS3_RTOS_ClaudeCode_Prompt.txt (same rules). Work through the phases continuously: build, run all tests and commit after each phase. Commit locally only, do not push.
+
+=====================================================================
+FOLLOW-UP PROMPT FILE: docs/Team71_MS3_Hardware_Readiness_Prompt.txt (verbatim)
+=====================================================================
+TEAM 71 / CSEN701 - MS3 - HARDWARE-READINESS FIXES (follow-up to the RTOS prompt; same rules)
+Paste into Claude Code in the embedded-systems-project folder (it already contains MS_03/MS_03_Team_71_Code and pair-c-web-vision-main).
+
+=====================================================================
+0. RULES (unchanged from docs/Team71_MS3_RTOS_ClaudeCode_Prompt.txt section 0, plus these)
+=====================================================================
+- Re-read that file's section 0 and sections 3, 5 and 6 first. Pins, task ownership and safety contracts do NOT change.
+- NEVER invent calibration numbers, distances, DIR levels, Wi-Fi credentials or thresholds. The firmware must discover or be given real values.
+- Status labels only: NOT STARTED | IMPLEMENTED | HOST TESTED | PICO BUILD PASSED | PENDING-HARDWARE | BLOCKED.
+  No hardware is connected: nothing may be called HARDWARE VERIFIED.
+- Safety first: any new code must keep the motor off on boot, on any fault, on missing/invalid calibration, and on any flash/storage error.
+- Work in the phases below. Build + run ALL host tests + tools/ownership_audit.py after each phase, commit after each phase, print a short status.
+- Stop and ask only if: a change would let the motor move without valid calibration, or the Pico SDK/kernel is missing.
+- Append this prompt to MS_03/MS_03_Prompts.txt and add rows to pair-c-web-vision-main/docs/PROMPT_LOG.md for any Pair C change.
+
+GOAL: remove the three known blockers so that on hardware day the team only has to plug in, flash the UF2 and follow a runbook, with
+NO recompiling and NO editing of source files:
+  B1. Motor refuses every move until calibration is measured and compiled in.
+  B2. Wi-Fi needs a hand-edited, git-ignored header file before building.
+  B3. The camera link is undecided: the Pico uses Wi-Fi TCP, the laptop dashboard (Pair C) reads USB serial.
+
+=====================================================================
+PHASE R1 - RUNTIME CALIBRATION (fixes B1)
+=====================================================================
+Design a guided, SAFE calibration that runs from the USB serial console and is stored in flash. Compile-time constants in tuning.h
+remain only as "unset" defaults; valid runtime calibration overrides them. Without valid calibration the motor still refuses to move.
+
+R1.1 Calibration data record (versioned, with magic, version, length and CRC32; reject anything invalid or partially written):
+     dir_right_level (which GP17 level moves the carriage toward the RIGHT limit), sonar_increases_to_right (bool),
+     rail_min_cm / rail_max_cm (sonar readings at the two limit switches), home_cm, col1_cm, col2_cm, col3_cm,
+     alignment_tolerance_cm (default from tuning.h, editable within a safe range), measured_by/date text optional.
+R1.2 Validation rules (host-tested): all positions inside [rail_min, rail_max] with a margin from the ends; columns strictly ordered and
+     separated by at least a minimum spacing; home reachable; values plausible for HC-SR04 (2..400 cm); direction flags consistent with
+     which limit triggered. Reject and explain which rule failed.
+R1.3 Calibration mode lives INSIDE MotorSafetyMotion (it stays the only owner of GP16/GP17). Diagnostics only parses typed commands and
+     forwards them as messages; it never touches motor pins. Commands (USB serial, case-insensitive, one per line):
+       cal help | cal status | cal start | cal jog left | cal jog right | cal mark home|c1|c2|c3 | cal findends | cal save | cal clear | cal abort
+     - "cal start" is refused unless: no fault latched, both limits healthy (LOW) or in a known state, sonar fresh, FSM idle, gates closed.
+     - "cal jog <dir>" moves at a LOW configured duty for a SHORT bounded time (<= ~300 ms per command; no continuous run; a dead-man style:
+       it only moves while commands keep arriving). It stops immediately on any limit or stale/invalid sonar. Direction reversal keeps the
+       real dead-time. Both limits remain active and never bypassed.
+     - "cal findends": a bounded, slow, step-wise search that drives toward one limit, records which limit (GP18 right / GP20 left) triggered
+       for which DIR level (this DISCOVERS dir_right_level), records sonar there, then does the same toward the other end, then backs off
+       to a safe distance. Hard overall time and step limits; abort on any anomaly; abort command always works.
+     - "cal mark c1|c2|c3|home" records the CURRENT fresh sonar reading (averaged over N samples, reject if noisy) as that position.
+     - "cal save" runs the validation, writes the record to flash, reads it back, verifies the CRC, and only then marks calibration valid.
+       Flash writing happens ONLY with the motor stopped in calibration mode (flash erase/program blocks interrupts for milliseconds:
+       document this and use the SDK-safe API for the real configuration, e.g. flash_safe_execute, single-core, and measure/record the
+       worst-case blocking time in the docs). Use a dedicated reserved flash sector at the end of flash; make sure the linker/UF2 layout
+       never overlaps it and that reflashing the UF2 does not silently destroy a valid record unless the team chooses "cal clear".
+     - "cal clear" erases it and returns to refuse-to-move.
+R1.4 Boot: load + validate the record before the scheduler allows any move; log "calibration: VALID/INVALID(reason)" once. TEAM71_CALIBRATION_MEASURED
+     becomes the compile-time fallback only; add a clear status line and an `rtos`/status field showing calibration state.
+R1.5 Homing/moves use the runtime values. Keep every existing safety behavior (stop into limit immediately, wrong-end fault, stale sonar
+     fault, reversal dead-time) and re-run those host tests unchanged.
+R1.6 Host tests: record encode/decode + CRC, every validation rule (good and bad data), partial/torn write, wrong version, power-loss
+     simulation (record present but CRC bad -> refuse), calibration state machine (abort at every step, limit during jog, stale sonar during
+     jog, both limits, command flood), "motor never moves when calibration invalid" property test over random command sequences.
+R1.7 Docs: docs/CALIBRATION_RUNBOOK.md for Zeyad + Adam with the exact console commands in order, what to measure with a ruler, how to cross-check
+     the sonar numbers against the ruler, what each failure message means, and a results table to fill in. UNCOUPLED motor first.
+
+=====================================================================
+PHASE R2 - WI-FI WITHOUT BUILD-TIME SECRETS (fixes B2)
+=====================================================================
+R2.1 The firmware must BUILD and RUN with no wifi_secrets.h. If the header is absent, build with WIFI_CONFIGURED=0 and print one clear CMake
+     warning. The Camera task then reports "wifi: not configured" and answers camera requests with ERROR (never WIN, never blocking) while
+     motor, buttons, FSM and the USB link keep working.
+R2.2 Runtime provisioning over the USB console, stored in flash in a SECOND record (same CRC/versioning scheme, same sector-safe writer):
+       wifi set ssid <text> | wifi set pass <text> | wifi set host <laptop-ip> | wifi set port <n> | wifi save | wifi show | wifi clear | wifi test
+     - "wifi show" NEVER prints the password (print length and a masked form only); passwords never go to qLog or the status stream.
+     - "wifi test" (bounded, non-blocking for safety tasks) reports: radio init OK/FAIL, SSID found, joined, got IP, TCP connect to host:port OK/FAIL,
+       with reasons and timeouts.
+     - Credentials priority: runtime record, else compile-time header if present, else not configured.
+R2.3 Keep wifi_secrets.h git-ignored, keep wifi_secrets.h.example, and extend tools/ownership_audit.py with a rule that FAILS if any tracked file
+     contains a likely credential or if wifi_secrets.h is tracked. Re-verify .gitignore.
+R2.4 Docs (docs/WIFI_SETUP.md): Pico W is 2.4 GHz and WPA2-PSK only; it cannot join WPA2-Enterprise or captive-portal networks (university Wi-Fi is
+     usually one of these). Recommend a phone/laptop hotspot or a personal router on 2.4 GHz, the laptop IP lookup, the Windows firewall rule for the
+     chosen TCP port, and how to run the laptop side.
+R2.5 Host tests for the record, masking, priority rules, and the "not configured" path (never blocks, never WIN).
+
+=====================================================================
+PHASE R3 - ONE CAMERA LINK THAT WORKS BOTH WAYS (fixes B3)
+=====================================================================
+Decision (justify it in docs/CAMERA_LINK_DECISION.md): support BOTH transports behind one abstraction, because the course brief expects Wi-Fi
+while the existing dashboard and demo checklist already use USB serial.
+R3.1 USB serial path (works with ZERO Wi-Fi setup): the Pico prints, as one JSON line, validation_requested {request_id, session_id, boot_id} on the
+     same USB stream that already carries hello/state lines, and accepts validation_result lines coming back on USB. Use the field names in
+     pair-c-web-vision-main/docs/COMMUNICATION_PROTOCOL.md exactly; if the Pico and that doc disagree, fix whichever is wrong and document it.
+     Diagnostics remains the only task that writes to stdout; the Camera task hands it the line through a queue (never printf in the Camera task);
+     USB RX parsing must be bounded, never block, and survive garbage/partial lines.
+R3.2 Wi-Fi path: keep the TCP client, same message format, same ids.
+R3.3 Both channels can be active at once. The Supervisor sees ONE logical result stream: the first valid answer for the current
+     (request_id, session_id) wins; later duplicates, stale ids and previous-session answers are ignored and counted. TIMEOUT/ERROR never = WIN.
+     A config setting (console: link usb|wifi|both, stored in the calibration/wifi flash area, default both) selects the channels.
+R3.4 Laptop side (pair-c-web-vision-main, keep its 73 tests green, no faked vision, follow its CLAUDE.md rules): add an optional TCP listener
+     (e.g. --pico-listen 0.0.0.0:PORT) to the Pair C backend that accepts the Pico's connection, parses validation_requested, runs the EXISTING
+     CameraValidator, and replies validation_result with the same ids. Keep --port COMx / --port auto and the simulator unchanged. Add host tests
+     (fake socket client), and extend tools/check_hardware.py to also report whether the TCP listener is reachable.
+R3.5 End-to-end host test with NO hardware: run the laptop backend (simulated camera/validator) and drive the firmware's pure protocol logic
+     (or tools/laptop_camera_stub.py as a fake Pico) through valid / invalid / error / timeout / stale id / garbage / duplicate over BOTH channels.
+R3.6 Update docs/WIFI_CAMERA_PROTOCOL.md: remove "UNCONFIRMED" only for what is now implemented and tested on host; keep UNCONFIRMED for anything
+     not yet agreed with Pair B/the MS3 brief.
+
+=====================================================================
+PHASE R4 - HARDWARE-DAY SELF-TEST AND RUNBOOK (so nothing surprises the team)
+=====================================================================
+R4.1 Add a NON-MOVING `selftest` console command that reports PASS/FAIL/NOT VERIFIED for: all 7 tasks alive and heartbeats fresh, free heap and
+     stack marks, raw GP18/GP20 values and whether each looks healthy (LOW) or open/disconnected (HIGH), sonar sample age/validity/value,
+     each button's current level, calibration valid/invalid(reason), Wi-Fi configured/joined/TCP reachable, USB link alive, watchdog fed,
+     gates reported closed, buzzer gate state, fault bits. It must never move the motor or servos.
+R4.2 docs/HARDWARE_DAY.md: ONE ordered runbook for the team: (1) flash the UF2, (2) run selftest, (3) check limits/sonar/buttons uncoupled,
+     (4) calibration per CALIBRATION_RUNBOOK, (5) wifi per WIFI_SETUP and/or USB link, (6) bench tests A-J from BENCH_CHECKLIST with the witnesses,
+     (7) exactly what to copy/paste back (selftest output, `rtos` output, calibration `cal status`, test results A-J, any error text) -
+     list these as copy-paste items with the exact command for each.
+R4.3 Add a short "if X then Y" troubleshooting table (no serial output, limits read HIGH, sonar always invalid, wifi test fails at each stage,
+     motor refuses to move, fault latched, camera times out).
+
+=====================================================================
+PHASE R5 - FINAL CHECK
+=====================================================================
+R5.1 Clean full rebuild of team71_final (0 warnings with -Werror on our sources), ALL host suites, ownership audit, stub self-tests, Pair C
+     pytest. Report real output, UF2 path/size, flash use and static RAM (account for the extra flash-record sector and new code).
+R5.2 Re-verify with evidence (grep/test) that: the motor is off on every boot/fault path; GP16/GP17 are written only by the motor task; no printf in
+     tasks 1-6; no credentials tracked; calibration invalid => no move; Wi-Fi unconfigured => ERROR not WIN.
+R5.3 Update docs/STATUS_MATRIX.md and RTOS_ARCHITECTURE.md with the new objects/commands/tasks and the final honest status labels.
+R5.4 Commit locally (do not push). Final answer format: files changed, new console commands list, test output, status matrix, what the team
+     still must do on hardware, and any remaining open questions (list plainly; do NOT claim "zero problems" - list residual risks).

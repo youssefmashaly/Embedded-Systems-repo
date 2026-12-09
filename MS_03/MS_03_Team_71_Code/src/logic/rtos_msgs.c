@@ -27,7 +27,7 @@ const char *mevt_name(uint8_t kind)
 {
     static const char *const k[MEVT_COUNT] = {
         "NONE", "MOVING", "ALIGNED", "STOPPED", "LIMIT_HIT", "ABORTED", "STALE_SONAR", "FAULT",
-        "HOMED", "FAULT_CLEARED", "REFUSED"
+        "HOMED", "FAULT_CLEARED", "REFUSED", "CALIBRATING"
     };
     return kind < MEVT_COUNT ? k[kind] : "?";
 }

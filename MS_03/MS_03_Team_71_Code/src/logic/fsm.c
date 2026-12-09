@@ -172,6 +172,13 @@ static void progress(fsm_t *f, const fsm_inputs_t *in, fsm_outputs_t *out)
         }
         break;
 
+    case FSM_IDLE:
+        if (!in->motion_homed) {               /* motor entered calibration mode / lost its position */
+            go(f, in, FSM_HOMING);
+            out->message = "position not established (calibration mode or re-homing)";
+        }
+        break;
+
     case FSM_MOVING:
         if (!in->motion_moving && in->aligned_column == f->selected) {
             go(f, in, FSM_READY);

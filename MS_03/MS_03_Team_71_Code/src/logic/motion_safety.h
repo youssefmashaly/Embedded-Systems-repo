@@ -16,6 +16,10 @@
  *   DEADTIME      PWM 0 for MOTOR_REVERSE_DEADTIME_MS before any direction change
  *   BACKOFF       (home-return only) moving away from a just-pressed limit, bounded release time
  *   FAULT_LATCHED PWM 0 until an explicit, safety-checked CLEAR_FAULT command
+ *   CALIBRATING   PWM 0 here; the motor task runs cal_ctl (calibration mode, cal_ctl.h) instead. Game
+ *                 commands are refused; both-limits and external faults still latch FAULT_LATCHED.
+ * Calibration values come from ms_cal_t (calib.h): a validated flash record, or the compile-time
+ * fallback in tuning.h when TEAM71_CALIBRATION_MEASURED=1. Without either: CAL_REQUIRED.
  *
  * Limit rules: activation INTO the travel direction stops on the SAME tick (raw level, no debounce).
  * Release is conditioned (LIMIT_RELEASE_STABLE_MS continuously LOW) and only matters when moving
@@ -28,16 +32,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "rtos_msgs.h"
+#include "calib.h"
 
 typedef enum {
     MS_CAL_REQUIRED = 0, MS_HOMING, MS_IDLE, MS_ACCELERATE, MS_CRUISE, MS_DECEL_ALIGN,
-    MS_STOPPING, MS_VERIFY, MS_DEADTIME, MS_BACKOFF, MS_FAULT_LATCHED, MS_STATE_COUNT
+    MS_STOPPING, MS_VERIFY, MS_DEADTIME, MS_BACKOFF, MS_FAULT_LATCHED, MS_CALIBRATING, MS_STATE_COUNT
 } ms_state_t;
 
 typedef enum {
     MS_REFUSE_NONE = 0, MS_REFUSE_NOT_CALIBRATED, MS_REFUSE_NOT_HOMED, MS_REFUSE_FAULT,
     MS_REFUSE_BUSY, MS_REFUSE_GATES_OPEN, MS_REFUSE_SONAR, MS_REFUSE_INTO_LIMIT,
-    MS_REFUSE_BAD_COLUMN, MS_REFUSE_CLEAR_UNSAFE
+    MS_REFUSE_BAD_COLUMN, MS_REFUSE_CLEAR_UNSAFE, MS_REFUSE_CALIBRATING
 } ms_refuse_t;
 
 typedef struct {
@@ -59,6 +64,7 @@ typedef struct {
 #define MS_MAX_EVT 4
 typedef struct {
     int8_t   dir;                      /* -1 LEFT, 0 none, +1 RIGHT */
+    int8_t   dir_level;                /* GP17 level for dir (from calibration), -1 = motor off */
     uint8_t  duty;                     /* percent, 0 = off */
     uint32_t new_faults;               /* bits to SET in egFaults now */
     bool     clear_faults;             /* explicit recovery approved: clear egFaults */
@@ -70,7 +76,8 @@ typedef struct {
 typedef struct {
     ms_state_t st;
     uint32_t   since_ms;
-    bool       calibrated;
+    bool       calibrated;             /* == cal.valid (kept for status) */
+    ms_cal_t   cal;
     /* position */
     float      x;
     bool       x_valid;
@@ -102,11 +109,19 @@ typedef struct {
     uint32_t   faults;
 } motion_safety_t;
 
-void ms_init(motion_safety_t *m, uint32_t now_ms, bool calibrated);
+void ms_init(motion_safety_t *m, uint32_t now_ms, bool calibrated);   /* calibrated = compile-time fallback */
+void ms_init_cal(motion_safety_t *m, uint32_t now_ms, const ms_cal_t *cal);
+/* New calibration (after 'cal save' / 'cal clear'). Only when not moving; position must be re-homed. */
+bool ms_set_cal(motion_safety_t *m, uint32_t now_ms, const ms_cal_t *cal);
+/* Calibration mode entry/exit. Entry only from IDLE / HOMING / CAL_REQUIRED with no fault. */
+bool ms_enter_calibrating(motion_safety_t *m, uint32_t now_ms);
+void ms_exit_calibrating(motion_safety_t *m, uint32_t now_ms);
+bool ms_can_enter_calibrating(const motion_safety_t *m);
 void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out);
 
-float ms_column_target_cm(int column);          /* logical x of column 1..3, NaN otherwise */
-float ms_raw_to_x(float raw_cm);
+float ms_column_target_cm(int column);          /* COMPILE-TIME fallback x of column 1..3, NaN otherwise */
+float ms_raw_to_x(float raw_cm);                /* compile-time fallback conversion */
+float ms_target_x(const motion_safety_t *m, int column);   /* 0 = home, 1..3 from m->cal; NaN if invalid */
 bool  ms_is_moving_state(ms_state_t s);
 const char *ms_state_name(ms_state_t s);
 

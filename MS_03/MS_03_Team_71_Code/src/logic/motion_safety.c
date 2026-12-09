@@ -7,6 +7,15 @@
 /* ---------------- helpers ---------------- */
 
 float ms_raw_to_x(float raw_cm) { return US_DISTANCE_SIGN * (raw_cm - US_HOME_RAW_CM); }
+static float raw_to_x(const motion_safety_t *m, float raw_cm) { return m->cal.sign * (raw_cm - m->cal.home_raw); }
+
+float ms_target_x(const motion_safety_t *m, int column)
+{
+    if (!m->cal.valid) return NAN;
+    if (column == 0) return m->cal.home_x;
+    if (column >= 1 && column <= 3) return m->cal.col_x[column - 1];
+    return NAN;
+}
 
 float ms_column_target_cm(int column)
 {
@@ -24,14 +33,14 @@ bool ms_is_moving_state(ms_state_t s)
 }
 
 /* +1 = RIGHT, -1 = LEFT, for a positive/negative x error */
-static int8_t dir_for_error(float err)
+static int8_t dir_for_error(const motion_safety_t *m, float err)
 {
     bool plus_x = err > 0.0f;
-    bool right = X_GROWS_TO_RIGHT ? plus_x : !plus_x;
+    bool right = m->cal.x_grows_right ? plus_x : !plus_x;
     return right ? 1 : -1;
 }
 /* +1 if moving in dir increases x */
-static float x_sign_of_dir(int8_t dir) { return ((dir > 0) == (X_GROWS_TO_RIGHT != 0)) ? 1.0f : -1.0f; }
+static float x_sign_of_dir(const motion_safety_t *m, int8_t dir) { return ((dir > 0) == m->cal.x_grows_right) ? 1.0f : -1.0f; }
 static char into_side(int8_t dir) { return dir > 0 ? 'R' : 'L'; }
 static char away_side(int8_t dir) { return dir > 0 ? 'L' : 'R'; }
 static bool raw_side(const ms_inputs_t *in, char s) { return s == 'R' ? in->raw_right : in->raw_left; }
@@ -85,12 +94,12 @@ static ms_refuse_t begin_toward_target(motion_safety_t *m, const ms_inputs_t *in
 {
     (void)in;
     float err = m->target_x - m->x;
-    if (fabsf(err) <= MOTION_ALIGN_TOLERANCE_CM) {     /* already there: just verify */
+    if (fabsf(err) <= m->cal.tol) {                    /* already there: just verify */
         m->align_count = 0;
         go(m, MS_VERIFY, now);
         return MS_REFUSE_NONE;
     }
-    int8_t d = dir_for_error(err);
+    int8_t d = dir_for_error(m, err);
     if (cond_side(m, into_side(d))) return MS_REFUSE_INTO_LIMIT;
     if (cond_side(m, away_side(d))) { m->departing = away_side(d); m->depart_start_ms = now; }
     else m->departing = 0;
@@ -108,7 +117,7 @@ static ms_refuse_t begin_toward_target(motion_safety_t *m, const ms_inputs_t *in
 static void start_move(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out, bool fresh, int col)
 {
     uint32_t now = in->now_ms;
-    float target = col == 0 ? HOME_CM : ms_column_target_cm(col);
+    float target = ms_target_x(m, col);
     if (col < 0 || col > 3 || isnan(target)) { refuse(out, MS_REFUSE_BAD_COLUMN, (uint8_t)col, m->x); return; }
     if (!in->gates_closed) { refuse(out, MS_REFUSE_GATES_OPEN, (uint8_t)col, m->x); return; }
     if (!fresh)            { refuse(out, MS_REFUSE_SONAR, (uint8_t)col, m->x); return; }
@@ -142,12 +151,59 @@ static void limit_hit(motion_safety_t *m, ms_outputs_t *out, uint32_t now, char 
 
 /* ---------------- public ---------------- */
 
-void ms_init(motion_safety_t *m, uint32_t now_ms, bool calibrated)
+void ms_init_cal(motion_safety_t *m, uint32_t now_ms, const ms_cal_t *cal)
 {
     memset(m, 0, sizeof *m);
-    m->calibrated = calibrated;
+    m->cal = *cal;
+    m->calibrated = cal->valid;
     m->x = NAN;
-    go(m, calibrated ? MS_HOMING : MS_CAL_REQUIRED, now_ms);
+    go(m, cal->valid ? MS_HOMING : MS_CAL_REQUIRED, now_ms);
+}
+
+void ms_init(motion_safety_t *m, uint32_t now_ms, bool calibrated)
+{
+    ms_cal_t c;
+    if (calibrated) cal_from_tuning(&c); else cal_ms_invalid(&c);
+    ms_init_cal(m, now_ms, &c);
+}
+
+static bool parked(const motion_safety_t *m)
+{
+    return m->duty == 0 && !ms_is_moving_state(m->st) && !m->have_target &&
+           m->st != MS_DEADTIME && m->st != MS_STOPPING && m->st != MS_VERIFY;
+}
+
+bool ms_set_cal(motion_safety_t *m, uint32_t now_ms, const ms_cal_t *cal)
+{
+    if (!parked(m)) return false;
+    m->cal = *cal;
+    m->calibrated = cal->valid;
+    m->homed = false; m->homing_good = 0; m->x_valid = false; m->x = NAN; m->aligned_col = 0;
+    if (m->st != MS_FAULT_LATCHED && m->st != MS_CALIBRATING) go(m, cal->valid ? MS_HOMING : MS_CAL_REQUIRED, now_ms);
+    return true;
+}
+
+bool ms_can_enter_calibrating(const motion_safety_t *m)
+{
+    return m->faults == 0 && parked(m) &&
+           (m->st == MS_IDLE || m->st == MS_HOMING || m->st == MS_CAL_REQUIRED);
+}
+
+bool ms_enter_calibrating(motion_safety_t *m, uint32_t now_ms)
+{
+    if (!ms_can_enter_calibrating(m)) return false;
+    m->duty = 0; m->aligned_col = 0; m->homed = false; m->homing_good = 0;
+    go(m, MS_CALIBRATING, now_ms);
+    return true;
+}
+
+void ms_exit_calibrating(motion_safety_t *m, uint32_t now_ms)
+{
+    if (m->st != MS_CALIBRATING) return;
+    m->duty = 0; m->homed = false; m->homing_good = 0; m->x_valid = false;
+    m->last_dir = 0;               /* cal_ctl enforced its own dead-time; it ends with PWM 0 */
+    m->stop_ms = now_ms;
+    go(m, m->cal.valid ? MS_HOMING : MS_CAL_REQUIRED, now_ms);
 }
 
 void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
@@ -166,8 +222,8 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
     if (new_sample) {
         m->last_seq = in->sonar_seq;
         if (in->sonar_valid) {
-            float x = ms_raw_to_x(in->sonar_cm);
-            if (x >= RAIL_MIN_X_CM && x <= RAIL_MAX_X_CM) {
+            float x = raw_to_x(m, in->sonar_cm);
+            if (x >= m->cal.rail_min_x && x <= m->cal.rail_max_x) {
                 if (moving && m->x_valid) {
                     float dt_s = (float)(now - m->last_new_ms) / 1000.0f;
                     if (fabsf(x - m->x) > SONAR_MAX_SPEED_CM_S * dt_s + SONAR_JUMP_MARGIN_CM) jump = true;
@@ -228,7 +284,7 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
         motor_off(m, now);
         if (active) {
             m->have_target = false; m->moving_home = false; m->aligned_col = 0; m->departing = 0;
-            go(m, m->homed ? MS_IDLE : (m->calibrated ? MS_HOMING : MS_CAL_REQUIRED), now);
+            go(m, m->homed ? MS_IDLE : (m->cal.valid ? MS_HOMING : MS_CAL_REQUIRED), now);
             emit(out, MEVT_STOPPED, m->target_col, 0, 0, 0, m->x);
         }
     }
@@ -268,7 +324,7 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
     case MS_CRUISE:
     case MS_DECEL_ALIGN: {
         if (cmd) refuse(out, MS_REFUSE_BUSY, in->cmd.column, m->x);   /* no re-targeting mid-move */
-        float remaining = (m->target_x - m->x) * x_sign_of_dir(m->dir);
+        float remaining = (m->target_x - m->x) * x_sign_of_dir(m, m->dir);
         if (remaining <= MOTION_STOP_BAND_CM) {           /* in band or overshot: cut PWM */
             motor_off(m, now);
             go(m, MS_STOPPING, now);
@@ -296,7 +352,7 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
         if (cmd) refuse(out, MS_REFUSE_BUSY, in->cmd.column, m->x);
         if (new_bad) m->align_count = 0;
         if (new_valid && (uint32_t)(now - m->since_ms) > 0) {
-            if (fabsf(m->target_x - m->x) <= MOTION_ALIGN_TOLERANCE_CM) {
+            if (fabsf(m->target_x - m->x) <= m->cal.tol) {
                 if (++m->align_count >= MOTION_ALIGN_SAMPLES) {
                     m->aligned_col = m->target_col;
                     m->have_target = false;
@@ -357,7 +413,7 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
                     m->homing_good = 0;
                     m->x_valid = false;
                     m->last_dir = 0;
-                    go(m, m->calibrated ? MS_HOMING : MS_CAL_REQUIRED, now);
+                    go(m, m->cal.valid ? MS_HOMING : MS_CAL_REQUIRED, now);
                     emit(out, MEVT_FAULT_CLEARED, 0, 0, 0, 0, m->x);
                 } else {
                     refuse(out, MS_REFUSE_CLEAR_UNSAFE, 0, m->x);
@@ -366,6 +422,11 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
                 refuse(out, MS_REFUSE_FAULT, in->cmd.column, m->x);
             }
         }
+        break;
+
+    case MS_CALIBRATING:                                 /* cal_ctl drives; game commands refused */
+        m->duty = 0;
+        if (cmd) refuse(out, MS_REFUSE_CALIBRATING, in->cmd.column, m->x);
         break;
 
     default:
@@ -379,13 +440,14 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
     if (m->duty > MOTOR_MAX_DUTY_PCT) m->duty = MOTOR_MAX_DUTY_PCT;
     out->duty = m->duty;
     out->dir = m->duty ? m->dir : 0;
+    out->dir_level = out->dir == 0 ? -1 : (int8_t)(out->dir > 0 ? m->cal.dir_right_level : !m->cal.dir_right_level);
 }
 
 const char *ms_state_name(ms_state_t s)
 {
     static const char *const k[MS_STATE_COUNT] = {
         "CAL_REQUIRED", "HOMING", "IDLE", "ACCELERATE", "CRUISE", "DECEL_ALIGN", "STOPPING",
-        "VERIFY", "DEADTIME", "BACKOFF", "FAULT_LATCHED"
+        "VERIFY", "DEADTIME", "BACKOFF", "FAULT_LATCHED", "CALIBRATING"
     };
     return (unsigned)s < MS_STATE_COUNT ? k[s] : "?";
 }

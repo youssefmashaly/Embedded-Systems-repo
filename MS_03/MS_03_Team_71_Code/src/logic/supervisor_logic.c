@@ -31,6 +31,7 @@ void sup_on_motion_evt(sup_t *s, const motion_evt_t *e)
     case MEVT_MOVING:   s->in.motion_moving = true;  s->in.aligned_column = 0; break;
     case MEVT_ALIGNED:  s->in.motion_moving = false; s->in.aligned_column = e->column; break;
     case MEVT_HOMED:    s->in.motion_homed = true;   break;
+    case MEVT_CALIBRATING:
     case MEVT_FAULT_CLEARED: s->in.motion_homed = false; s->in.aligned_column = 0; s->in.motion_moving = false; break;
     case MEVT_STOPPED: case MEVT_LIMIT_HIT: case MEVT_ABORTED: case MEVT_STALE_SONAR: case MEVT_FAULT:
         s->in.motion_moving = false; s->in.aligned_column = 0; break;

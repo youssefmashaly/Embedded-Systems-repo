@@ -15,7 +15,7 @@
 
 static uint     s_slice, s_chan;
 static uint16_t s_wrap;
-static hal_dir_t s_dir = HAL_DIR_NONE;
+static int8_t   s_level = -1;               /* GP17 level last written (-1 = since init, GP17 low) */
 static uint8_t  s_duty;
 
 void hal_motor_init(void)
@@ -40,7 +40,7 @@ void hal_motor_init(void)
     pwm_set_chan_level(s_slice, s_chan, 0);  /* 0 % BEFORE the pin is handed to PWM */
     gpio_set_function(PIN_MOTOR_PWM, GPIO_FUNC_PWM);
     pwm_set_enabled(s_slice, true);
-    s_dir = HAL_DIR_NONE;
+    s_level = 0;                           /* GP17 is LOW now */
     s_duty = 0;
 }
 
@@ -50,18 +50,18 @@ void hal_motor_off(void)
     s_duty = 0;
 }
 
-bool hal_motor_drive(hal_dir_t dir, uint8_t duty_pct)
+bool hal_motor_drive_level(int8_t dir_level, uint8_t duty_pct)
 {
-    if (duty_pct == 0 || dir == HAL_DIR_NONE) { hal_motor_off(); return true; }
+    if (duty_pct == 0 || dir_level < 0) { hal_motor_off(); return true; }
+    if (dir_level > 1) { hal_motor_off(); return false; }
     if (duty_pct > MOTOR_MAX_DUTY_PCT) duty_pct = MOTOR_MAX_DUTY_PCT;
-    if (s_duty != 0 && dir != s_dir) {       /* reversal requested while powered: refuse */
+    if (s_duty != 0 && dir_level != s_level) {   /* reversal requested while powered: refuse */
         hal_motor_off();
         return false;
     }
-    if (dir != s_dir) {                      /* PWM is 0 here: DIR change is safe */
-        bool right_level = MOTOR_DIR_LEVEL_RIGHT ? true : false;
-        gpio_put(PIN_MOTOR_DIR, dir == HAL_DIR_RIGHT ? right_level : !right_level);
-        s_dir = dir;
+    if (dir_level != s_level) {              /* PWM is 0 here: GP17 change is safe */
+        gpio_put(PIN_MOTOR_DIR, dir_level != 0);
+        s_level = dir_level;
     }
     uint32_t level = ((uint32_t)s_wrap + 1u) * duty_pct / 100u;
     pwm_set_chan_level(s_slice, s_chan, (uint16_t)level);

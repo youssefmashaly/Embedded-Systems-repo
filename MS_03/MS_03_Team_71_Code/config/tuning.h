@@ -63,6 +63,30 @@
 #define FSM_MOVE_TIMEOUT_MS       (MOTION_MOVE_TIMEOUT_MS + 1000u) /* supervisor backstop, after motor's */
 #define HOMING_TIMEOUT_MS          5000u /* time to get a plausible absolute position at boot */
 
+/* ======================= Runtime calibration (console "cal ...", stored in flash) =======================
+ * The values ABOVE (US_HOME_RAW_CM, COLUMN_n_CM, ...) are only the compile-time FALLBACK, used when
+ * TEAM71_CALIBRATION_MEASURED=1 and no valid flash record exists. Normally the team calibrates at run
+ * time (docs/CALIBRATION_RUNBOOK.md). The bounds below are POLICY values DERIVED from the tuning values
+ * above, not measurements; each one says where it comes from. */
+#define CAL_END_MARGIN_CM        MOTION_APPROACH_CM      /* home/columns at least this far inside each rail end */
+#define CAL_TOL_MIN_CM           MOTION_STOP_BAND_CM     /* tolerance cannot be tighter than the PWM-cut band */
+#define CAL_TOL_MAX_CM           SONAR_JUMP_MARGIN_CM    /* wider than the sonar noise margin makes no sense */
+#define CAL_MIN_SPACING_FACTOR   4.0f                    /* neighbouring columns >= 4 x tolerance apart, so the
+                                                            two tolerance windows (2 x tol each) never overlap */
+#define CAL_RAIL_SLACK_CM        SONAR_JUMP_MARGIN_CM    /* readings this far beyond an end are still plausible */
+#define CAL_JOG_DUTY_PCT         MOTOR_APPROACH_DUTY_PCT /* the slowest duty already used by the motion code */
+#define CAL_JOG_PULSE_MS          250u                   /* one "cal jog" = at most this long (prompt: <= ~300 ms) */
+#define CAL_JOG_MAX_CONT_MS      2000u                   /* POLICY: a flood of jog commands still stops after this */
+#define CAL_FIND_STEP_MS         CAL_JOG_PULSE_MS        /* findends drives in steps of this length ... */
+#define CAL_FIND_PAUSE_MS        MOTION_SETTLE_MS        /* ... with this pause (PWM 0) between steps */
+#define CAL_FIND_LEG_TIMEOUT_MS  (2u * MOTION_MOVE_TIMEOUT_MS) /* one end must be found within this */
+#define CAL_FIND_STALL_STEPS        5u                   /* POLICY: this many steps without sonar movement = abort
+                                                            (motor uncoupled / stalled / sonar not on the carriage) */
+#define CAL_MARK_SAMPLES            5u                   /* fresh samples averaged per "cal mark" / per end */
+#define CAL_MARK_TIMEOUT_MS      (CAL_MARK_SAMPLES * US_PING_PERIOD_MS * 3u)
+#define CAL_UNMAPPED_RIGHT_LEVEL MOTOR_DIR_LEVEL_RIGHT   /* "cal jog right" BEFORE findends: a labelled GUESS only,
+                                                            never stored; every reply says the mapping is unknown */
+
 /* ======================= Limit switches ======================= */
 #define LIMIT_RELEASE_STABLE_MS      50u /* release must be continuously LOW this long (press = immediate) */
 #define LIMIT_RELEASE_MAX_MS       1500u /* moving away from a pressed switch: must release in time (B14) */

@@ -25,12 +25,18 @@
 #include "rtos_msgs.h"
 #include "proto.h"
 #include "fsm.h"
+#include "calib.h"
+#include "cal_ctl.h"
 
 extern QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qActuatorEvt,
-                     qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus;
+                     qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
+                     qCalCmd, qCalReply, qCalStatus;
 extern EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 extern TaskHandle_t g_task[TASK_COUNT];
 extern uint32_t g_boot_id;   /* written once before the scheduler */
+/* Calibration chosen at boot from the flash record (main.c, before the scheduler; read-only after).
+ * Only the MotorSafetyMotion task uses it to initialise; the live state is in qCalStatus. */
+extern cal_boot_t g_cal_boot;
 
 /* Per-task instrumentation (single writer = the task itself). */
 typedef struct {
@@ -78,6 +84,21 @@ typedef struct {
     uint32_t stop_latency_last_us, stop_latency_worst_us;
 } motor_status_t;
 
+/* Calibration status (MotorSafetyMotion -> xQueueOverwrite into qCalStatus, len 1). */
+typedef struct {
+    uint32_t     seq;
+    uint8_t      valid;               /* active calibration usable for game moves */
+    uint8_t      source;              /* cal_src_t */
+    uint8_t      mode_active;         /* "cal start" mode on */
+    uint8_t      cc_state;            /* cc_state_t */
+    uint8_t      map_known, map_right_level, flash_layout_ok, last_op_ok;
+    char         reason[80];          /* "ok" or why INVALID */
+    cal_values_t active;              /* the saved record (source == flash) */
+    cal_values_t draft;               /* what "cal save" would write */
+    uint32_t     flash_ops, flash_fails, flash_last_us, flash_worst_us;
+    uint32_t     jog_cmds, aborts, limit_stops, sonar_stops, reply_drops;
+} cal_status_t;
+
 /* Create every queue / event group / task (all static). On any failure it never returns:
  * motor stays off and team71_safe_halt() prints the failing object index. */
 void rtos_app_create(void);
@@ -118,7 +139,7 @@ const camlink_t *camera_link_snapshot(void);
 /* Log codes (src, code) -> text in task_diag.c */
 enum {
     LOG_BOOT = 1, LOG_FSM_MSG, LOG_BTN_DROP, LOG_MEVT, LOG_AEVT, LOG_CAM, LOG_WIFI, LOG_SONAR,
-    LOG_FAULT, LOG_TONE_SIM, LOG_CMD_REFUSED, LOG_QFULL
+    LOG_FAULT, LOG_TONE_SIM, LOG_CMD_REFUSED, LOG_QFULL, LOG_FLASH
 };
 
 #endif /* RTOS_APP_H */

@@ -19,10 +19,10 @@ int main(int argc, char **argv)
     CHECK(PRIO_MOTOR < EXPECT_MAX_PRIORITIES, "all priorities < configMAX_PRIORITIES");
     CHECK(PERIOD_MOTOR_MS == 5 && PERIOD_SONAR_MS == 70 && PERIOD_SUPERVISOR_MS == 10 &&
           PERIOD_BUTTONS_MS == 10 && PERIOD_ACTUATORS_MS == 10 && PERIOD_DIAG_MS == 250, "periods per design");
-    CHECK(STACK_MOTOR == 768 && STACK_SONAR == 768 && STACK_SUPERVISOR == 1024 && STACK_BUTTONS == 512 &&
+    CHECK(STACK_MOTOR == 1024 && STACK_SONAR == 768 && STACK_SUPERVISOR == 1024 && STACK_BUTTONS == 512 &&
           STACK_ACTUATORS == 768 && STACK_CAMERA == 2048 && STACK_DIAG == 512, "stack WORDS per design");
-    CHECK(STACK_APP_TOTAL_WORDS == 6400, "total app stacks 6400 words");
-    CHECK(STACK_APP_TOTAL_WORDS * 4 == 25600, "= 25600 bytes (words are 4 bytes on RP2040)");
+    CHECK(STACK_APP_TOTAL_WORDS == 6656, "total app stacks 6656 words");
+    CHECK(STACK_APP_TOTAL_WORDS * 4 == 26624, "= 26624 bytes (words are 4 bytes on RP2040)");
     CHECK(QLEN_BUTTONS == 16 && QLEN_MOTION_CMD == 4 && QLEN_MOTION_EVT == 8 && QLEN_SONAR_LATEST == 1 &&
           QLEN_ACTUATOR_CMD == 8 && QLEN_ACTUATOR_EVT == 8 && QLEN_CAMERA_REQ == 2 && QLEN_CAMERA_RESULT == 4,
           "queue lengths per design");

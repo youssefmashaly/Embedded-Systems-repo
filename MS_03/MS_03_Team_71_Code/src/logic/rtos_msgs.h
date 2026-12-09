@@ -30,6 +30,7 @@ typedef enum {
     MEVT_HOMED,         /* absolute position established          */
     MEVT_FAULT_CLEARED,
     MEVT_REFUSED,       /* command refused (e.g. clear-fault not safe yet, not calibrated) */
+    MEVT_CALIBRATING,   /* motor entered calibration mode: position no longer established */
     MEVT_COUNT
 } mevt_kind_t;
 typedef struct { uint8_t kind; uint8_t column; char side; uint8_t code; uint32_t fault_bits; float x_cm; } motion_evt_t;

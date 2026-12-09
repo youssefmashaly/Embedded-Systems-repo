@@ -4,10 +4,12 @@
 #include "safe_halt.h"
 
 QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qActuatorEvt,
-              qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus;
+              qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
+              qCalCmd, qCalReply, qCalStatus;
 EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 TaskHandle_t g_task[TASK_COUNT];
 uint32_t g_boot_id;
+cal_boot_t g_cal_boot;
 task_stats_t g_stats[TASK_COUNT];
 
 const task_info_t g_task_info[TASK_COUNT] = {
@@ -35,6 +37,9 @@ QSTORE(qLog,          QLEN_LOG,           log_msg_t)
 QSTORE(qDiagCmd,      QLEN_DIAG_CMD,      diag_cmd_t)
 QSTORE(qSupStatus,    1,                  sup_status_t)
 QSTORE(qMotorStatus,  1,                  motor_status_t)
+QSTORE(qCalCmd,       QLEN_CAL_CMD,       cal_cmd_t)
+QSTORE(qCalReply,     QLEN_CAL_REPLY,     cc_reply_t)
+QSTORE(qCalStatus,    1,                  cal_status_t)
 static StaticEventGroup_t egFaults_cb, egStatus_cb, egHeartbeat_cb;
 
 static StackType_t stk_motor[STACK_MOTOR], stk_sonar[STACK_SONAR], stk_sup[STACK_SUPERVISOR],
@@ -61,6 +66,9 @@ void rtos_app_create(void)
     MKQ(qDiagCmd,      QLEN_DIAG_CMD,      diag_cmd_t,     110);
     MKQ(qSupStatus,    1,                  sup_status_t,   111);
     MKQ(qMotorStatus,  1,                  motor_status_t, 112);
+    MKQ(qCalCmd,       QLEN_CAL_CMD,       cal_cmd_t,      113);
+    MKQ(qCalReply,     QLEN_CAL_REPLY,     cc_reply_t,     114);
+    MKQ(qCalStatus,    1,                  cal_status_t,   115);
 
     egFaults    = xEventGroupCreateStatic(&egFaults_cb);
     egStatus    = xEventGroupCreateStatic(&egStatus_cb);

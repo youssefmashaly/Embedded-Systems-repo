@@ -11,6 +11,8 @@
 #include "hal.h"
 #include "rtos_app.h"
 #include "safe_halt.h"
+#include "tuning.h"
+#include "calib.h"
 
 int main(void)
 {
@@ -24,7 +26,13 @@ int main(void)
     g_boot_id = get_rand_32() & 0x7FFFFFFFu;   /* differs per boot: rejects previous-boot replies */
     if (g_boot_id == 0) g_boot_id = 1;
 
-    rtos_app_create();         /* 7. queues, event groups, 7 tasks; any failure -> safe halt */
+    /* 7. calibration record: read-only XIP view of the last flash sector; decode + validate + CRC.
+     *    Any problem -> INVALID -> the motor refuses every game move (Diagnostics prints the reason). */
+    bool layout_ok = hal_store_layout_ok(NULL, NULL);
+    cal_boot_select(hal_store_peek(HAL_STORE_CAL), HAL_STORE_SECTOR_BYTES, layout_ok,
+                    TEAM71_CALIBRATION_MEASURED != 0, &g_cal_boot);
+
+    rtos_app_create();         /* 8. queues, event groups, 7 tasks; any failure -> safe halt */
     vTaskStartScheduler();
     team71_safe_halt(HALT_SCHEDULER_RETURNED, 0);
 }
