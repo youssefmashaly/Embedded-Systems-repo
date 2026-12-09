@@ -23,6 +23,7 @@
 
 #include "rtos_config.h"
 #include "rtos_msgs.h"
+#include "proto.h"
 #include "fsm.h"
 
 extern QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qActuatorEvt,
@@ -110,6 +111,9 @@ void task_buttons(void *arg);
 void task_actuators(void *arg);
 void task_camera(void *arg);
 void task_diag(void *arg);
+
+/* Read-only view of the CameraWiFi link counters (single writer: task_camera; 32-bit reads are atomic). */
+const camlink_t *camera_link_snapshot(void);
 
 /* Log codes (src, code) -> text in task_diag.c */
 enum {

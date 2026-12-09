@@ -18,6 +18,7 @@
 #include "hal.h"
 #include "motion_safety.h"
 #include "actuator_logic.h"
+#include "proto.h"
 
 #define DIAG_FW_NAME "team71-ms3-rtos"
 
@@ -86,6 +87,11 @@ static void print_rtos_table(const motor_status_t *ms, bool have_ms, const sonar
            (unsigned)!!(st & STATUS_GATES_CLOSED), (unsigned)!!(st & STATUS_WIFI_UP),
            (unsigned)!!(st & STATUS_LINK_UP), hal_buzzer_hw_enabled() ? "ENABLED" : "GATED_OFF",
            (unsigned long)hal_servo_init_count());
+    const camlink_t *cl = camera_link_snapshot();
+    printf("camera: link=%s answered=%lu stale=%lu garbage=%lu timeouts=%lu link_errors=%lu result_q_drops=%lu\n",
+           camlink_state_name((int)g_stats[TASK_CAMERA].state), (unsigned long)cl->answered, (unsigned long)cl->stale,
+           (unsigned long)cl->garbage, (unsigned long)cl->timeouts, (unsigned long)cl->link_errors,
+           (unsigned long)g_stats[TASK_CAMERA].q_drops);
     printf("====\n");
 }
 
@@ -125,7 +131,7 @@ static void print_log(const log_msg_t *m)
     case LOG_MEVT:        printf("motion event %s col=%d bits=0x%lx\n", mevt_name((uint8_t)m->a), m->a >> 8, (unsigned long)m->b); break;
     case LOG_AEVT:        printf("actuator %s %s\n", m->a ? "FAULT" : "done", act_op_name((act_op_t)m->b)); break;
     case LOG_CAM:         printf("camera result %s for request %ld\n", cam_result_name((uint8_t)m->a), (long)m->b); break;
-    case LOG_WIFI:        printf("wifi/link state %d (detail %ld)\n", m->a, (long)m->b); break;
+    case LOG_WIFI:        printf("camera link %s (detail %ld)\n", camlink_state_name(m->a), (long)m->b); break;
     case LOG_SONAR:       printf("sonar %s\n", us_status_name((uint8_t)m->a)); break;
     case LOG_FAULT:       printf("FAULT latched: 0x%lx\n", (unsigned long)m->b); break;
     case LOG_TONE_SIM:    printf("tone %s requested; buzzer GATED OFF -> simulated only, GP19 untouched\n",

@@ -43,7 +43,8 @@ set(T71_RTOS_LOGIC ${T71_LOGIC}
     ${T71}/src/logic/rtos_msgs.c
     ${T71}/src/logic/motion_safety.c
     ${T71}/src/logic/sonar_logic.c
-    ${T71}/src/logic/supervisor_logic.c)
+    ${T71}/src/logic/supervisor_logic.c
+    ${T71}/src/logic/proto.c)
 set(T71_TASKS
     ${T71}/src/tasks/rtos_app.c
     ${T71}/src/tasks/safe_halt.c
@@ -62,9 +63,12 @@ set_source_files_properties(${T71}/src/main.c ${T71}/src/stage_a_main.c ${T71_RT
 add_executable(team71_final ${T71}/src/main.c ${T71_RTOS_LOGIC} ${T71_HAL} ${T71_TASKS})
 target_include_directories(team71_final PRIVATE ${T71}/config ${T71}/src/logic ${T71}/src/hal ${T71}/src/tasks)
 target_link_libraries(team71_final pico_stdlib pico_rand hardware_pwm hardware_clocks hardware_irq
-                      hardware_watchdog FreeRTOS-Kernel FreeRTOS-Kernel-Heap4)
+                      hardware_watchdog FreeRTOS-Kernel FreeRTOS-Kernel-Heap4
+                      pico_cyw43_arch_lwip_sys_freertos)   # RTOS-mode lwIP (NO_SYS=0); config/lwipopts.h
 target_compile_definitions(team71_final PRIVATE
-    PICO_STDIO_USB_STDOUT_TIMEOUT_US=20000)   # a stalled USB host cannot block Diagnostics for 0.5 s
+    PICO_STDIO_USB_STDOUT_TIMEOUT_US=20000    # a stalled USB host cannot block Diagnostics for 0.5 s
+    CYW43_TASK_PRIORITY=2                     # SDK default is tskIDLE+4 = above Buttons/Actuators: pin it to the camera level
+    CYW43_TASK_STACK_SIZE=1024)               # words (SDK default configMINIMAL_STACK_SIZE is too small for the driver)
 pico_enable_stdio_usb(team71_final 1)
 pico_enable_stdio_uart(team71_final 0)
 pico_add_extra_outputs(team71_final)

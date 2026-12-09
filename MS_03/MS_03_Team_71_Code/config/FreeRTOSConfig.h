@@ -27,7 +27,7 @@
 #define configIDLE_SHOULD_YIELD                 1
 #define configTASK_NOTIFICATION_ARRAY_ENTRIES   1
 #define configQUEUE_REGISTRY_SIZE               16
-#define configENABLE_BACKWARD_COMPATIBILITY     0
+#define configENABLE_BACKWARD_COMPATIBILITY     1   /* lwIP contrib FreeRTOS sys_arch.c still uses portTICK_RATE_MS */
 #define configNUM_THREAD_LOCAL_STORAGE_POINTERS 5
 #define configUSE_MINI_LIST_ITEM                1
 #define configSTACK_DEPTH_TYPE                  uint32_t

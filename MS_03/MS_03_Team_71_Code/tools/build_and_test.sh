@@ -11,6 +11,8 @@ echo "=== host tests ==="
 cmake -S tests/host -B tests/host/build -G Ninja -DCMAKE_C_COMPILER=gcc > /dev/null
 cmake --build tests/host/build
 ctest --test-dir tests/host/build --output-on-failure
+echo "=== laptop camera stub self-test (stub only, no vision) ==="
+python -I tools/laptop_camera_stub.py --self-test
 echo "=== firmware (pico_w) ==="
 cmake -S . -B build -G Ninja -DPICO_SDK_PATH="$P/sdk/2.3.1" > /dev/null
 cmake --build build
