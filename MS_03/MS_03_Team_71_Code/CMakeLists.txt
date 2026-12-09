@@ -41,7 +41,8 @@ set(T71_HAL
 
 set(T71_RTOS_LOGIC ${T71_LOGIC}
     ${T71}/src/logic/rtos_msgs.c
-    ${T71}/src/logic/motion_safety.c)
+    ${T71}/src/logic/motion_safety.c
+    ${T71}/src/logic/sonar_logic.c)
 set(T71_TASKS
     ${T71}/src/tasks/rtos_app.c
     ${T71}/src/tasks/safe_halt.c

@@ -35,3 +35,4 @@ team71_host_test(test_fsm_startover_anytime test_fsm.c fsm.c counters.c DEFS FSM
 team71_host_test(test_fsm_ms3    test_fsm_ms3.c    fsm.c counters.c)
 team71_host_test(test_rtos_config test_rtos_config.c rtos_msgs.c)
 team71_host_test(test_actuators  test_actuators.c  actuator_logic.c)
+team71_host_test(test_sonar      test_sonar.c      sonar_logic.c)
