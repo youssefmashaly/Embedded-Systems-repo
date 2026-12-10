@@ -4,6 +4,7 @@
 #include "tiny_test.h"
 #include "motor_ctl.h"
 #include "tuning.h"
+#include "servo_cr.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -79,6 +80,12 @@ static void cal(S *s, uint8_t kind, uint8_t arg)
 {
     s->in.has_cal = true; memset(&s->in.cal, 0, sizeof s->in.cal);
     s->in.cal.kind = kind; s->in.cal.arg = arg;
+    tick(s);
+}
+static void calv(S *s, uint8_t kind, float value)
+{
+    s->in.has_cal = true; memset(&s->in.cal, 0, sizeof s->in.cal);
+    s->in.cal.kind = kind; s->in.cal.value = value;
     tick(s);
 }
 static void game(S *s, uint8_t kind, uint8_t col) { s->in.ms.has_cmd = true; s->in.ms.cmd.kind = kind; s->in.ms.cmd.column = col; tick(s); }
@@ -218,6 +225,10 @@ int main(int argc, char **argv)
         snprintf(msg, sizeof msg, "findends (right level %u, sonar %s): DONE", tr, inc ? "inc" : "dec");
         CHECK(d->ends_found && strstr(s.last, "DONE"), msg);
         CHECK(d->dir_right_level == tr, "findends discovers the GP17 level for RIGHT");
+        { servo_trim_t tt; servo_trim_default(&tt);
+          uint16_t right_us = servo_cr_pulse(&tt, (int8_t)d->dir_right_level, MOTOR_CRUISE_DUTY_PCT);
+          CHECK(tr ? right_us > tt.neutral_us : right_us < tt.neutral_us,
+                "servo: findends level = sign of the offset that moves RIGHT (both orientations)"); }
         CHECK(d->sonar_increases_to_right == (inc ? 1 : 0), "findends discovers the sonar orientation");
         CHECK(fabsf(d->rail_min_cm - 10.0f) < 0.1f && fabsf(d->rail_max_cm - 60.0f) < 0.1f, "rail ends measured");
         CHECK(fabsf(d->right_end_cm - s.right_cm) < 0.1f, "right end reading");
@@ -305,6 +316,116 @@ int main(int argc, char **argv)
     cal(&s, CCMD_ABORT, 0);
     CHECK(s.out.duty == 0 && s.mc.cc.st == CC_OFF, "abort in MARK");
 
+    /* ---------------- MG996R: servo trim (neutral / deadband) ---------------- */
+    setup(&s, 10, 60, 1, 35);
+    CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US && s.out.cc.servo_deadband_us == SERVO_DEADBAND_DEFAULT_US,
+          "boot without a record: servo trim = defaults (ASSUMED)");
+    calv(&s, CCMD_SERVO_NEUTRAL, (float)(SERVO_NEUTRAL_DEFAULT_US + 7u));
+    CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US + 7u && s.mc.cc.st == CC_OFF && s.driven_ticks == 0,
+          "servo neutral outside a game, stopped: applied at once, no motion, mode unchanged");
+    calv(&s, CCMD_SERVO_NEUTRAL, (float)(SERVO_NEUTRAL_MIN_US - 1u));
+    CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US + 7u && strstr(s.last, "refused"), "servo neutral below window refused");
+    calv(&s, CCMD_SERVO_NEUTRAL, (float)(SERVO_NEUTRAL_MAX_US + 1u));
+    CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US + 7u && strstr(s.last, "refused"), "servo neutral above window refused");
+    calv(&s, CCMD_SERVO_NEUTRAL, (float)SERVO_NEUTRAL_MIN_US + 0.5f);
+    CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US + 7u && strstr(s.last, "refused"), "servo neutral must be whole us");
+    calv(&s, CCMD_SERVO_DEADBAND, (float)(SERVO_DEADBAND_MAX_US + 1u));
+    CHECK(s.out.cc.servo_deadband_us == SERVO_DEADBAND_DEFAULT_US && strstr(s.last, "refused"), "servo deadband above max refused");
+    calv(&s, CCMD_SERVO_DEADBAND, (float)SERVO_DEADBAND_MAX_US);
+    CHECK(s.out.cc.servo_deadband_us == SERVO_DEADBAND_MAX_US, "servo deadband at max accepted");
+    s.in.fsm_idle = false;
+    calv(&s, CCMD_SERVO_NEUTRAL, (float)SERVO_NEUTRAL_DEFAULT_US);
+    CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US + 7u && strstr(s.last, "game"), "servo neutral refused during a game");
+    s.in.fsm_idle = true; s.faults = FAULT_SONAR_STALE; run(&s, 10);
+    calv(&s, CCMD_SERVO_NEUTRAL, (float)SERVO_NEUTRAL_DEFAULT_US);
+    CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US + 7u && strstr(s.last, "fault"), "servo neutral refused with a fault latched");
+    s.faults = 0; run(&s, MOTOR_REVERSE_DEADTIME_MS + 10); game(&s, MCMD_CLEAR_FAULT, 0); run(&s, 100);   /* explicit clear */
+    s.in.driver_md10c = true;
+    calv(&s, CCMD_SERVO_NEUTRAL, (float)SERVO_NEUTRAL_DEFAULT_US);
+    CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US + 7u && strstr(s.last, "MD10C"), "MD10C build: servo commands refused");
+    s.in.driver_md10c = false;
+    CHECK(started(&s) && s.mc.cc.draft.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US + 7u &&
+          s.mc.cc.draft.servo_deadband_us == SERVO_DEADBAND_MAX_US, "cal start copies the live trim into the draft (saved by cal save)");
+    calv(&s, CCMD_SERVO_NEUTRAL, (float)(SERVO_NEUTRAL_DEFAULT_US - 4u));
+    CHECK(s.mc.cc.draft.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US - 4u && s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US - 4u,
+          "servo neutral in calibration mode: live and draft");
+    { cal_values_t rec; cal_values_init(&rec); rec.servo_neutral_us = SERVO_NEUTRAL_MIN_US + 2u; rec.servo_deadband_us = 3u;
+      setup(&s, 10, 60, 1, 35); /* setup ran 300 ms without a record; a fresh controller loads the record on its first tick */
+      cc_init(&s.mc.cc); s.in.stored = &rec; tick(&s);
+      CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_MIN_US + 2u && s.out.cc.servo_deadband_us == 3u,
+            "boot with a valid record: servo trim from flash"); s.in.stored = NULL; }
+
+    /* ---------------- MG996R: servo test (bench variant discovery) ---------------- */
+    setup(&s, 10, 60, 1, 35); s.in.fsm_idle = false;
+    cal(&s, CCMD_SERVO_TEST, 0); run(&s, 4000);
+    CHECK(s.driven_ticks == 0 && strstr(s.last, "game"), "servo test refused during a game");
+    setup(&s, 10, 60, 1, 35); s.faults = FAULT_LIMIT_LEFT; run(&s, 10);
+    cal(&s, CCMD_SERVO_TEST, 0); run(&s, 4000);
+    CHECK(s.driven_ticks == 0 && strstr(s.last, "fault"), "servo test refused with a fault latched");
+    setup(&s, 10, 60, 1, 60);
+    cal(&s, CCMD_SERVO_TEST, 0); run(&s, 4000);
+    CHECK(s.driven_ticks == 0 && strstr(s.last, "limit"), "servo test refused with a limit HIGH");
+    setup(&s, 10, 60, 1, 35); s.in.driver_md10c = true;
+    cal(&s, CCMD_SERVO_TEST, 0); run(&s, 4000);
+    CHECK(s.driven_ticks == 0 && strstr(s.last, "MD10C"), "servo test refused in an MD10C build");
+    setup(&s, 10, 60, 1, 35); started(&s); cal(&s, CCMD_JOG_RIGHT, 0);
+    cal(&s, CCMD_SERVO_TEST, 0);
+    CHECK(s.mc.cc.st != CC_SERVO_TEST && strstr(s.last, "busy"), "servo test refused while calibration motion is busy");
+
+    /* full sequence, uncoupled bench: no sonar needed, no calibration needed */
+    setup(&s, 10, 60, 1, 35); s.speed = 0.0f; s.sonar_dead = true; run(&s, SONAR_STALE_MS + 100);
+    cal(&s, CCMD_SERVO_TEST, 0);
+    CHECK(s.saw_enter && s.mc.cc.st == CC_SERVO_TEST, "servo test (game idle, no fault, no sonar): runs inside the fenced mode");
+    {
+        uint32_t t = 0, first_drive = 0, plus_ms = 0, minus_ms = 0, gap = 0, max_gap_between = 0;
+        int8_t prev = -1; bool bad_rev = false, bad_duty = false;
+        uint32_t neutral_run = 0;
+        for (; t < 10000 && s.mc.cc.st == CC_SERVO_TEST; t += TICK) {
+            tick(&s);
+            if (s.out.duty) {
+                if (!first_drive) first_drive = t + TICK;
+                if (s.out.level == 1) plus_ms += TICK; else if (s.out.level == 0) minus_ms += TICK;
+                if (prev >= 0 && prev != s.out.level && gap < MOTOR_REVERSE_DEADTIME_MS) bad_rev = true;
+                if (prev >= 0 && prev != s.out.level && gap > max_gap_between) max_gap_between = gap;
+                if (s.out.duty != SERVO_TEST_DUTY_PCT) bad_duty = true;
+                prev = s.out.level; gap = 0;
+            } else { gap += TICK; neutral_run += TICK; }
+        }
+        CHECK(first_drive >= SERVO_TEST_HOLD_MS, "servo test: neutral for the first hold (creep check) before any offset");
+        CHECK(plus_ms >= SERVO_TEST_PULSE_MS - TICK && plus_ms <= SERVO_TEST_PULSE_MS + TICK, "servo test: + offset for one pulse");
+        CHECK(minus_ms >= SERVO_TEST_PULSE_MS - TICK && minus_ms <= SERVO_TEST_PULSE_MS + TICK, "servo test: - offset for one pulse");
+        CHECK(!bad_rev && max_gap_between >= MOTOR_REVERSE_DEADTIME_MS, "servo test: neutral >= reversal dead-time between + and -");
+        CHECK(!bad_duty, "servo test: small fixed offset only (SERVO_TEST_DUTY_PCT)");
+        CHECK(s.mc.cc.st == CC_OFF && s.mc.ms.st != MS_CALIBRATING && s.out.duty == 0 && s.saw_exit,
+              "servo test done: neutral, mode left (it entered it), motor re-homes");
+        CHECK(strstr(s.last, "DONE") != NULL, "servo test reports DONE");
+    }
+    /* a limit going HIGH during the + pulse stops it on the same tick */
+    setup(&s, 10, 60, 1, 35); s.speed = 0.0f;
+    cal(&s, CCMD_SERVO_TEST, 0);
+    for (uint32_t t = 0; t < 4000 && !s.out.duty; t += TICK) tick(&s);
+    CHECK(s.out.duty > 0, "servo test reached the + pulse");
+    s.force_r = true; tick(&s);
+    CHECK(s.out.duty == 0 && s.mc.cc.st != CC_SERVO_TEST && strstr(s.last, "limit"), "limit HIGH during servo test: neutral, test ends");
+    run(&s, 3000);
+    CHECK(s.out.duty == 0, "and it stays stopped");
+    /* STOP ends it */
+    setup(&s, 10, 60, 1, 35); s.speed = 0.0f;
+    cal(&s, CCMD_SERVO_TEST, 0);
+    for (uint32_t t = 0; t < 4000 && !s.out.duty; t += TICK) tick(&s);
+    s.in.ms.stop_now = true; tick(&s);
+    CHECK(s.out.duty == 0 && s.mc.cc.st == CC_OFF && strstr(s.last, "STOP"), "STOP during servo test: neutral, test ends, mode left");
+    /* servo test started inside calibration mode returns to calibration IDLE */
+    setup(&s, 10, 60, 1, 35); s.speed = 0.0f; started(&s);
+    cal(&s, CCMD_SERVO_TEST, 0);
+    run_until_state(&s, CC_IDLE, 10000);
+    CHECK(s.mc.cc.st == CC_IDLE && s.mc.ms.st == MS_CALIBRATING && s.out.duty == 0, "servo test from calibration mode stays in the mode");
+    /* neutral trim refused while the test is running */
+    setup(&s, 10, 60, 1, 35); s.speed = 0.0f;
+    cal(&s, CCMD_SERVO_TEST, 0); run(&s, 100);
+    calv(&s, CCMD_SERVO_NEUTRAL, (float)(SERVO_NEUTRAL_DEFAULT_US + 1u));
+    CHECK(s.out.cc.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US && strstr(s.last, "refused"), "servo neutral refused during the servo test");
+
     /* ---------------- property: invalid calibration never moves outside fenced calibration motion ----- */
     srand(71);
     uint32_t illegal = 0, cal_moves = 0;
@@ -324,7 +445,8 @@ int main(int argc, char **argv)
             else tick(&s);
             if (s.out.duty) {
                 bool fenced = s.mc.ms.st == MS_CALIBRATING &&
-                              (s.mc.cc.st == CC_JOG || s.mc.cc.st == CC_FIND_DRIVE || s.mc.cc.st == CC_FIND_BACKOFF);
+                              (s.mc.cc.st == CC_JOG || s.mc.cc.st == CC_FIND_DRIVE || s.mc.cc.st == CC_FIND_BACKOFF ||
+                               s.mc.cc.st == CC_SERVO_TEST);
                 if (!fenced || s.mc.ms.cal.valid) illegal++;
                 else cal_moves++;
                 if (s.in.ms.raw_left && s.in.ms.raw_right) illegal++;

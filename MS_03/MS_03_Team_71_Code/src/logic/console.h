@@ -21,6 +21,8 @@ typedef enum {
     CON_LINK_SHOW, CON_LINK_SET,                    /* "link" / "link usb|wifi|both" (num = link_mode_t) */
     CON_PROTO_LINE,                                 /* starts with '{': protocol line from the laptop (USB) */
     CON_SELFTEST,                                   /* "selftest": read-only report, moves nothing (R4) */
+    CON_SERVO_HELP, CON_SERVO_STATUS,               /* "servo [help]" / "servo status" (Diagnostics, read-only);
+                                                       servo neutral|deadband|test -> CON_CAL_CMD */
     CON_KIND_COUNT
 } con_kind_t;
 

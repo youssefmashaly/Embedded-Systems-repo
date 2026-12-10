@@ -24,6 +24,7 @@ typedef struct {
 typedef struct {
     ms_inputs_t ms;                     /* includes the game command, if any */
     bool        fsm_idle;
+    bool        driver_md10c;           /* MD10C build (servo commands refused) */
     const cal_values_t *stored;         /* active VALID record (NULL if none) */
     bool        has_cal;
     cal_cmd_t   cal;

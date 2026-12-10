@@ -51,6 +51,17 @@ int main(int argc, char **argv)
 
     /* link mode + protocol lines */
     CHECK(P("link").kind == CON_LINK_SHOW, "link (show)");
+    /* MG996R servo commands */
+    c = P("servo neutral 1497"); CHECK(c.kind == CON_CAL_CMD && c.cal.kind == CCMD_SERVO_NEUTRAL && c.cal.value == 1497.0f, "servo neutral <us>");
+    c = P("SERVO Deadband 12");  CHECK(c.kind == CON_CAL_CMD && c.cal.kind == CCMD_SERVO_DEADBAND && c.cal.value == 12.0f, "servo deadband <us>");
+    c = P("servo test");         CHECK(c.kind == CON_CAL_CMD && c.cal.kind == CCMD_SERVO_TEST, "servo test");
+    CHECK(P("servo status").kind == CON_SERVO_STATUS, "servo status");
+    CHECK(P("servo").kind == CON_SERVO_HELP && P("servo help").kind == CON_SERVO_HELP, "servo help");
+    CHECK(P("servo neutral").kind == CON_BAD_ARGS && P("servo neutral 1500.5").kind == CON_BAD_ARGS &&
+          P("servo neutral abc").kind == CON_BAD_ARGS && P("servo neutral -1500").kind == CON_BAD_ARGS &&
+          P("servo neutral 1500 x").kind == CON_BAD_ARGS && P("servo neutral 99999999").kind == CON_BAD_ARGS,
+          "servo neutral: whole microseconds only (window checked by the motor task)");
+    CHECK(P("servo test now").kind == CON_BAD_ARGS && P("servo spin").kind == CON_BAD_ARGS, "servo: junk refused");
     CHECK(P("selftest").kind == CON_SELFTEST && P("SELFTEST").kind == CON_SELFTEST, "selftest");
     CHECK(P("selftest now").kind == CON_SELFTEST || P("selftest now").kind == CON_UNKNOWN || P("selftest now").kind == CON_BAD_ARGS, "selftest + junk never becomes another command");
     c = P("LINK usb"); CHECK(c.kind == CON_LINK_SET && c.num == LINK_MODE_USB, "link usb");

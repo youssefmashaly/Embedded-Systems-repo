@@ -15,6 +15,16 @@
  *   - "cal abort", a STOP notification or any latched fault stop the motor at once.
  * Commands: cal start | jog left | jog right | mark home|c1|c2|c3 | findends | save | clear | abort |
  *           note <text> | tol <cm>   (help/status are answered by Diagnostics from the status snapshot).
+ *
+ * MG996R continuous-rotation servo (TEAM71_MOTOR_DRIVER = SERVO_CR), all refused in an MD10C build:
+ *   servo neutral <us> / servo deadband <us>: the live trim. Only with no fault latched and the motor
+ *     stopped, either in calibration mode (IDLE) or outside a game. Applied at once (the HAL takes it
+ *     only while stopped); persisted only by 'cal start' ... 'cal save' (cal start copies it into the draft).
+ *   servo test: bench only (variant discovery, neutral creep). Refused during a game, with a fault, with a
+ *     limit HIGH or while calibration motion is busy. Enters the fenced mode if needed (needs neither sonar
+ *     nor a calibration), then: neutral HOLD, +offset PULSE, neutral HOLD, -offset PULSE, neutral HOLD
+ *     (SERVO_TEST_* in tuning.h; HOLD >= reversal dead-time). Any limit HIGH, STOP, abort or fault ends it
+ *     at neutral on the same tick. Leaves the mode afterwards if it entered it.
  */
 #ifndef CAL_CTL_H
 #define CAL_CTL_H
@@ -24,19 +34,20 @@
 
 typedef enum {
     CCMD_NONE = 0, CCMD_START, CCMD_JOG_LEFT, CCMD_JOG_RIGHT, CCMD_MARK, CCMD_FINDENDS, CCMD_SAVE,
-    CCMD_CLEAR, CCMD_ABORT, CCMD_NOTE, CCMD_TOL, CCMD_COUNT
+    CCMD_CLEAR, CCMD_ABORT, CCMD_NOTE, CCMD_TOL, CCMD_SERVO_NEUTRAL, CCMD_SERVO_DEADBAND, CCMD_SERVO_TEST,
+    CCMD_COUNT
 } ccmd_kind_t;
 
 typedef struct {
     uint8_t kind;                 /* ccmd_kind_t */
     uint8_t arg;                  /* CCMD_MARK: cal_mark_t */
-    float   value;                /* CCMD_TOL: cm */
+    float   value;                /* CCMD_TOL: cm; CCMD_SERVO_NEUTRAL/DEADBAND: us */
     char    text[CAL_NOTE_LEN];   /* CCMD_NOTE */
 } cal_cmd_t;
 
 typedef enum {
     CC_OFF = 0, CC_IDLE, CC_DEADTIME, CC_JOG, CC_FIND_DRIVE, CC_FIND_PAUSE, CC_FIND_MEASURE,
-    CC_FIND_BACKOFF, CC_MARK, CC_STATE_COUNT
+    CC_FIND_BACKOFF, CC_MARK, CC_SERVO_TEST, CC_STATE_COUNT
 } cc_state_t;
 
 #define CC_REPLY_LEN 96
@@ -54,6 +65,7 @@ typedef struct {
     bool     fsm_idle;                      /* Supervisor: IDLE or HOMING, nothing in progress */
     bool     gates_closed;
     uint32_t faults;                        /* egFaults */
+    bool     driver_md10c;                  /* MD10C build: servo commands refused */
     const cal_values_t *stored;             /* the active valid record, or NULL */
     bool     has_cmd;
     cal_cmd_t cmd;
@@ -67,6 +79,7 @@ typedef struct {
     bool    want_save;                      /* task: encode cc->draft, write, verify, then cc_store_done() */
     bool    want_clear;                     /* task: erase the record, then cc_store_done() */
     char    stop_cause;                     /* 'L'/'R': a limit stopped calibration motion this tick */
+    uint16_t servo_neutral_us, servo_deadband_us;   /* live servo trim (every tick) */
     uint8_t n_reply;
     cc_reply_t reply[CC_MAX_REPLY];
 } cc_outputs_t;
@@ -98,6 +111,11 @@ typedef struct {
     float    end_a, end_b, start_cm, step_ref;
     uint32_t leg_start;
     uint8_t  stall;
+    /* MG996R servo trim (live) and servo test */
+    uint16_t neutral_us, deadband_us;
+    bool     trim_loaded;                   /* taken from the stored record on the first tick */
+    uint8_t  test_phase;
+    bool     test_entered;                  /* the test entered the mode: leave it afterwards */
     /* counters */
     uint32_t jog_cmds, aborts, limit_stops, sonar_stops;
 } cc_t;

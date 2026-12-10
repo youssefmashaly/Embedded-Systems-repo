@@ -34,6 +34,7 @@ void mc_step(motor_ctl_t *mc, const mc_inputs_t *in, mc_outputs_t *out)
     ci.ms_ready = ms_can_enter_calibrating(&mc->ms);
     ci.motor_parked = mc->ms.duty == 0 && !ms_is_moving_state(mc->ms.st) && !cc_moving(&mc->cc);
     ci.fsm_idle = in->fsm_idle;
+    ci.driver_md10c = in->driver_md10c;
     ci.gates_closed = in->ms.gates_closed;
     ci.faults = in->ms.ext_faults | mc->ms.faults;
     ci.stored = in->stored;

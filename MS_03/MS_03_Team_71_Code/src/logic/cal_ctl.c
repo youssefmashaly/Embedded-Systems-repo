@@ -28,6 +28,8 @@ void cc_init(cc_t *c)
     c->level = c->pending_level = -1;
     c->last_level = -2;
     cal_values_init(&c->draft);
+    c->neutral_us = SERVO_NEUTRAL_DEFAULT_US;
+    c->deadband_us = SERVO_DEADBAND_DEFAULT_US;
 }
 
 static void motor_off(cc_t *c, uint32_t now)
@@ -124,6 +126,8 @@ static void start_mode(cc_t *c, const cc_inputs_t *in, bool fresh, cc_outputs_t 
     }
     if (in->stored) { c->draft = *in->stored; c->map_known = true; c->map_right_level = in->stored->dir_right_level; }
     else            { cal_values_init(&c->draft); c->map_known = false; }
+    c->draft.servo_neutral_us = c->neutral_us;     /* the live trim is what 'cal save' persists */
+    c->draft.servo_deadband_us = c->deadband_us;
     c->stop_ms = now;            /* dead-time counts from here: the last game move may have just ended */
     c->last_level = -2;
     c->duty = 0; c->level = -1;
@@ -164,6 +168,91 @@ static void jog(cc_t *c, const cc_inputs_t *in, bool right, cc_outputs_t *out)
     drive(c, now, level, CC_JOG, depart);
     reply(out, true, "jog %s: GP17=%d, %u%% duty, <= %u ms%s", right ? "right" : "left", level, CAL_JOG_DUTY_PCT,
           CAL_JOG_PULSE_MS, c->map_known ? "" : " (DIRECTION UNKNOWN: 'right' is a guess until findends)");
+}
+
+/* ---- MG996R servo trim and bench test ---- */
+_Static_assert(SERVO_TEST_HOLD_MS >= MOTOR_REVERSE_DEADTIME_MS, "servo test neutral hold must cover the dead-time");
+static const struct { int8_t level; uint32_t ms; } k_test[] = {
+    { -1, SERVO_TEST_HOLD_MS }, { 1, SERVO_TEST_PULSE_MS }, { -1, SERVO_TEST_HOLD_MS },
+    { 0, SERVO_TEST_PULSE_MS }, { -1, SERVO_TEST_HOLD_MS },
+};
+#define K_TEST_N (sizeof k_test / sizeof k_test[0])
+
+static bool servo_build_ok(const cc_inputs_t *in, cc_outputs_t *out, const char *what)
+{
+    if (!in->driver_md10c) return true;
+    reply(out, false, "%s refused: this build drives the MD10C (TEAM71_MOTOR_DRIVER=MD10C)", what);
+    return false;
+}
+
+static void servo_trim_cmd(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out, bool neutral)
+{
+    const char *what = neutral ? "servo neutral" : "servo deadband";
+    if (!servo_build_ok(in, out, what)) return;
+    float v = in->cmd.value;
+    if (in->faults) { reply(out, false, "%s refused: fault latched (0x%lx)", what, (unsigned long)in->faults); return; }
+    if (c->st == CC_OFF) {
+        if (!in->fsm_idle)     { reply(out, false, "%s refused: game in progress", what); return; }
+        if (!in->motor_parked) { reply(out, false, "%s refused: motor not stopped", what); return; }
+    } else if (c->st != CC_IDLE || c->duty) {
+        reply(out, false, "%s refused: busy (%s)", what, cc_state_name(c->st)); return;
+    }
+    uint32_t lo = neutral ? SERVO_NEUTRAL_MIN_US : 0u, hi = neutral ? SERVO_NEUTRAL_MAX_US : SERVO_DEADBAND_MAX_US;
+    if (!(v >= (float)lo && v <= (float)hi) || v != floorf(v)) {
+        reply(out, false, "%s refused: %.1f us not a whole number in %lu..%lu us", what, (double)v, (unsigned long)lo,
+              (unsigned long)hi);
+        return;
+    }
+    uint16_t us = (uint16_t)v;
+    if (neutral) { c->neutral_us = us; if (c->st != CC_OFF) c->draft.servo_neutral_us = us; }
+    else         { c->deadband_us = us; if (c->st != CC_OFF) c->draft.servo_deadband_us = us; }
+    reply(out, true, "%s = %u us (live). Persist: cal start ... cal save", what, us);
+}
+
+static void servo_test_end(cc_t *c, uint32_t now, cc_outputs_t *out, bool ok, const char *why)
+{
+    motor_off(c, now);
+    c->test_phase = 0;
+    if (c->test_entered) { go(c, CC_OFF, now); out->exit_cal = true; } else go(c, CC_IDLE, now);
+    c->test_entered = false;
+    if (ok) reply(out, true, "servo test DONE: neutral. CR = spun briefly each way; positional = moved to an angle");
+    else    reply(out, false, "servo test stopped: %s (neutral)", why);
+}
+
+static void servo_test_start(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out)
+{
+    uint32_t now = in->now_ms;
+    if (!servo_build_ok(in, out, "servo test")) return;
+    if (in->faults)    { reply(out, false, "servo test refused: fault latched (0x%lx)", (unsigned long)in->faults); return; }
+    if (!in->fsm_idle) { reply(out, false, "servo test refused: game in progress (bench only)"); return; }
+    if (c->st != CC_OFF && (c->st != CC_IDLE || c->duty)) {
+        reply(out, false, "servo test refused: busy (%s)", cc_state_name(c->st)); return;
+    }
+    if (c->st == CC_OFF && !in->ms_ready) { reply(out, false, "servo test refused: motor not idle/parked"); return; }
+    if (!in->gates_closed) { reply(out, false, "servo test refused: a gate is not reported closed"); return; }
+    if (in->raw_left || in->raw_right) {
+        reply(out, false, "servo test refused: %s limit HIGH - free it by hand first", in->raw_left ? "left" : "right");
+        return;
+    }
+    c->test_entered = (c->st == CC_OFF);
+    if (c->test_entered) out->enter_cal = true;
+    c->stop_ms = now; c->last_level = -2; c->duty = 0; c->level = -1;
+    c->test_phase = 0;
+    go(c, CC_SERVO_TEST, now);
+    reply(out, true, "servo test: neutral %u ms, +%u%% %u ms, neutral, -%u%% %u ms, neutral. STOP ends it",
+          SERVO_TEST_HOLD_MS, SERVO_TEST_DUTY_PCT, SERVO_TEST_PULSE_MS, SERVO_TEST_DUTY_PCT, SERVO_TEST_PULSE_MS);
+}
+
+static void servo_test_step(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out)
+{
+    uint32_t now = in->now_ms;
+    if ((uint32_t)(now - c->since) < k_test[c->test_phase].ms) return;
+    if (++c->test_phase >= K_TEST_N) { servo_test_end(c, now, out, true, NULL); return; }
+    int8_t lv = k_test[c->test_phase].level;
+    if (lv < 0) motor_off(c, now);
+    else if (in->raw_left || in->raw_right) { servo_test_end(c, now, out, false, "limit HIGH before a pulse"); return; }
+    else { c->level = lv; c->duty = SERVO_TEST_DUTY_PCT; }
+    c->since = now;
 }
 
 static void handle_cmd(cc_t *c, const cc_inputs_t *in, bool fresh, cc_outputs_t *out)
@@ -226,6 +315,9 @@ static void handle_cmd(cc_t *c, const cc_inputs_t *in, bool fresh, cc_outputs_t 
         reply(out, true, "alignment tolerance set to %.2f cm (min column spacing %.2f cm)", (double)k->value,
               (double)cal_min_spacing_cm(k->value));
         break;
+    case CCMD_SERVO_NEUTRAL:  servo_trim_cmd(c, in, out, true); break;
+    case CCMD_SERVO_DEADBAND: servo_trim_cmd(c, in, out, false); break;
+    case CCMD_SERVO_TEST:     servo_test_start(c, in, out); break;
     default: reply(out, false, "unknown calibration command"); break;
     }
 }
@@ -292,19 +384,32 @@ void cc_step(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out)
     bool fresh = c->have_cm && c->latest_valid && in->sonar_age_ms <= SONAR_STALE_MS &&
                  (uint32_t)(now - c->last_valid_ms) <= SONAR_STALE_MS;
 
+    if (!c->trim_loaded) {                       /* first tick: the saved trim, else the defaults */
+        c->trim_loaded = true;
+        if (in->stored) { c->neutral_us = in->stored->servo_neutral_us; c->deadband_us = in->stored->servo_deadband_us; }
+    }
+    out->servo_neutral_us = c->neutral_us;
+    out->servo_deadband_us = c->deadband_us;
+
     if (c->st == CC_OFF) {
         if (in->has_cmd) {
-            if (in->cmd.kind == CCMD_START) start_mode(c, in, fresh, out);
-            else if (in->cmd.kind == CCMD_CLEAR && in->motor_parked) out->want_clear = true;
+            uint8_t k = in->cmd.kind;
+            if (k == CCMD_START) start_mode(c, in, fresh, out);
+            else if (k == CCMD_CLEAR && in->motor_parked) out->want_clear = true;
+            else if (k == CCMD_SERVO_NEUTRAL || k == CCMD_SERVO_DEADBAND) servo_trim_cmd(c, in, out, k == CCMD_SERVO_NEUTRAL);
+            else if (k == CCMD_SERVO_TEST) servo_test_start(c, in, out);
             else reply(out, false, "not in calibration mode: send 'cal start' first");
         }
+        out->servo_neutral_us = c->neutral_us;
+        out->servo_deadband_us = c->deadband_us;
         return;   /* duty 0 */
     }
 
     /* ---- 1. hard stops ---- */
     if (in->faults) { cc_force_off(c, now, "fault latched - motor stopped", out); return; }
     if (in->raw_left && in->raw_right) { cc_force_off(c, now, "BOTH limits HIGH - motor stopped", out); return; }
-    if (in->stop_now && c->st != CC_IDLE) {
+    if (in->stop_now && c->st == CC_SERVO_TEST) servo_test_end(c, now, out, false, "STOP");
+    else if (in->stop_now && c->st != CC_IDLE) {
         bool find = c->st >= CC_FIND_DRIVE && c->st <= CC_FIND_BACKOFF;
         motor_off(c, now);
         go(c, CC_IDLE, now);
@@ -340,11 +445,13 @@ void cc_step(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out)
                 go(c, CC_FIND_MEASURE, now);
             } else if (c->st == CC_FIND_BACKOFF) {
                 abort_find(c, now, out, "unexpected limit during the back-off");
+            } else if (c->st == CC_SERVO_TEST) {
+                servo_test_end(c, now, out, false, hit == 'R' ? "RIGHT limit (GP18) pressed" : "LEFT limit (GP20) pressed");
             } else {
                 go(c, CC_IDLE, now);
                 reply(out, false, "jog stopped: %s limit pressed", hit == 'R' ? "RIGHT (GP18)" : "LEFT (GP20)");
             }
-        } else if (new_bad || !fresh) {
+        } else if (c->st != CC_SERVO_TEST && (new_bad || !fresh)) {   /* bench test: no sonar needed */
             c->sonar_stops++;
             if (c->st == CC_JOG) { motor_off(c, now); go(c, CC_IDLE, now); reply(out, false, "jog stopped: sonar stale/invalid"); }
             else abort_find(c, now, out, "sonar stale/invalid while driving");
@@ -424,6 +531,9 @@ void cc_step(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out)
             abort_find(c, now, out, "back-off did not reach a safe distance in time");
         }
         break;
+    case CC_SERVO_TEST:
+        servo_test_step(c, in, out);
+        break;
     case CC_MARK:
         if (new_valid) samp_add(c, c->last_cm);
         if (c->n_samp >= CAL_MARK_SAMPLES) {
@@ -448,6 +558,8 @@ void cc_step(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out)
 
     out->duty = c->duty;
     out->level = c->duty ? c->level : -1;
+    out->servo_neutral_us = c->neutral_us;
+    out->servo_deadband_us = c->deadband_us;
 }
 
 void cc_store_done(cc_t *c, bool was_save, bool ok, const char *why, uint32_t now_ms, cc_outputs_t *out)
@@ -477,7 +589,7 @@ void cc_store_done(cc_t *c, bool was_save, bool ok, const char *why, uint32_t no
 const char *cc_state_name(cc_state_t s)
 {
     static const char *const n[CC_STATE_COUNT] = {
-        "OFF", "IDLE", "DEADTIME", "JOG", "FIND_DRIVE", "FIND_PAUSE", "FIND_MEASURE", "FIND_BACKOFF", "MARK"
+        "OFF", "IDLE", "DEADTIME", "JOG", "FIND_DRIVE", "FIND_PAUSE", "FIND_MEASURE", "FIND_BACKOFF", "MARK", "SERVO_TEST"
     };
     return (unsigned)s < CC_STATE_COUNT ? n[s] : "?";
 }
