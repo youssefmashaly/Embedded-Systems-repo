@@ -13,16 +13,16 @@
 #include "store_rec.h"
 
 #define CAL_MAGIC        0x41433754u   /* "T7CA" */
-#define CAL_VERSION      1u
+#define CAL_VERSION      2u   /* v2 (MG996R): + servo neutral/deadband; a v1 record = BAD_VERSION = INVALID */
 #define CAL_NOTE_LEN     24u
-#define CAL_PAYLOAD_SIZE (4u + 3u * 4u + 4u * 4u + 4u + CAL_NOTE_LEN)   /* 60 */
-#define CAL_REC_SIZE     (REC_OVERHEAD + CAL_PAYLOAD_SIZE)               /* 76 */
+#define CAL_PAYLOAD_SIZE (4u + 3u * 4u + 4u * 4u + 4u + CAL_NOTE_LEN + 4u)   /* 64 */
+#define CAL_REC_SIZE     (REC_OVERHEAD + CAL_PAYLOAD_SIZE)                    /* 80 */
 
 typedef enum { CAL_MARK_HOME = 0, CAL_MARK_C1, CAL_MARK_C2, CAL_MARK_C3, CAL_MARK_COUNT } cal_mark_t;
 
 typedef struct {
     uint8_t ends_found;                  /* "cal findends" completed: the four fields below are measured */
-    uint8_t dir_right_level;             /* GP17 level that moves the carriage toward the RIGHT (GP18) limit */
+    uint8_t dir_right_level;             /* MD10C: GP17 level / servo: offset sign (1 = +) that moves toward the RIGHT (GP18) limit */
     uint8_t sonar_increases_to_right;    /* 1 = reading grows when moving right */
     uint8_t marks;                       /* bit cal_mark_t = position marked */
     float   rail_min_cm, rail_max_cm;    /* readings at the two limit switches */
@@ -30,6 +30,8 @@ typedef struct {
     float   pos_cm[CAL_MARK_COUNT];      /* home, c1, c2, c3 */
     float   align_tol_cm;
     char    note[CAL_NOTE_LEN];          /* optional "measured by / date" text */
+    uint16_t servo_neutral_us;           /* MG996R CR stop pulse (default ASSUMED, trimmed on the bench) */
+    uint16_t servo_deadband_us;          /* MG996R CR deadband (default ASSUMED) */
 } cal_values_t;
 
 /* What the motion code needs (from a valid record, or the compile-time fallback). */

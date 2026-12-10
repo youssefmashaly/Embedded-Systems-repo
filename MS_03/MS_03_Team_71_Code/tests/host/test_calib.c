@@ -56,6 +56,27 @@ int main(int argc, char **argv)
     CHECK(strcmp(w.note, "fixture") == 0, "note round trip");
     CHECK(ok(&w), "decoded record validates");
 
+    /* ---- v2: MG996R neutral/deadband trim in the record ---- */
+    good(&v);
+    CHECK(v.servo_neutral_us == SERVO_NEUTRAL_DEFAULT_US && v.servo_deadband_us == SERVO_DEADBAND_DEFAULT_US,
+          "init sets the servo trim defaults (ASSUMED)");
+    v.servo_neutral_us = SERVO_NEUTRAL_MIN_US + 3u; v.servo_deadband_us = SERVO_DEADBAND_MAX_US - 1u;
+    n = cal_encode(&v, 8, buf, sizeof buf);
+    CHECK(n == CAL_REC_SIZE && cal_decode(buf, n, &w, &seq) == REC_OK, "v2 record decodes");
+    CHECK(w.servo_neutral_us == SERVO_NEUTRAL_MIN_US + 3u && w.servo_deadband_us == SERVO_DEADBAND_MAX_US - 1u,
+          "servo trim round trip");
+    CHECK(CAL_VERSION == 2u, "record version bumped for the servo trim");
+    { uint8_t t[CAL_REC_SIZE]; memcpy(t, buf, n); t[REC_HEADER_SIZE + 60] ^= 0x01;
+      CHECK(cal_decode(t, n, &w, &seq) == REC_BAD_CRC, "flipped servo-trim bit = BAD_CRC"); }
+    { /* an old v1 record (60-byte payload, version 1) as left by the MD10C firmware */
+      uint8_t p1[60]; memset(p1, 0, sizeof p1);
+      uint8_t old[CAL_REC_SIZE + 8]; memset(old, 0xFF, sizeof old);
+      size_t on = rec_pack(CAL_MAGIC, 1u, 5, p1, sizeof p1, old, sizeof old);
+      CHECK(on > 0 && cal_decode(old, sizeof old, &w, &seq) == REC_BAD_VERSION, "old v1 record rejected (version)");
+      cal_boot_t ob; cal_boot_select(old, sizeof old, true, true, &ob);
+      CHECK(!ob.valid && !ob.ms.valid, "boot with an old v1 record -> INVALID, no fallback (refuse to move)"); }
+    good(&v);
+
     /* ---- erased flash, torn writes, power loss, wrong version/magic/length ---- */
     uint8_t er[CAL_REC_SIZE]; memset(er, 0xFF, sizeof er);
     CHECK(cal_decode(er, sizeof er, &w, &seq) == REC_EMPTY, "erased sector = EMPTY");
@@ -95,6 +116,11 @@ int main(int argc, char **argv)
     good(&v); v.pos_cm[CAL_MARK_HOME] = 450.0f; CHECK(rejects(&v, "range"), "position > 400 cm");
     good(&v); v.align_tol_cm = CAL_TOL_MIN_CM * 0.5f; CHECK(rejects(&v, "tolerance"), "tolerance too small");
     good(&v); v.align_tol_cm = CAL_TOL_MAX_CM * 2.0f; CHECK(rejects(&v, "tolerance"), "tolerance too large");
+    good(&v); v.servo_neutral_us = SERVO_NEUTRAL_MIN_US - 1u; CHECK(rejects(&v, "neutral"), "servo neutral below window");
+    good(&v); v.servo_neutral_us = SERVO_NEUTRAL_MAX_US + 1u; CHECK(rejects(&v, "neutral"), "servo neutral above window");
+    good(&v); v.servo_neutral_us = SERVO_NEUTRAL_MIN_US; CHECK(ok(&v), "servo neutral at window edge accepted");
+    good(&v); v.servo_deadband_us = SERVO_DEADBAND_MAX_US + 1u; CHECK(rejects(&v, "deadband"), "servo deadband too large");
+    good(&v); v.servo_deadband_us = SERVO_DEADBAND_MAX_US; CHECK(ok(&v), "servo deadband at max accepted");
     good(&v); v.rail_min_cm = 60.0f; v.rail_max_cm = 10.0f; CHECK(rejects(&v, "rail_max"), "rail_max <= rail_min");
     good(&v); v.rail_max_cm = v.rail_min_cm + cal_min_rail_cm(v.align_tol_cm) - 0.5f; v.right_end_cm = v.rail_max_cm;
     CHECK(rejects(&v, "rail only"), "rail too short");

@@ -11,6 +11,8 @@ void cal_values_init(cal_values_t *v)
     v->rail_min_cm = v->rail_max_cm = v->right_end_cm = NAN;
     for (int i = 0; i < CAL_MARK_COUNT; i++) v->pos_cm[i] = NAN;
     v->align_tol_cm = MOTION_ALIGN_TOLERANCE_CM;
+    v->servo_neutral_us = SERVO_NEUTRAL_DEFAULT_US;
+    v->servo_deadband_us = SERVO_DEADBAND_DEFAULT_US;
 }
 
 size_t cal_encode(const cal_values_t *v, uint32_t seq, uint8_t *out, size_t cap)
@@ -25,6 +27,8 @@ size_t cal_encode(const cal_values_t *v, uint32_t seq, uint8_t *out, size_t cap)
     le_put_f32(p + 32, v->align_tol_cm);
     memcpy(p + 36, v->note, CAL_NOTE_LEN);
     p[36 + CAL_NOTE_LEN - 1] = '\0';
+    le_put_u16(p + 36 + CAL_NOTE_LEN, v->servo_neutral_us);
+    le_put_u16(p + 38 + CAL_NOTE_LEN, v->servo_deadband_us);
     return rec_pack(CAL_MAGIC, CAL_VERSION, seq, p, CAL_PAYLOAD_SIZE, out, cap);
 }
 
@@ -42,6 +46,8 @@ rec_status_t cal_decode(const uint8_t *buf, size_t cap, cal_values_t *v, uint32_
     v->align_tol_cm = le_get_f32(p + 32);
     memcpy(v->note, p + 36, CAL_NOTE_LEN);
     v->note[CAL_NOTE_LEN - 1] = '\0';
+    v->servo_neutral_us = le_get_u16(p + 36 + CAL_NOTE_LEN);
+    v->servo_deadband_us = le_get_u16(p + 38 + CAL_NOTE_LEN);
     return REC_OK;
 }
 
@@ -65,6 +71,11 @@ bool cal_validate(const cal_values_t *v, char *why, size_t why_len)
         if (!plausible(v->pos_cm[i]))
             FAIL("%s reading %.2f cm outside HC-SR04 range %.0f..%.0f cm", cal_mark_name(i), (double)v->pos_cm[i],
                  (double)US_MIN_CM, (double)US_MAX_CM);
+    if (v->servo_neutral_us < SERVO_NEUTRAL_MIN_US || v->servo_neutral_us > SERVO_NEUTRAL_MAX_US)
+        FAIL("servo neutral %u us outside %u..%u us", (unsigned)v->servo_neutral_us, (unsigned)SERVO_NEUTRAL_MIN_US,
+             (unsigned)SERVO_NEUTRAL_MAX_US);
+    if (v->servo_deadband_us > SERVO_DEADBAND_MAX_US)
+        FAIL("servo deadband %u us above %u us", (unsigned)v->servo_deadband_us, (unsigned)SERVO_DEADBAND_MAX_US);
     float tol = v->align_tol_cm;
     if (!isfinite(tol) || tol < CAL_TOL_MIN_CM || tol > CAL_TOL_MAX_CM)
         FAIL("tolerance %.2f cm outside %.2f..%.2f cm", (double)tol, (double)CAL_TOL_MIN_CM, (double)CAL_TOL_MAX_CM);
