@@ -101,6 +101,33 @@ static void parse_servo(const char *p, con_cmd_t *o)
     o->cal.value = (float)v;
 }
 
+static void parse_rservo(const char *p, con_cmd_t *o)
+{
+    char a[16], b[16], c[16];
+    p = next_tok(p, a, sizeof a);
+    if (!a[0] || !strcmp(a, "help")) { o->kind = CON_RSERVO_HELP; return; }
+    if (!strcmp(a, "status") || !strcmp(a, "test")) {
+        next_tok(p, c, sizeof c);
+        if (c[0]) { bad(o, a[0] == 's' ? "usage: rservo status" : "usage: rservo test"); return; }
+        if (a[0] == 's') { o->kind = CON_RSERVO_STATUS; return; }
+        o->kind = CON_RSERVO_CMD; o->num = RSV_CMD_TEST;
+        return;
+    }
+    bool closed = !strcmp(a, "closed");
+    if (!closed && strcmp(a, "open") != 0) { bad(o, "unknown rservo command (try: rservo help)"); return; }
+    p = next_tok(p, b, sizeof b);
+    next_tok(p, c, sizeof c);
+    char *end = NULL;
+    long v = strtol(b, &end, 10);
+    if (!b[0] || *end || c[0] || b[0] == '-' || b[0] == '+' || v < 0 || v > 5000) {
+        bad(o, closed ? "usage: rservo closed <whole us>" : "usage: rservo open <whole us>");
+        return;
+    }
+    o->kind = CON_RSERVO_CMD;
+    o->num = closed ? RSV_CMD_CLOSED : RSV_CMD_OPEN;
+    o->us = (uint16_t)v;
+}
+
 /* Rest of the line verbatim (case and inner spaces kept), at most cap-1 chars; false if longer. */
 static bool rest(const char *p, char *dst, size_t cap)
 {
@@ -161,6 +188,15 @@ void console_parse(const char *line, con_cmd_t *out)
     if (!strcmp(w, "rtos")) { out->kind = CON_RTOS; return; }
     if (!strcmp(w, "selftest")) { out->kind = CON_SELFTEST; return; }
     if (!strcmp(w, "b")) { out->kind = CON_BUZZER; return; }
+    if (!strcmp(w, "buzz")) {
+        char t[16], x[16];
+        p = next_tok(p, t, sizeof t);
+        next_tok(p, x, sizeof x);
+        if (strcmp(t, "test") != 0 || x[0]) { bad(out, "usage: buzz test"); return; }
+        out->kind = CON_BUZZER;
+        return;
+    }
+    if (!strcmp(w, "rservo")) { parse_rservo(p, out); return; }
     if (!strcmp(w, "cal")) { parse_cal(p, out); return; }
     if (!strcmp(w, "wifi")) { parse_wifi(p, out); return; }
     if (!strcmp(w, "servo")) { parse_servo(p, out); return; }

@@ -62,6 +62,22 @@ int main(int argc, char **argv)
           P("servo neutral 1500 x").kind == CON_BAD_ARGS && P("servo neutral 99999999").kind == CON_BAD_ARGS,
           "servo neutral: whole microseconds only (window checked by the motor task)");
     CHECK(P("servo test now").kind == CON_BAD_ARGS && P("servo spin").kind == CON_BAD_ARGS, "servo: junk refused");
+    /* MG996R RESET servo (GP14) commands: parsed here, window/game/fault checked by the Actuators task */
+    CHECK(P("rservo").kind == CON_RSERVO_HELP && P("rservo help").kind == CON_RSERVO_HELP, "rservo help");
+    CHECK(P("rservo status").kind == CON_RSERVO_STATUS && P("RSERVO Status").kind == CON_RSERVO_STATUS, "rservo status");
+    c = P("rservo closed 1480"); CHECK(c.kind == CON_RSERVO_CMD && c.num == RSV_CMD_CLOSED && c.us == 1480, "rservo closed <us>");
+    c = P("rservo OPEN 1900");   CHECK(c.kind == CON_RSERVO_CMD && c.num == RSV_CMD_OPEN && c.us == 1900, "rservo open <us>");
+    c = P("rservo test");        CHECK(c.kind == CON_RSERVO_CMD && c.num == RSV_CMD_TEST, "rservo test");
+    CHECK(P("rservo closed").kind == CON_BAD_ARGS && P("rservo closed 1500.5").kind == CON_BAD_ARGS &&
+          P("rservo open abc").kind == CON_BAD_ARGS && P("rservo open -1500").kind == CON_BAD_ARGS &&
+          P("rservo open +1500").kind == CON_BAD_ARGS && P("rservo closed 1500 x").kind == CON_BAD_ARGS &&
+          P("rservo closed 99999999").kind == CON_BAD_ARGS, "rservo closed/open: whole microseconds only");
+    CHECK(P("rservo test now").kind == CON_BAD_ARGS && P("rservo spin").kind == CON_BAD_ARGS &&
+          P("rservo status x").kind == CON_BAD_ARGS, "rservo: junk refused");
+    /* buzzer test: "buzz test" = "b" (same DCMD_TONE_TEST path) */
+    CHECK(P("buzz test").kind == CON_BUZZER && P("BUZZ TEST").kind == CON_BUZZER, "buzz test");
+    CHECK(P("buzz").kind == CON_BAD_ARGS && P("buzz loud").kind == CON_BAD_ARGS && P("buzz test 5").kind == CON_BAD_ARGS,
+          "buzz: only 'buzz test'");
     CHECK(P("selftest").kind == CON_SELFTEST && P("SELFTEST").kind == CON_SELFTEST, "selftest");
     CHECK(P("selftest now").kind == CON_SELFTEST || P("selftest now").kind == CON_UNKNOWN || P("selftest now").kind == CON_BAD_ARGS, "selftest + junk never becomes another command");
     c = P("LINK usb"); CHECK(c.kind == CON_LINK_SET && c.num == LINK_MODE_USB, "link usb");

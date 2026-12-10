@@ -1,6 +1,7 @@
 /*
  * console.h - USB console line parser (PURE LOGIC, host-tested). Diagnostics reads characters,
  * assembles a bounded line and calls console_parse(); it never interprets commands itself.
+ * "b" and "buzz test" both send the buzzer TEST pattern (DCMD_TONE_TEST).
  * Keywords are case-insensitive; free-text arguments (note text) keep their case.
  */
 #ifndef CONSOLE_H
@@ -9,6 +10,7 @@
 #include <stddef.h>
 #include "cal_ctl.h"
 #include "netcfg.h"
+#include "rservo_logic.h"
 
 #define CONSOLE_LINE_MAX 192   /* also carries Pair C validation_result lines on USB */
 
@@ -23,13 +25,16 @@ typedef enum {
     CON_SELFTEST,                                   /* "selftest": read-only report, moves nothing (R4) */
     CON_SERVO_HELP, CON_SERVO_STATUS,               /* "servo [help]" / "servo status" (Diagnostics, read-only);
                                                        servo neutral|deadband|test -> CON_CAL_CMD */
+    CON_RSERVO_HELP, CON_RSERVO_STATUS,             /* "rservo [help]" / "rservo status" (Diagnostics, read-only) */
+    CON_RSERVO_CMD,                                 /* rservo closed|open <us> / test -> qRservoCmd (num = rsv_cmd_kind_t) */
     CON_KIND_COUNT
 } con_kind_t;
 
 typedef struct {
     con_kind_t kind;
     cal_cmd_t  cal;
-    uint32_t   num;                    /* port */
+    uint32_t   num;                    /* port / link mode / rsv_cmd_kind_t */
+    uint16_t   us;                     /* rservo closed|open <us> (window checked by the Actuators task) */
     char       text[NET_PASS_MAX + 2]; /* ssid / password / host, verbatim (case and spaces kept);
                                           one byte longer than allowed so "too long" is detectable */
     char       err[64];
