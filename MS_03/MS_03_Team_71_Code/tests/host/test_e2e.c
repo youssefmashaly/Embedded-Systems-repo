@@ -189,12 +189,22 @@ int main(int argc, char **argv)
 
     /* ===== B: TIMEOUT / ERROR never WIN; INVALID -> lose + reset ===== */
     s.sup.f.state = FSM_FULL;   /* reuse the full board */
+    uint32_t tones_before = 0;
+    for (int k = 0; k < TONE_KIND_COUNT; k++) tones_before += s.tones[k];
     press(&s, BTN_CONFIRM);
     reply(&s, s.last_req.request_id, 4242, CAM_TIMEOUT);
     CHECK(st(&s) == FSM_CAMERA_ERROR && s.tones[TONE_WIN] == 1, "camera TIMEOUT -> CAMERA_ERROR, no win");
     press(&s, BTN_CONFIRM);
+    reply(&s, s.last_req.request_id, 4242, CAM_ERROR);
+    CHECK(st(&s) == FSM_CAMERA_ERROR, "camera ERROR -> CAMERA_ERROR");
+    press(&s, BTN_CONFIRM);
     run(&s, VALIDATION_TIMEOUT_MS + 50);
     CHECK(st(&s) == FSM_CAMERA_ERROR, "no answer at all -> CAMERA_ERROR after the validation timeout");
+    {
+        uint32_t tones_after = 0;
+        for (int k = 0; k < TONE_KIND_COUNT; k++) tones_after += s.tones[k];
+        CHECK(tones_after == tones_before, "camera TIMEOUT / ERROR / no answer: silent (no tone of any kind)");
+    }
     press(&s, BTN_CONFIRM);
     reply(&s, s.last_req.request_id, 4242, CAM_INVALID);
     CHECK(st(&s) == FSM_RESET_OPENING && s.tones[TONE_LOSE] == 1, "INVALID -> lose tone + reset gate opens");
