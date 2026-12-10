@@ -61,7 +61,7 @@ Rules:
 
 ```
                    GP2..GP7                                         GP18/GP20 (raw, every tick)
-                      │                                                   │   GP16 PWM / GP17 DIR
+                      │                                                   │   GP16 (MG996R pulse | MD10C PWM) / GP17 (unused | DIR)
                 ┌─────▼─────┐ qButtons(16)  ┌──────────────┐ qMotionCmd(4) ┌▼──────────────────┐
                 │ Buttons 3 ├──────────────►│ Supervisor 4 ├──────────────►│ MotorSafety 6     │
                 └───────────┘               │  fsm.c owns  │ STOP: task    │ sole motor owner  │
@@ -132,6 +132,31 @@ GP19 (buzzer) is never touched while `TEAM71_BUZZER_ENABLED=0`.
 - Limits are NC switches with pull-ups, so HIGH means pressed, open or disconnected. A wire that falls off
   therefore stops the motor.
 
+### 3b. Carriage motor driver: MG996R continuous-rotation servo (default) or MD10C (docs/MOTOR_MG996R.md)
+
+- **Compile-time selection:** `TEAM71_MOTOR_DRIVER` = `SERVO_CR` (default) or `MD10C`. Both drivers implement the same
+  `hal_motor_*` interface, so motion_safety, cal_ctl, motor_ctl and the task are driver-agnostic.
+- **What "PWM 0" means for the servo:** the **neutral pulse**, still running at 50 Hz. A duty % maps to neutral ± offset
+  (`servo_cr.c`, host-tested). The direction level becomes the sign of the offset. Every pulse is clamped to 1300..1700 us.
+  All of these numbers are ASSUMED.
+- **New fault bit:** `FAULT_STALL` (bit 15, `FAULT_ALL_MASK` 0xFFFF, still inside the 24 event-group bits). Rule: a powered
+  move without ≥ 1 cm of fresh sonar progress in 1.5 s latches it. The 10 s / 11 s move timeouts are unchanged.
+- **Unchanged:** task priorities, periods, stack sizes, the set of queues and their depths, and every ownership rule.
+  GP16/GP17 are still written only by the MotorSafetyMotion task. Audit R1/R2/R11 adds `hal_motor_set_servo_trim` (motor task
+  only) and "GP17 is a pulled-down input in the servo build".
+- **Changed:**
+  - Two snapshot item types grew. `motor_status_t` gains the driver name pointer, pulse, neutral and deadband.
+    `cal_status_t` grows with the 4-byte servo trim in each of its two `cal_values_t`.
+  - The calibration record is version 2 (64-byte payload).
+  - New console commands `servo ...`: status/help are printed by Diagnostics; neutral/deadband/test go through qCalCmd
+    like `cal ...`.
+- **5 ms motor tick, still bounded:**
+  - one extra constant-time call per tick, `hal_motor_set_servo_trim` (a compare, plus a register write only when the
+    trim changed while stopped);
+  - the mapping in `servo_cr_drive_level` is a few integer operations;
+  - the `servo test` sequence is a 5-entry table stepped by time;
+  - no loops over data, no printing, no blocking.
+
 ## 4. Worst-case latency (analysis; **measurement PENDING-HARDWARE**)
 
 J = release jitter of the motor task. It is the longest stretch during which an ISR or a critical section keeps
@@ -147,12 +172,21 @@ be measured: it shows up as `worst_late` for MotorSafetyMotion in `rtos`.
 | Sonar goes silent | last fresh sample t0 → age > `SONAR_STALE_MS` 250 ms → next tick | ≤ t0 + 250 ms + 5 ms + J | test D (disconnect Echo while moving, scope GP16) |
 | Sonar invalid / impossible jump | sample published → next tick | ≤ 70 ms ping period + 60 ms echo wait + 5 ms + J | test D |
 | Any task hangs | heartbeat older than its limit → feed withheld → reset | ≤ HB max age + 250 ms + `WATCHDOG_TIMEOUT_MS` 1000 ms | test J |
-| Reset / boot | GP16 floats (input) during reset until `hal_motor_init()` sets PWM level 0 *before* muxing | until the first instructions of `main()` | **hardware note:** fit an external pull-down (e.g. 10 kΩ) on the MD10C PWM input. It is NOT known to exist |
+| Reset / boot | GP16 floats (input) during reset until `hal_motor_init()` sets PWM level 0 (MD10C) or the neutral pulse (MG996R) *before* muxing | until the first instructions of `main()` | **hardware note (MD10C):** fit an external pull-down (e.g. 10 kΩ) on the MD10C PWM input. It is NOT known to exist. **MG996R:** with no pulses its behaviour is UNKNOWN: BENCH_CHECKLIST S4 |
+| Stall (MG996R/any driver) | no ≥ 1 cm fresh sonar progress within `STALL_WINDOW_MS` 1500 ms → `FAULT_STALL` → neutral / PWM 0 | ≤ 1500 ms + one sonar period + 5 ms + J | BENCH S6 |
 
 A camera, Wi-Fi or logging burst cannot add to these figures. All of that work runs at priority ≤ 2, and Diagnostics
 (the only printer) runs at priority 1. USB stdout writes time out after 20 ms (`PICO_STDIO_USB_STDOUT_TIMEOUT_US`).
 
 ## 5. Memory budget (measured from the ELF, clean build of the R5 commit)
+
+> **MG996R step (2026-12-10), clean build, `SERVO_CR`:**
+> - static RAM 0x20000000 to the end of .bss = **165,060 of 270,336 B (61.1 %)**, of which `.data` 7,188 and `.bss` 157,644;
+> - `text` 473,964 B;
+> - UF2 940,032 B;
+> - `MD10C` build: UF2 937,984 B.
+>
+> The detailed table below is from R5.
 
 `arm-none-eabi-size -A build/team71_final.elf` and `arm-none-eabi-nm -S`. Static figures only; the heap use at run
 time is still PENDING-HARDWARE (`selftest` / `rtos` print min-ever-free).
@@ -216,7 +250,10 @@ Motor task with the motor off, so no stop path is delayed while the motor turns;
 | Motor off on creation failure / overflow / malloc fail / watchdog reset | PASS (code) / PENDING-HARDWARE | `safe_halt.c` hooks. `hal_motor_init` first in `main`. Test J |
 | Counter increments once per drop | PASS (host) | `test_fsm`, `test_e2e` |
 | Stale/foreign camera results ignored | PASS (host) | `test_e2e`, `test_proto` |
-| Reversal dead-time real | PASS (host) | `test_motion_safety` (≥ 350 ms between PWM-0 and drive in the other direction) |
+| Reversal dead-time real | PASS (host) | `test_motion_safety` (≥ 350 ms between PWM-0 and drive in the other direction); `test_servo_motion` (≥ 350 ms of neutral between opposite pulse signs) |
+| MG996R: neutral on boot/fault/halt/invalid calibration, never "no pulses" while running | PASS (host + code) / PENDING-HARDWARE | `test_servo_motion`; `hal_motor_init` first in `main`; `safe_halt` → `hal_motor_off` = neutral. Reset gap: BENCH S4 |
+| MG996R: GP17 never driven (shares slice 0) | PASS (static) | audit R11; `pins.h` static assert; `test_pinout` slice checks |
+| Stall fault distinct from the move timeout | PASS (host) | `test_motion_safety` (stall latches within the window; slow progressing move does not) |
 | Invalid calibration ⇒ no game move (R1) | PASS (host) | `test_cal_ctl` "game move with invalid calibration: motor never moves" + property test; any flash error leaves calibration INVALID |
 | Flash writes only by the Motor task, motor off (R1/R2) | PASS (static + host) | audit R2 (`hal_store_write/erase` only in `task_motor.c`); `do_store_req` runs only when the motor is quiet |
 | Wi-Fi unconfigured ⇒ CAMERA_ERROR, never WIN (R2/R3) | PASS (host) | `test_link` routing ("selected channel down -> none", "no channel -> immediate CAMERA_ERROR"), `test_netcfg`, `link_e2e` |

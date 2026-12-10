@@ -1,7 +1,16 @@
 # Calibration runbook (Zeyad, Adam)
 
-Status: IMPLEMENTED + HOST TESTED (test_calib, test_cal_ctl, test_console). PENDING-HARDWARE: nothing
-in this file has been run on the real rail yet. Write down what you actually see.
+Status: IMPLEMENTED + HOST TESTED (test_calib, test_cal_ctl, test_console, test_servo_cr, test_servo_motion).
+PENDING-HARDWARE: nothing in this file has been run on the real rail yet. Write down what you actually see.
+
+**MG996R (default build `SERVO_CR`) order:**
+1. Find the variant with `servo test` ([MOTOR_MG996R.md](MOTOR_MG996R.md)). If it is POSITIONAL, stop here.
+2. **Neutral trim first**, uncoupled: Step 0b below. The horn must not creep at neutral.
+3. Direction discovery (`cal findends`).
+4. Columns (`cal mark`), then `cal save`.
+
+The word "GP17" below is the MD10C DIR level. In the servo build the same field is the **sign of the pulse offset**: the console
+shows it as `servo-sign`, and 1 = a longer pulse than neutral.
 
 The firmware does not ship with calibration numbers. Until a calibration is saved, the motor refuses
 every game move and the boot log shows:
@@ -17,25 +26,29 @@ ending LF or CR+LF). Every command answers with `[CAL] OK ...` or `[CAL] ERR ...
 
 | Field | How | Stored as |
 |---|---|---|
-| GP17 level that moves the carriage RIGHT (toward GP18) | `cal findends` | dir_right_level |
+| GP17 level (MD10C) / servo-sign (MG996R) that moves the carriage RIGHT (toward GP18) | `cal findends` | dir_right_level |
 | Does the sonar reading grow toward the right? | `cal findends` | sonar_increases_to_right |
 | Sonar reading at each limit switch | `cal findends` | rail_min_cm, rail_max_cm |
 | Home, column 1, 2, 3 | `cal mark ...`, 5 fresh readings averaged | home_cm, col1..3_cm |
 | Alignment tolerance | `cal tol <cm>` (optional) | alignment_tolerance_cm |
 | Who / when | `cal note <text>` (optional) | note |
+| MG996R stop pulse (neutral) | `servo neutral <us>` (Step 0b), copied into the draft by `cal start` | servo_neutral_us |
+| MG996R deadband | `servo deadband <us>` (optional) | servo_deadband_us |
 
 `cal save` checks every rule before it writes anything:
 - every reading is within 2–400 cm;
 - home and the columns are at least `CAL_END_MARGIN_CM` inside both limits;
 - the columns are in order along the rail, at least 4 × tolerance apart;
-- the direction flags agree with which limit gave which reading.
+- the direction flags agree with which limit gave which reading;
+- servo neutral inside 1450..1550 us and deadband at most 50 us (`SERVO_NEUTRAL_MIN/MAX_US`, `SERVO_DEADBAND_MAX_US`).
 
 It then writes the last flash sector, reads it back, compares the bytes and checks the CRC. Only after
 all that does the calibration become active. If anything fails, the reply says why.
 
 ## Safety fence (read once)
 
-- The motor turns only after `cal start`, and only on `cal jog` or `cal findends`.
+- The motor turns only after `cal start`, and only on `cal jog` or `cal findends`. Also on `servo test`, which is a fixed 7 s
+  bench sequence at a small offset; it needs no sonar and no calibration, and a limit, STOP, abort or fault ends it.
 - Calibration moves run at `CAL_JOG_DUTY_PCT`, the slowest duty the motion code already uses.
 - One `cal jog` is at most 250 ms. Repeat the command to keep going. Repeating stops anyway after
   2 s, then you send jog again.
@@ -55,6 +68,17 @@ all that does the calibration become active. If anything fails, the reply says w
 3. Gates closed, no balls in the machine.
 4. One person on the console, one person with a hand on the motor power switch.
 
+## Step 0b (MG996R only): neutral trim, UNCOUPLED
+
+Do this before anything else, with the horn/belt free and a hand on the servo supply switch. The full steps are in
+[MOTOR_MG996R.md](MOTOR_MG996R.md), "Neutral trim":
+1. From boot the Pico sends the neutral pulse continuously. If the horn creeps, change `servo neutral <us>` 1–5 us at a time.
+2. Find the still band. Set its middle value; optionally set `servo deadband` to about half the band.
+3. `servo status` shows `live neutral=...`. Write the value down: it stays live until reboot and is saved by `cal save` in Step 4.
+   `cal start` copies it into the draft. If you reboot before saving, type it again **before** `cal start`.
+
+A wrong neutral means the carriage creeps while the firmware believes it is stopped. Do not continue while the horn creeps.
+
 ## Step 1: motor UNCOUPLED (belt/coupling off), first time only
 
 Goal: prove the stop paths before the motor can push the carriage.
@@ -71,6 +95,8 @@ Goal: prove the stop paths before the motor can push the carriage.
 8. `cal abort`. Expect `calibration mode OFF (aborted)`.
 
 Write down what the shaft did on `jog right`, clockwise or anticlockwise as seen from the shaft end.
+MG996R: "shaft" = horn. `jog right` before findends sends neutral + offset when `CAL_UNMAPPED_RIGHT_LEVEL` = 1, else neutral − offset.
+At the jog duty (15 %) the offset is 33 us with the default trim.
 
 ## Step 2: motor COUPLED, find the ends
 
@@ -85,8 +111,8 @@ Write down what the shaft did on `jog right`, clockwise or anticlockwise as seen
 
 | Reply contains | Meaning / what to do |
 |---|---|
-| `did not move` | Carriage did not move for 5 steps. Belt off, motor stalled, or the sonar is not looking at the carriage. |
-| `same limit was reached twice` | GP17 does not reverse the motor. Check the MD10C DIR wire. |
+| `did not move` | Carriage did not move for 5 steps. Belt off, motor stalled, the sonar is not looking at the carriage, or (MG996R) the 33 us jog offset is inside the servo's own deadband. |
+| `same limit was reached twice` | The direction does not reverse. MD10C: check the DIR wire. MG996R: neutral is badly trimmed (both signs turn the same way), or the servo is positional. Redo Step 0b. |
 | `did not release` | The switch you drove away from stayed HIGH. Check the switch, or the motor direction is reversed. |
 | `ends only ... apart` | The sonar does not see the carriage move. Check its aim. |
 | `start reading ... outside the ends` | Sonar reflections are inconsistent. Re-aim it, or remove nearby objects. |
@@ -133,8 +159,12 @@ Optional:
 ## Record format (for reference)
 
 Last 4 KiB sector of the 2 MiB flash. Layout (little-endian):
-- header: u32 magic `T7CA`, u16 version 1, u16 length 60, u32 sequence;
-- 60-byte payload: flags; rail min/max; right-end reading; home, c1, c2, c3; tolerance; 24-byte note;
+- header: u32 magic `T7CA`, u16 version **2**, u16 length **64**, u32 sequence;
+- 64-byte payload: flags; rail min/max; right-end reading; home, c1, c2, c3; tolerance; 24-byte note; u16 servo neutral (us);
+  u16 servo deadband (us);
 - CRC-32 (IEEE) over header and payload.
+
+Version 2 was introduced for the MG996R trim. A version 1 record, saved by the MD10C firmware, now reads as `BAD_VERSION`, so
+the calibration is INVALID and the motor refuses to move. Calibrate again; the old numbers are never reused.
 
 `tools/build_and_test.sh` fails the build if the firmware image would reach the two reserved sectors.

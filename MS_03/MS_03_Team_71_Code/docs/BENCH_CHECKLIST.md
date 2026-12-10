@@ -1,4 +1,4 @@
-# Team 71 MS3: bench checklist A–J for `team71_final`
+# Team 71 MS3: bench checklist A–J (+ S1–S8 for the MG996R) for `team71_final`
 
 Every test is **PENDING-HARDWARE** until someone runs it on the real machine and pastes the evidence into the
 *Result* column (serial log excerpt, scope screenshot file name, photo). Only then may a status become
@@ -18,10 +18,12 @@ HARDWARE VERIFIED. Nothing in this file has been run yet.
 5. Motor tests C, D and F need a **VALID calibration**: run docs/CALIBRATION_RUNBOOK.md (runtime, saved in flash;
    the compile-time `TEAM71_CALIBRATION_MEASURED` fallback is not needed). Until then every game move is refused.
    That is intended. Start with `selftest` (docs/HARDWARE_DAY.md step 2): it moves nothing.
-6. **Motor UNCOUPLED** (belt or coupling removed) for the first run of C and D. Keep a hand on the MD10C power
-   switch.
-7. Recommended before any coupled run: an external pull-down (e.g. 10 kΩ) on the MD10C PWM input. GP16 floats
-   during reset (see RTOS_ARCHITECTURE §4).
+6. **Motor UNCOUPLED** (belt or coupling removed) for the first run of C and D. Keep a hand on the motor power
+   switch: the MD10C supply, or the MG996R's own supply in the default `SERVO_CR` build.
+7. MD10C build only: recommended before any coupled run, an external pull-down (e.g. 10 kΩ) on the MD10C PWM input.
+   GP16 floats during reset (see RTOS_ARCHITECTURE §4). MG996R: what it does without pulses is unknown, see test S4.
+8. Default build = MG996R (`SERVO_CR`). Run **S1–S8 first** (servo uncoupled). Where tests C, D, F, G, J mention "PWM 0",
+   read it as "GP16 back to the neutral pulse", and GP16 in G as a 50 Hz pulse train, not 20 kHz.
 
 | Test | Steps | Expected result | Measurement method | Witness | Result (paste evidence) |
 |---|---|---|---|---|---|
@@ -35,6 +37,25 @@ HARDWARE VERIFIED. Nothing in this file has been run yet.
 | **H** Camera link faults | With `[3,3,3]` and Confirm, use stub modes: `valid`, `invalid`, `error`, `delayed` (20 s), `no-answer`, `stale-id`, `garbage`, `close`. Also stop the stub and switch off the AP. | `valid` → WIN. `invalid` → lose + reset sequence. All the rest → CAMERA_ERROR (never WIN). Stale/foreign answers are counted as `stale` and ignored. Link comes back by itself after the stub/AP returns (backoff ≤ 30 s). Motor task `worst_late` unchanged and `wd_skip` 0 throughout. | Serial log + `rtos` camera line (answered/stale/garbage/timeouts/link_errors) + stub console. | Ahmed | |
 | **I** Load + logging | 1. Ping flood + stub traffic + repeated `rtos` + a full game. 2. 10 min run. | No `wd_skip` growth. No watchdog reset. `worst_late` of Motor < 1 ms target (design: J small). Min stack high-water ≥ 25 % of each stack. `min_ever_free` heap ≥ 25 % of 64 KiB. | 3 `rtos` tables (start/middle/end). Adjust stacks/priorities only from these numbers and record the final table in RTOS_ARCHITECTURE §1. | Ahmed | |
 | **J** Fault injection | a) Build with `-DTEAM71_INJECT_CREATE_FAIL_TASK=3`, flash. b) Queue full: mash buttons during a move. c) Unplug sonar (as D). d) Wi-Fi unreachable: wrong laptop IP via `wifi set host <wrong IP>` + `wifi save`. e) Operator reset: press RUN/reset while moving (uncoupled). f) Limit stuck: hold a limit pressed at boot and during a home return. g) Motor stop path: Start Over while a fault is latched. | a) `{"type":"halt",...,"detail":303}` printed every second, motor never moves. b) No motion from dropped events. c) Stale fault. d) CAMERA_ERROR at once on Confirm, never WIN, link retries with backoff. e) Motor stops at reset, `[BOOT]` line on restart, PWM 0 at boot. f) `LIMIT_STUCK`/limit fault, no motion. g) First Start Over clears (if safe), second runs the reset. Re-homing before any move. | Serial log for each, scope GP16 for e). Restore the normal build after a). | Zeyad (b, c, e, f, g), Ahmed (a, d) | |
+
+## MG996R tests (default build `SERVO_CR`; see docs/MOTOR_MG996R.md)
+
+Servo **uncoupled** for S1–S4, on its **own external supply** (never VBUS/VSYS/3V3), common ground with the Pico, bulk capacitor
+near the servo, MD10C disconnected, supply current-limited if possible, hand on the servo supply switch.
+
+| Test | Steps | Expected result | Measurement method | Witness | Result (paste evidence) |
+|---|---|---|---|---|---|
+| **S1** Variant (CR or positional) | `servo status`, then `servo test`. Watch the horn in each phase. | CR: turns continuously during each 0.5 s pulse, opposite ways. Positional: moves to an angle and holds, returns at neutral → **STOP, do not couple, report**. | Write down per phase what the horn did. Paste `servo status` + replies. | Zeyad | |
+| **S2** Neutral creep | Idle after boot (neutral sent continuously), 60 s. Then trim with `servo neutral <us>` (CALIBRATION_RUNBOOK Step 0b). | No horn movement at the chosen neutral. Note the still band (lowest..highest still value). | Tape mark on the horn; watch 60 s per value. Write down the neutral found and the band. | Zeyad | |
+| **S3** Direction | `servo test` after the trim. | + phase and − phase turn opposite ways. Write down which way + turns (seen from the horn side). After coupling, `cal findends` must report the same mapping consistently. | Note it. Later compare with the `findends DONE: right = servo-sign <n>` line. | Zeyad | |
+| **S4** Behaviour with **no pulses** | Servo supply ON: a) press the Pico RUN/reset button; b) unplug the Pico USB; c) watchdog reset (bench test J e). | **UNKNOWN**: this test finds it out. Safe = the servo stays still or holds. If it runs away, the team must add hardware (e.g. switch the servo supply from the Pico's state) before coupling. | Watch the horn; scope GP16 during reset (expect no pulses until boot reconfigures it). | Zeyad | |
+| **S5** Current at normal load | Coupled, after calibration: one full column move. | Within the supply's rating. Datasheet value unknown: record what you measure. | DC ammeter (or supply display) in series with the servo +. Record the peak and the cruise value. | Zeyad | |
+| **S6** Stall current + stall fault | Coupled: hold the carriage by hand (**briefly**) during a move. | Motor back to neutral with `FAULT_STALL` within about `STALL_WINDOW_MS` (1.5 s) of no sonar progress. Record the stall current; keep the stall short. | Ammeter as S5; `rtos` faults line; stopwatch or serial timestamps. | Zeyad + Adam | |
+| **S7** Supply sag on the Pico | Moves and S6 with a scope on the Pico 3V3 and VSYS. | No dip that resets the Pico (no `[BOOT] previous reset` line), no USB disconnect. | Scope 3V3/VSYS, trigger on a falling edge. Record the minimum. | Ahmed | |
+| **S8** Wi-Fi and echo while the servo runs | Repeat test E (echo under Wi-Fi load) during repeated column moves; camera stub linked. | `sonar: OK` steady; link stays up; no `isr_max` growth; Motor `worst_late` unchanged. | `rtos` sonar + camera lines every 30 s. | Adam + Ahmed | |
+
+Also record: the **neutral value found** (S2), the **safe max span** that the coupled carriage tolerates (S5; the default ±100 us is
+ASSUMED), the **stall current** (S6), and any **creep** left at neutral.
 
 **After the bench run**
 1. Paste the evidence above.

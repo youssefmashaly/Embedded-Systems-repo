@@ -4,10 +4,23 @@ Status: written before any hardware run. **Nothing below has been run on a Pico 
 PENDING-HARDWARE until its output is pasted back (step 7). A PASS printed by `selftest` is a reading taken by the
 firmware, not HARDWARE VERIFIED: that needs the witness and the pasted evidence.
 
-People: one person on the console, one with a hand on the motor power switch (MD10C supply) at all times when the
-motor is powered. Witnesses as in BENCH_CHECKLIST.md: Ahmed (RTOS timing), Zeyad (motor, limits), Adam (sonar).
+People: one person on the console, one with a hand on the motor power switch at all times when the motor is powered.
+That is the MG996R's own servo supply in the default build, or the MD10C supply in the `-DTEAM71_MOTOR_DRIVER=MD10C` fallback. Witnesses as in BENCH_CHECKLIST.md: Ahmed (RTOS timing), Zeyad (motor, limits), Adam (sonar).
 
 Do the steps **in order**. Do not skip ahead to a coupled motor run.
+
+## 0. MG996R wiring and power (default build `SERVO_CR`): before anything is powered
+
+Full details: docs/MOTOR_MG996R.md and docs/PIN_MAP.md. Every figure here is ASSUMED: no datasheet yet.
+1. Servo **signal → GP16** (physical pin 21). **Nothing on GP17.** The MD10C is **disconnected** from GP16/GP17.
+2. Servo **ground → servo supply − AND a Pico GND** (common ground).
+3. Servo **+ → its own external supply**. **Never** VBUS, VSYS or 3V3. Voltage and current: from the datasheet once you have it.
+4. **Bulk capacitor** across the servo supply, close to the servo.
+5. **Horn/belt disconnected** for the first power-up. Supply **current-limited** if the supply can do it.
+   **Hand near the power switch.**
+6. GP16 floats while the Pico is in reset or not yet running. What the servo does without pulses is **unknown**: BENCH_CHECKLIST S4.
+7. After step 3 below, before step 4: run `servo test` (MOTOR_MG996R.md "Find out which variant you have") and BENCH_CHECKLIST
+   S1–S4. **If the servo is POSITIONAL: stop and send the result before coupling it to the carriage.**
 
 ## 1. Flash the UF2
 
@@ -15,7 +28,7 @@ Do the steps **in order**. Do not skip ahead to a coupled motor run.
    ```
    bash tools/build_and_test.sh
    ```
-   Expected at the end: `100% tests passed`, `ownership_audit: PASSED (R1-R10)`, `link_e2e: ... PASSED`,
+   Expected at the end: `100% tests passed`, `ownership_audit: PASSED (R1-R11)`, `link_e2e: ... PASSED`,
    and `build/team71_final.uf2`.
 2. Motor power **OFF**. Hold BOOTSEL, plug the Pico into the laptop, release BOOTSEL. Copy
    `build\team71_final.uf2` to the `RPI-RP2` drive (or `picotool load -x build\team71_final.uf2`).
@@ -51,6 +64,7 @@ buzzer, calibration or flash command. Expected on a fresh board with nothing pre
 | usb link | PASS | you are typing on it |
 | watchdog, gates, faults | PASS | |
 | buzzer gate | PASS, shows ENABLED or GATED OFF | build option |
+| INFO motor driver | `SERVO_CR (MG996R) pulse=1500us neutral=1500us ...` | information only, not a verdict |
 
 Also run `rtos` once and keep both outputs for step 7.
 
@@ -67,7 +81,8 @@ Belt or coupling **off**. Motor power may stay off for this step.
 
 ## 4. Calibration
 
-Follow docs/CALIBRATION_RUNBOOK.md steps 0 to 4 exactly (uncoupled first, then coupled `cal findends`, marks, save).
+Follow docs/CALIBRATION_RUNBOOK.md steps 0 to 4 exactly. MG996R order: variant (`servo test`), **neutral trim uncoupled**
+(Step 0b), then coupled `cal findends` (direction), marks, save.
 After `cal save`:
 ```
 cal status
@@ -111,6 +126,7 @@ Paste the evidence into its *Result* column.
 | 4 | Self-test after limits/buttons | `selftest` while pressing GP18, then GP20, then one button (step 3) |
 | 5 | Sonar vs ruler | 3 pairs "ruler cm / `rtos` sonar cm" (step 3) |
 | 6 | Calibration | `cal status` after `cal save`, and the `[BOOT] calibration:` line after a power-cycle |
+| 6b | MG996R | `servo status`, what the horn did in each `servo test` phase (CR or positional), the neutral value found, the still band, S4–S7 measurements |
 | 7 | Wi-Fi | every `[WIFI-TEST]` line from `wifi test`, and `wifi show` (shows the password length only) |
 | 8 | Link mode | `link` |
 | 9 | Laptop side | the backend's terminal lines around each validation (`--pico-listen` / `--port`) |
@@ -136,3 +152,8 @@ Do **not** paste the Wi-Fi password anywhere. `wifi show` never prints it.
 | Fault latched (`faults` FAIL) | read the fault names; remove the cause (limit, sonar, gate), then press Start Over (first press clears if safe, second runs the reset: BENCH_CHECKLIST J g). The motor stays off while latched |
 | Camera check times out (CAMERA_ERROR after 15 s) | `link` mode vs what is running on the laptop; `selftest` rows `usb link` / `tcp to laptop`; the backend terminal shows whether the request arrived; with USB, only one program may hold the COM port |
 | `wifi save` / `cal save` refused | the carriage is moving; flash writes happen only with the motor idle |
+| MG996R creeps while "stopped" | neutral not trimmed: `servo neutral <us>` (CALIBRATION_RUNBOOK Step 0b) |
+| `servo test` refused | read the reason: game in progress, fault latched, a limit HIGH (an unplugged NC switch reads HIGH), gates not closed, or this is an MD10C build |
+| MG996R moves to an angle and holds | positional servo: **stop, do not couple**, see MOTOR_MG996R_POSITIONAL_PROPOSAL.md |
+| `FAULT_STALL` | powered move without 1 cm of sonar progress in 1.5 s: jammed carriage, belt slipping, servo too weak at this offset, or the sonar is not seeing the carriage |
+| Calibration INVALID with `BAD_VERSION` after the update | the old (v1, MD10C) record is rejected on purpose: calibrate again |

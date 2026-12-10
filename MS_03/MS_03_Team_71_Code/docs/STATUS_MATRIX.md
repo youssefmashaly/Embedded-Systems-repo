@@ -7,28 +7,30 @@ been pasted by a team member. Nothing here is HARDWARE VERIFIED.** HOST TESTED m
 (`ctest`). It says nothing about timing or electrical behaviour. PICO BUILD PASSED means the code compiles and links
 for `pico_w` with `-Wall -Wextra -Werror`.
 
-Host suites (19, all passing, 931 checks; R1 added test_calib, test_cal_ctl, test_console; R2 test_netcfg; R3 test_link; R4 test_selftest; V4 cross-check test_stateflow_contract):
+Host suites (21, all passing, 1058 checks, 2026-12-10, MG996R step; R1 added test_calib, test_cal_ctl, test_console; R2 test_netcfg; R3 test_link; R4 test_selftest; V4 cross-check test_stateflow_contract; MG996R test_servo_cr, test_servo_motion). The same 21 suites also pass when compiled with `-DTEAM71_MOTOR_DRIVER=MOTOR_DRV_MD10C`:
 - test_debounce 7 checks
-- test_pinout 21
+- test_pinout 24
 - test_counters 39
 - test_fsm 90
 - test_fsm_startover_anytime 89
 - test_fsm_ms3 50
-- test_rtos_config 29
+- test_rtos_config 30
 - test_actuators 25
 - test_sonar 15
-- test_motion_safety 49
+- test_motion_safety 56
 - test_e2e 62
 - test_proto 55
-- test_calib 72
-- test_cal_ctl 104
-- test_console 47
+- test_calib 85
+- test_cal_ctl 143
+- test_console 54
 - test_netcfg 36
 - test_link 49
 - test_selftest 38
-- test_stateflow_contract 54 (Ahmed's V4 contract points a/b/c through the real supervisor layer)
+- test_servo_cr 28 (MG996R mapping, clamp, deadband, window property)
+- test_servo_motion 16 (motion_safety output through the CR mapping)
+- test_stateflow_contract 67 (Ahmed's V4 contract points a/b/c + F1 regression through the real supervisor layer)
 
-Also passing: `tools/ownership_audit.py` (R1–R10), the stub `--self-test` (9 checks), `tools/link_e2e.py` (33 checks,
+Also passing: `tools/ownership_audit.py` (R1–R11), the stub `--self-test` (9 checks), `tools/link_e2e.py` (33 checks,
 firmware camlink against Pair C's real backend with a simulated camera) and Pair C's pytest (88 passed, 2 skipped).
 
 ## Tasks
@@ -67,10 +69,10 @@ firmware camlink against Pair C's real backend with a simulated camera) and Pair
 | Item | Status | Notes |
 |---|---|---|
 | ISR echo capture (raw shared GPIO IRQ + alarm-ended trigger) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | coexistence with the CYW43 IRQ unproven: test E. PIO path NOT STARTED (not needed unless E fails) |
-| Motor safety state machine | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | 49 + 62 + 104 checks. **Every game move is refused until a VALID calibration exists** (runtime flash record, R1; the compile-time `TEAM71_CALIBRATION_MEASURED` fallback is off) |
+| Motor safety state machine | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | 56 + 62 + 143 checks (+ 16 in test_servo_motion). **Every game move is refused until a VALID calibration exists** (runtime flash record, R1; the compile-time `TEAM71_CALIBRATION_MEASURED` fallback is off) |
 | Limit handling (same-tick stop, wrong end, both, stuck, release filter) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test C (Zeyad) |
 | Stale-sonar fault | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test D: the latency number must be measured |
-| Reversal dead-time 350 ms | HOST TESTED · PENDING-HARDWARE | scope GP16/GP17 |
+| Reversal dead-time 350 ms | HOST TESTED · PENDING-HARDWARE | scope GP16/GP17 (MD10C) / GP16 pulse width (MG996R) |
 | Buttons (debounce, one event per press) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test B |
 | Actuators (slice 7 once, interlock, gated buzzer) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | test G. Buzzer gate OFF (type unconfirmed) |
 | Camera link (USB + Wi-Fi TCP, JSON lines, `link usb/wifi/both`) | HOST TESTED (`test_link`, `tools/link_e2e.py` vs Pair C's real backend, simulated camera) · PICO BUILD PASSED · PENDING-HARDWARE | Pair C sign-off of protocol v0.1 still UNCONFIRMED. USB CDC and radio never ran: test H |
@@ -80,9 +82,29 @@ firmware camlink against Pair C's real backend with a simulated camera) and Pair
 | Diagnostics `rtos` command | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A |
 | USB `hello` / `state` JSON stream for Pair C | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | field names from Pair C's v0.1 doc |
 | Ownership / forbidden-call audit | HOST TESTED | `tools/ownership_audit.py` (also checked to fail on an injected violation) |
-| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | `build/team71_final.uf2` (926,208 B). Clean rebuild at R5: 0 compiler warnings (`-Wall -Wextra -Werror` on our sources). Static RAM 164,752 / 270,336 B (60.9 %). Image 463,020 B; 8 KiB record sectors reserved at the end of flash |
+| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | MG996R step (2026-12-10), clean rebuild, 0 compiler warnings (`-Wall -Wextra -Werror` on our sources), both drivers. `SERVO_CR` (default): UF2 940,032 B, `text` 473,964 B, static RAM 165,060 / 270,336 B (61.1 %, 0x20000000 to the end of .bss). `MD10C`: UF2 937,984 B. 8 KiB record sectors reserved at the end of flash. (R5: UF2 926,208 B, static RAM 164,752 B) |
 | Build `team71_stage_a`, `team71_rtos_smoke` | PICO BUILD PASSED | |
 | FreeRTOS POSIX simulator / Renode | NOT STARTED | not available on this PC; skipped as allowed by the prompt |
+
+## MG996R carriage servo (docs/MOTOR_MG996R.md)
+Step 0 answers: variant UNKNOWN, coupling UNKNOWN, MD10C kept as compile-time fallback, no datasheet (every pulse/current figure ASSUMED).
+
+| Item | Status | Evidence / what is missing |
+|---|---|---|
+| Variant (continuous rotation or positional) | **BLOCKED** on the bench `servo test` | if positional: stop, do not couple, see MOTOR_MG996R_POSITIONAL_PROPOSAL.md |
+| Compile-time driver select `TEAM71_MOTOR_DRIVER` (SERVO_CR default, MD10C fallback) | PICO BUILD PASSED (both) | 21 host suites pass with either macro |
+| CR mapping (neutral ± offset, deadband, span, clamp 1300..1700 us) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_servo_cr` (incl. 200 000-case window property). All numbers ASSUMED |
+| HAL `hal_motor_servo_cr.c` (50 Hz, 1 us, neutral before pin mux, GP17 pulled-down input) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | scope GP16: 20 ms frame, 1500 us at boot |
+| Neutral on boot / every fault / halt / invalid calibration | HOST TESTED (logic) · PICO BUILD PASSED · PENDING-HARDWARE | `test_servo_motion`. Watchdog reset: GP16 floats until boot, servo behaviour UNKNOWN (BENCH S4) |
+| Ramp, reversal dead-time at neutral, stop into limit, stale sonar | HOST TESTED · PENDING-HARDWARE | `test_servo_motion`, `test_motion_safety` |
+| Direction sign from `cal findends` | HOST TESTED · PENDING-HARDWARE | `test_cal_ctl` (all 4 orientations, sign checked on the pulse) |
+| Stall / no-progress fault `FAULT_STALL` (bit 15), false-positive guard | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_motion_safety`. Window 1.5 s / 1 cm = POLICY: BENCH S6 |
+| Calibration record v2 (neutral + deadband), old v1 record = INVALID | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_calib` |
+| `servo status / neutral / deadband / test` | HOST TESTED (logic + parsing) · PICO BUILD PASSED · PENDING-HARDWARE | `test_cal_ctl`, `test_console`; refusals in game / fault / limit HIGH / busy / MD10C build |
+| `rtos` / `selftest` driver line | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | output never seen on a board |
+| Audit R11 (GP17 input-only in the servo driver; driver guards), R2 `hal_motor_set_servo_trim` motor task only | PASSING | also checked to fail on an injected violation |
+| Neutral value, still band, safe max span, stall current, supply sag | PENDING-HARDWARE | BENCH_CHECKLIST S1–S8 |
+| Positional mode | NOT STARTED (by decision) | proposal only |
 
 ## Bench tests (`docs/BENCH_CHECKLIST.md`)
 | Test | Status | Witness |
@@ -97,6 +119,7 @@ firmware camlink against Pair C's real backend with a simulated camera) and Pair
 | H camera loss/timeout/stale ids | PENDING-HARDWARE | Ahmed |
 | I load + logging, measured table | PENDING-HARDWARE | Ahmed |
 | J fault injection | PENDING-HARDWARE | Zeyad + Ahmed |
+| S1–S8 MG996R (variant, creep, direction, no-pulse behaviour, current, stall, supply sag, Wi-Fi/echo while running) | PENDING-HARDWARE | Zeyad, Adam, Ahmed |
 
 ## Hardware-readiness follow-up (R1..R5)
 | Item | Status | Evidence / what is missing |
