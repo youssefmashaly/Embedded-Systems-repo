@@ -46,6 +46,7 @@ team71_host_test(test_link      test_link.c      proto.c rtos_msgs.c console.c n
 team71_host_test(test_proto     test_proto.c     proto.c rtos_msgs.c)
 team71_host_test(test_selftest  test_selftest.c  selftest.c)
 team71_host_test(test_servo_cr   test_servo_cr.c   servo_cr.c)
+team71_host_test(test_servo_motion test_servo_motion.c motion_safety.c servo_cr.c rtos_msgs.c calib.c store_rec.c)
 team71_host_test(test_stateflow_contract test_stateflow_contract.c supervisor_logic.c fsm.c counters.c actuator_logic.c rtos_msgs.c)
 
 # Not a test: the firmware camlink logic behind a line interface for tools/link_e2e.py (R3.5, Pair C backend).
