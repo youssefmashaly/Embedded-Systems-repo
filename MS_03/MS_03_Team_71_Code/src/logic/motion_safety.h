@@ -25,6 +25,8 @@
  * Release is conditioned (LIMIT_RELEASE_STABLE_MS continuously LOW) and only matters when moving
  * AWAY from a pressed switch, with an independent bound LIMIT_RELEASE_MAX_MS. Both limits active,
  * a wrong-end activation, or a switch that does not release in time -> latched fault.
+ * Stall: while in a moving state the fresh sonar position must change by >= STALL_MIN_PROGRESS_CM within
+ * every STALL_WINDOW_MS, else FAULT_STALL latches (independent of, and earlier than, the move timeout).
  */
 #ifndef MOTION_SAFETY_H
 #define MOTION_SAFETY_H
@@ -105,6 +107,10 @@ typedef struct {
     char       departing;              /* 'L'/'R': moving away from this pressed switch */
     uint32_t   depart_start_ms;
     char       backoff_from;           /* home-return: the switch we hit */
+    /* stall / no-progress (FAULT_STALL): reference re-armed on every entry into a moving state */
+    bool       stall_armed;
+    float      stall_ref_x;
+    uint32_t   stall_ref_ms;
     /* faults */
     uint32_t   faults;
 } motion_safety_t;

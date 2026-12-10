@@ -272,6 +272,17 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
             else if ((uint32_t)(now - m->depart_start_ms) > LIMIT_RELEASE_MAX_MS)
                 latch(m, out, now, FAULT_LIMIT_STUCK);
         }
+        if (m->st != MS_FAULT_LATCHED) {               /* stall / no progress while powered */
+            if (!m->stall_armed) {
+                m->stall_armed = true; m->stall_ref_x = m->x; m->stall_ref_ms = now;
+            } else if (new_valid && fabsf(m->x - m->stall_ref_x) >= STALL_MIN_PROGRESS_CM) {
+                m->stall_ref_x = m->x; m->stall_ref_ms = now;
+            } else if ((uint32_t)(now - m->stall_ref_ms) > STALL_WINDOW_MS) {
+                latch(m, out, now, FAULT_STALL);
+            }
+        }
+    } else {
+        m->stall_armed = false;                         /* re-armed at the next entry into motion */
     }
     if (m->st != MS_FAULT_LATCHED && m->have_target &&
         (uint32_t)(now - m->move_start_ms) > MOTION_MOVE_TIMEOUT_MS)

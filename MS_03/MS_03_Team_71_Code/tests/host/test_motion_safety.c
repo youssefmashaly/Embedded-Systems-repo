@@ -4,6 +4,7 @@
 #include "motion_safety.h"
 #include "tuning.h"
 #include <math.h>
+#include <string.h>
 
 #define PERIOD_MS_FOR_TEST 5u   /* = PERIOD_MOTOR_MS */
 
@@ -252,9 +253,31 @@ int main(int argc, char **argv)
     init(&h, true, 0.0f); x = 0.0f;
     cmd(&h, MCMD_MOVE_COLUMN, 3);
     for (uint32_t t = 0; t < MOTION_MOVE_TIMEOUT_MS + 200 && h.m.st != MS_FAULT_LATCHED; t += 70) {
-        x += 0.05f; sample(&h, x, true); run_ms(&h, 70);   /* barely moving (stall) */
+        x += 0.08f; sample(&h, x, true); run_ms(&h, 70);   /* slow (1.1 cm/s) but always progressing */
     }
-    CHECK((h.all_faults & FAULT_MOVE_TIMEOUT) && h.out.duty == 0, "stalled move -> MOVE_TIMEOUT");
+    CHECK((h.all_faults & FAULT_MOVE_TIMEOUT) && h.out.duty == 0, "slow move -> MOVE_TIMEOUT (11 s FSM backstop kept)");
+    CHECK(!(h.all_faults & FAULT_STALL), "stall false-positive guard: slow but progressing move never latches STALL");
+
+    /* ---- stall / no-progress fault (MG996R: a stalled servo must not sit powered until the 10 s timeout) ---- */
+    CHECK(FAULT_STALL == (1u << 15) && (FAULT_STALL & FAULT_ALL_MASK) && !(FAULT_STALL & 0x7FFFu),
+          "FAULT_STALL is its own distinct bit inside FAULT_ALL_MASK");
+    CHECK(strcmp(fault_bit_name(FAULT_STALL), "STALL") == 0, "FAULT_STALL has a name");
+    init(&h, true, 0.0f); x = 0.0f;
+    cmd(&h, MCMD_MOVE_COLUMN, 3);
+    uint32_t t_stall = 0;
+    for (; t_stall < MOTION_MOVE_TIMEOUT_MS && h.m.st != MS_FAULT_LATCHED; t_stall += 70) {
+        sample(&h, x + ((t_stall / 70u) % 2u ? 0.4f : -0.4f), true); run_ms(&h, 70);   /* powered, sonar noise only */
+    }
+    CHECK((h.all_faults & FAULT_STALL) && !(h.all_faults & FAULT_MOVE_TIMEOUT) && h.out.duty == 0,
+          "no progress while powered -> FAULT_STALL, PWM 0 (noise < STALL_MIN_PROGRESS_CM does not count)");
+    CHECK(t_stall <= STALL_WINDOW_MS + 140u, "stall latched within the window (+2 sonar periods)");
+    CHECK(t_stall >= STALL_WINDOW_MS - 70u, "stall not latched before the window");
+    init(&h, true, 0.0f); x = 0.0f;
+    run_ms(&h, STALL_WINDOW_MS * 2u);                   /* long idle must not pre-age the stall window */
+    sample(&h, 0.0f, true);
+    cmd(&h, MCMD_MOVE_COLUMN, 2);
+    drive(&h, &x, 10.0f, 3000);
+    CHECK(h.ev_count[MEVT_ALIGNED] == 1 && !(h.all_faults & FAULT_STALL), "normal move after a long idle: no STALL");
 
     /* ---- guarded home return with one back-off from the limit ---- */
     init(&h, true, 5.0f);

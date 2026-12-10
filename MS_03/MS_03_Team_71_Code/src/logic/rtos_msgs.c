@@ -19,6 +19,7 @@ const char *fault_bit_name(uint32_t bit)
     case FAULT_QUEUE_FULL:    return "QUEUE_FULL";
     case FAULT_HOMING:        return "HOMING";
     case FAULT_SUPERVISOR:    return "SUPERVISOR";
+    case FAULT_STALL:         return "STALL";
     default:                  return "?";
     }
 }

@@ -100,7 +100,8 @@ typedef struct { uint8_t src; uint8_t code; int16_t a; int32_t b; uint32_t t_ms;
 #define FAULT_QUEUE_FULL       (1u << 12)  /* a safety-relevant event could not be queued     */
 #define FAULT_HOMING           (1u << 13)  /* no plausible absolute position within timeout   */
 #define FAULT_SUPERVISOR       (1u << 14)  /* FSM-level fault (move timeout, gate timeout...)  */
-#define FAULT_ALL_MASK         0x7FFFu      /* 15 bits used; event groups give 24 on RP2040    */
+#define FAULT_STALL            (1u << 15)  /* powered move made no sonar progress (STALL_*)    */
+#define FAULT_ALL_MASK         0xFFFFu      /* 16 bits used; event groups give 24 on RP2040    */
 
 /* ---- egStatus: non-latched status levels ---- */
 #define STATUS_GATES_CLOSED    (1u << 0)   /* set by Actuators when both gates CLOSED (estimate) */
