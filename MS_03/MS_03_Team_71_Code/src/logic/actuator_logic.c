@@ -3,13 +3,26 @@
 #include <stddef.h>
 
 static const uint32_t k_travel_ms[ACT_GATE_COUNT] = { RESET_SERVO_TRAVEL_MS, DROP_SERVO_TRAVEL_MS };
-static const uint16_t k_open_us[ACT_GATE_COUNT]   = { RESET_SERVO_OPEN_US, DROP_SERVO_OPEN_US };
-static const uint16_t k_closed_us[ACT_GATE_COUNT] = { RESET_SERVO_CLOSED_US, DROP_SERVO_CLOSED_US };
 
 void act_logic_init(act_logic_t *a, uint32_t now_ms)
 {
     for (int i = 0; i < ACT_GATE_COUNT; i++) { a->g[i].pos = GATE_CLOSED; a->g[i].since_ms = now_ms; }
+    a->reset_closed_us = RESET_SERVO_CLOSED_US;
+    a->reset_open_us   = RESET_SERVO_OPEN_US;
 }
+
+static bool in_reset_window(uint16_t us) { return us >= RESET_SERVO_MIN_SAFE_US && us <= RESET_SERVO_MAX_SAFE_US; }
+
+bool act_logic_set_reset_pulses(act_logic_t *a, uint16_t closed_us, uint16_t open_us)
+{
+    if (!in_reset_window(closed_us) || !in_reset_window(open_us)) return false;
+    a->reset_closed_us = closed_us;
+    a->reset_open_us   = open_us;
+    return true;
+}
+
+uint16_t act_logic_reset_closed_us(const act_logic_t *a) { return a->reset_closed_us; }
+uint16_t act_logic_reset_open_us(const act_logic_t *a)   { return a->reset_open_us; }
 
 act_cmd_result_t act_logic_command(act_logic_t *a, act_op_t op, uint32_t now_ms, act_pulse_t *pulse)
 {
@@ -36,7 +49,8 @@ act_cmd_result_t act_logic_command(act_logic_t *a, act_op_t op, uint32_t now_ms,
     s->since_ms = now_ms;
     pulse->set = true;
     pulse->gate = g;
-    pulse->pulse_us = open ? k_open_us[g] : k_closed_us[g];
+    if (g == ACT_GATE_DROP) pulse->pulse_us = open ? DROP_SERVO_OPEN_US : DROP_SERVO_CLOSED_US;
+    else                    pulse->pulse_us = open ? a->reset_open_us : a->reset_closed_us;
     return ACT_ACCEPTED;
 }
 

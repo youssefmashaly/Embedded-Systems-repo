@@ -25,7 +25,10 @@ typedef enum {
 typedef enum { ACT_ACCEPTED = 0, ACT_NOOP, ACT_REFUSED_INTERLOCK, ACT_REFUSED_BAD_OP } act_cmd_result_t;
 
 typedef struct { gate_pos_t pos; uint32_t since_ms; } act_gate_state_t;
-typedef struct { act_gate_state_t g[ACT_GATE_COUNT]; } act_logic_t;
+typedef struct {
+    act_gate_state_t g[ACT_GATE_COUNT];
+    uint16_t reset_closed_us, reset_open_us;   /* RESET gate pulses: RAM trims, start at tuning.h defaults */
+} act_logic_t;
 
 typedef struct { bool set; act_gate_t gate; uint16_t pulse_us; } act_pulse_t;
 typedef struct { bool opened[ACT_GATE_COUNT]; bool closed[ACT_GATE_COUNT]; } act_events_t;
@@ -35,6 +38,12 @@ act_cmd_result_t act_logic_command(act_logic_t *a, act_op_t op, uint32_t now_ms,
 void act_logic_update(act_logic_t *a, uint32_t now_ms, act_events_t *ev);
 bool act_logic_both_closed(const act_logic_t *a);
 gate_pos_t act_logic_pos(const act_logic_t *a, act_gate_t g);
+/* RESET gate (GP14) pulses only; the DROP gate always uses DROP_SERVO_*_US. Both values must lie inside
+ * RESET_SERVO_MIN_SAFE_US..RESET_SERVO_MAX_SAFE_US, else false and nothing changes. RAM only (never in flash).
+ * The new value is used by the NEXT gate command (no pulse is emitted here). */
+bool act_logic_set_reset_pulses(act_logic_t *a, uint16_t closed_us, uint16_t open_us);
+uint16_t act_logic_reset_closed_us(const act_logic_t *a);
+uint16_t act_logic_reset_open_us(const act_logic_t *a);
 const char *act_op_name(act_op_t op);
 const char *gate_pos_name(gate_pos_t p);
 

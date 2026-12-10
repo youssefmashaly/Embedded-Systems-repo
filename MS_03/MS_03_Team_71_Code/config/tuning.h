@@ -22,6 +22,16 @@
 #define RESET_SERVO_TRAVEL_MS    700u    /* ESTIMATE */
 #define RESET_HOLD_MS           3000u    /* UNVERIFIED */
 #define SERVO_MOVE_TIMEOUT_MS   2000u    /* gate "reached" must be reported within this, else FAULT */
+/* MG996R RESET servo on GP14 (replaces the reset SG90; the drop SG90 on GP15 is unchanged). Variant (positional or
+ * continuous rotation) UNKNOWN, no datasheet: every figure below is ASSUMED or POLICY. RESET_SERVO_CLOSED/OPEN_US
+ * above stay the compile-time defaults; `rservo closed|open <us>` trims them in RAM only (lost at reboot, never
+ * written to flash) and prints the #define lines to paste here once measured (docs/RESET_SERVO_MG996R.md). */
+#define RESET_SERVO_MIN_SAFE_US 1000u    /* ASSUMED: usual hobby-servo command range; trims outside are refused */
+#define RESET_SERVO_MAX_SAFE_US 2000u    /* ASSUMED */
+#define RSERVO_TEST_HOLD_MS     1000u    /* POLICY: `rservo test` holds OPEN this long, then closes */
+_Static_assert(RESET_SERVO_MIN_SAFE_US <= RESET_SERVO_CLOSED_US && RESET_SERVO_CLOSED_US <= RESET_SERVO_MAX_SAFE_US &&
+               RESET_SERVO_MIN_SAFE_US <= RESET_SERVO_OPEN_US && RESET_SERVO_OPEN_US <= RESET_SERVO_MAX_SAFE_US,
+               "reset servo defaults inside the safe window");
 
 /* ======================= Calibration (ultrasonic -> carriage position) =======================
  * Logical position x (cm) = US_DISTANCE_SIGN * (raw_cm - US_HOME_RAW_CM).

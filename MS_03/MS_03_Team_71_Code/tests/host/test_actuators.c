@@ -35,6 +35,23 @@ int main(int argc, char **argv)
     CHECK(ev.closed[ACT_GATE_RESET] && !ev.opened[ACT_GATE_RESET] && act_logic_both_closed(&a), "reset closed");
     CHECK(act_logic_command(&a, ACT_OP_TONE, 0, &p) == ACT_REFUSED_BAD_OP, "tone is not a gate op");
 
+    /* reset-servo RAM trims (MG996R on GP14): only the RESET gate's pulses change; DROP keeps its constants */
+    act_logic_init(&a, 0);
+    CHECK(act_logic_reset_closed_us(&a) == RESET_SERVO_CLOSED_US && act_logic_reset_open_us(&a) == RESET_SERVO_OPEN_US,
+          "boot: reset trims = tuning.h defaults");
+    CHECK(!act_logic_set_reset_pulses(&a, RESET_SERVO_MIN_SAFE_US - 1, RESET_SERVO_OPEN_US) &&
+          !act_logic_set_reset_pulses(&a, RESET_SERVO_CLOSED_US, RESET_SERVO_MAX_SAFE_US + 1) &&
+          act_logic_reset_closed_us(&a) == RESET_SERVO_CLOSED_US && act_logic_reset_open_us(&a) == RESET_SERVO_OPEN_US,
+          "trims outside the safe window are refused and change nothing");
+    CHECK(act_logic_set_reset_pulses(&a, 1234, 1777), "trims inside the window are accepted");
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_RESET, 10, &p) == ACT_ACCEPTED && p.pulse_us == 1777, "open uses the open trim");
+    CHECK(act_logic_command(&a, ACT_OP_CLOSE_RESET, 20, &p) == ACT_ACCEPTED && p.pulse_us == 1234, "close uses the closed trim");
+    act_logic_update(&a, 20 + RESET_SERVO_TRAVEL_MS, &ev);
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 2000, &p) == ACT_ACCEPTED && p.pulse_us == DROP_SERVO_OPEN_US &&
+          p.gate == ACT_GATE_DROP, "drop open pulse unchanged by reset trims");
+    CHECK(act_logic_command(&a, ACT_OP_CLOSE_DROP, 2100, &p) == ACT_ACCEPTED && p.pulse_us == DROP_SERVO_CLOSED_US,
+          "drop closed pulse unchanged by reset trims");
+
     /* tone sequencer: WIN = f1 150 ms, gap 100 ms, f2 250 ms, then silence */
     tone_seq_t t; uint32_t hz = 99;
     tone_seq_init(&t);
