@@ -570,3 +570,132 @@ R5.2 Re-verify with evidence (grep/test) that: the motor is off on every boot/fa
 R5.3 Update docs/STATUS_MATRIX.md and RTOS_ARCHITECTURE.md with the new objects/commands/tasks and the final honest status labels.
 R5.4 Commit locally (do not push). Final answer format: files changed, new console commands list, test output, status matrix, what the team
      still must do on hardware, and any remaining open questions (list plainly; do NOT claim "zero problems" - list residual risks).
+
+=====================================================================
+FOLLOW-UP PROMPT (2026-12-10): user message
+=====================================================================
+Read docs/Team71_MS3_MG996R_Motor_Prompt.txt completely and follow it exactly. Answers to your Step 0 questions: Q1 we do NOT know yet whether the MG996R is continuous-rotation or positional; Q2 we do not know yet how it will be coupled to the carriage; Q3 the MD10C stays as a selectable fallback (compile-time macro, default SERVO_CR); Q4 no datasheet yet, so mark every pulse-width and current figure as ASSUMED in tuning.h and the docs, and make the safety-critical ones run-time calibratable.
+Because the variant is unknown, do both: (1) implement the full continuous-rotation (CR) driver and everything in section 3, since only a CR servo can drive the rail; (2) also write docs/MOTOR_MG996R_POSITIONAL_PROPOSAL.md for the positional case, but do not implement the positional mode. Make `servo test` and `servo status` the way the team finds out which variant they have, and write a short step-by-step in docs/MOTOR_MG996R.md for doing that uncoupled, with a hand near the power switch. Document that if the servo turns out to be positional, the team must stop and send you the result before coupling it to the carriage.
+Do not change the FSM, supervisor, Stateflow contract behavior, or the camera/Wi-Fi code. All 19 host suites and tests/host/test_stateflow_contract.c must still pass. Commit locally in small commits, do not push, and use only the status labels from the prompt. Nothing is hardware verified.
+
+=====================================================================
+FOLLOW-UP PROMPT FILE: docs/Team71_MS3_MG996R_Motor_Prompt.txt (verbatim)
+=====================================================================
+TEAM 71 / CSEN701 - MS3 - REPLACE THE CARRIAGE MOTOR: DC MOTOR + MD10C  ->  MG996R SERVO
+Paste into Claude Code in the embedded-systems-project folder (firmware in MS_03/MS_03_Team_71_Code, latest main).
+
+=====================================================================
+0. RULES (same as docs/Team71_MS3_RTOS_ClaudeCode_Prompt.txt section 0, plus these)
+=====================================================================
+- NEVER invent numbers. Pulse widths, deadband, speed limits and neutral are CALIBRATION or DATASHEET values: take them from the
+  datasheet the team has (ask the user to paste it if you need it), put them in config/tuning.h with a comment saying where they come from
+  and whether they are VERIFIED or ASSUMED, and expose the safety-critical ones to run-time calibration. Defaults must be conservative.
+- Status labels only: NOT STARTED | IMPLEMENTED | HOST TESTED | PICO BUILD PASSED | PENDING-HARDWARE | BLOCKED. Nothing is HARDWARE VERIFIED.
+- Safety first. The existing guarantees must survive the motor change: motor outputs safe at boot and on every fault path; only the
+  motor task writes the motor pin; both limit switches always active and never bypassed; stop INTO a limit is immediate; stale/invalid
+  sonar stops and latches a fault; reversal dead-time; invalid calibration = no move (the guided cal jog/findends exceptions stay fenced).
+- Do NOT change the FSM, the supervisor, the Stateflow contract behavior, or the camera/Wi-Fi code. Only the motor driver layer, its
+  calibration data, console commands, docs and tests change. tests/host/test_stateflow_contract.c and all 19 host suites must still pass.
+- Commit locally in small commits. Do not push. Append this prompt to MS_03/MS_03_Prompts.txt.
+
+=====================================================================
+1. WHAT CHANGED AND WHY THE CURRENT CODE CANNOT WORK UNCHANGED
+=====================================================================
+The carriage used a brushed DC motor on a Cytron MD10C driver: GP16 = PWM duty (speed), GP17 = DIR level (direction), "PWM 0" = stopped.
+The team now has an MG996R. That is a hobby SERVO, not a DC motor: it takes a 50 Hz signal on ONE wire where the PULSE WIDTH
+(about 1000-2000 us, mid ~1500 us; confirm the exact range from the datasheet) is the command. It does NOT take a PWM duty + DIR pair and
+must NOT be connected to the MD10C. Consequences:
+ a) Two physical variants exist and the software is different:
+      CR  = continuous-rotation (modified or "360 degree") MG996R: pulse width sets SPEED and DIRECTION around a neutral (stop) pulse.
+      POS = standard positional MG996R (~180 degrees): pulse width sets an ANGLE; it cannot drive a carriage along a rail by itself.
+ b) For a CR servo, "stop" is the NEUTRAL pulse, not "0 duty". Neutral differs per servo, has a deadband, and drifts, so it must be
+    calibrated. No pulses at all is not a safe, well-defined stop (behavior depends on the unit) - define it explicitly.
+ c) Power: an MG996R can pull ~2.5 A at stall (verify with the datasheet): it needs its own external 4.8-7.2 V supply (confirm),
+    a common ground with the Pico, and a bulk capacitor near the servo. It must NEVER be powered from the Pico's pins.
+ d) The servo has no end stops or feedback in software: the limit switches + sonar remain the only position information.
+
+=====================================================================
+2. STEP 0 - DECISION GATE (do this first; ask the user, do not guess)
+=====================================================================
+Ask the user (one short message) and wait for the answers:
+  Q1. Is the MG996R continuous-rotation (spins freely when given a pulse) or standard positional (stops at about 180 degrees)?
+      If they do not know, give them this safe test: uncoupled, powered from its external supply, with the servo horn removed or free,
+      run `servo test` (you will implement it below) or any tiny known sketch that outputs 1500 us: a CR servo sits still or creeps,
+      and with 1300 us / 1700 us it spins continuously one way / the other; a positional servo moves to an angle and stops.
+  Q2. How does the servo move the carriage (pulley + belt, rack and pinion, lever/arm)? Rough travel length?
+  Q3. Is the MD10C still fitted, to be kept as a selectable fallback, or removed?
+  Q4. Datasheet or supplier page for the exact unit (pulse range, supply voltage, stall current).
+If the answer is POSITIONAL (POS): do NOT implement open-loop sweeping on your own. Write docs/MOTOR_MG996R_POSITIONAL_PROPOSAL.md with the
+options (e.g. lever/arm mapped to 3 angles with sonar verification, or mechanical conversion to a CR servo / gear motor), their safety
+and accuracy consequences, and STOP for the user's decision.
+If the answer is CONTINUOUS (CR): continue below.
+
+=====================================================================
+3. IMPLEMENTATION (variant CR)
+=====================================================================
+3.1 Driver abstraction. Keep the existing motor HAL interface used by MotorSafetyMotion. Add a second driver `motor_servo_cr` next to the
+    MD10C driver; select with ONE compile-time macro in tuning.h (TEAM71_MOTOR_DRIVER = MD10C | SERVO_CR). Default for the new hardware:
+    SERVO_CR. Do NOT make this a runtime switch: choosing the wrong driver on hardware must not be possible by a console typo.
+    Pure mapping logic (speed command -> pulse width, clamping, deadband, ramp) goes in src/logic/ with no Pico includes (host-testable).
+3.2 Signal generation: hardware PWM at 50 Hz with 1 us resolution (set the slice divider/wrap accordingly), pulse width in microseconds,
+    never outside [PULSE_MIN_SAFE_US, PULSE_MAX_SAFE_US] from tuning.h (conservative, narrower than the datasheet extremes, to protect the
+    gears). Keep the signal on GP16 so wiring is the old "PWM" wire; GP17 (old DIR) becomes UNUSED: configure it as a plain input with
+    pull-down or leave it untouched, and document it. Check the PWM slice assignment against slice 7 (GP14/GP15 gates): GP16/GP17 share
+    slice 0, so GP17 must never be driven with a different frequency; update pins.h compile-time checks and docs/PIN_MAP.md.
+3.3 Semantics (document in docs/MOTOR_MG996R.md):
+      STOP        = neutral pulse, output kept running (not "no signal"), at boot BEFORE the scheduler, on every fault, halt, overflow,
+                    malloc failure, watchdog path, and whenever calibration/sonar/limit data is invalid.
+      FORWARD/REV = neutral +/- offset, offset = speed command scaled to a small configurable max span (tuning.h, conservative default
+                    well inside the datasheet range), with the existing ramp rate limit and the existing reversal dead-time at neutral.
+      Direction   : the existing "dir_right_level" calibration field generalizes to "sign of the pulse offset that moves toward the RIGHT
+                    limit". The guided `cal findends` already discovers it from which limit switch triggers: reuse it, do not ask the
+                    human to guess.
+3.4 Neutral calibration (new, safety relevant): neutral pulse (default 1500 us, ASSUMED) and deadband are stored in the flash calibration
+    record (bump the record version; an old record simply fails CRC/version = invalid = refuse to move, which is the safe outcome).
+    Console commands, handled in Diagnostics and forwarded as messages (Diagnostics never touches the pin):
+      servo status | servo neutral <us> | servo deadband <us> | servo test
+    - `servo neutral <us>` accepts only a value inside a narrow window around 1500 (from tuning.h), applies it immediately to the idle output
+      (motor must be stopped, calibration mode or not-in-game), and is saved with `cal save`.
+    - `servo test` (bench only, refused during a game or with a latched fault): holds neutral for 2 s, then a very small +offset for 0.5 s,
+      returns to neutral, then a small -offset for 0.5 s, returns to neutral. Limits still stop it. It exists so the team can see the
+      direction and find the creep-free neutral with the carriage UNCOUPLED.
+    - Update docs/CALIBRATION_RUNBOOK.md: neutral trimming FIRST (uncoupled, no creep at neutral), then direction discovery, then the
+      existing column calibration.
+3.5 Stall / no-progress protection (new): the servo can stall under load at high current. While a move is commanded, if the fresh sonar
+    reading does not change by at least a configurable amount within a configurable window (and no limit is hit), stop, latch a fault, and
+    report it as a distinct fault bit. Keep the existing 11 s move timeout. Host-test both.
+3.6 Do not change task priorities, periods or queue layout. Re-check the 5 ms motor task still only does bounded work.
+3.7 Selftest/rtos output: add the active driver name, current output pulse in us, neutral, max span, and calibration state. Never print
+    anything from the motor task; keep using the log queue.
+3.8 Power and wiring documentation (docs/MOTOR_MG996R.md and docs/HARDWARE_DAY.md): servo signal -> GP16; servo ground to Pico GND AND
+    to the servo supply ground; servo + wire to its own external supply (voltage/current from the datasheet), NOT to VBUS/VSYS/3V3;
+    bulk capacitor across the servo supply near the servo; keep the old MD10C disconnected from GP16 if the macro is SERVO_CR;
+    first power-up with the horn/belt disconnected and the supply current-limited if the team's supply allows it; hand near the power switch.
+    Note the hardware risk that GP16 floats during reset: say what the servo does without pulses is UNKNOWN until tested, and put it in the bench checklist.
+
+=====================================================================
+4. TESTS (host tests first, then the Pico build)
+=====================================================================
+Write tests BEFORE the driver code where practical. Required cases: speed->pulse mapping and clamping at both ends; neutral + deadband;
+output never outside the safe window for any input (property test over random commands); boot/fault/invalid-calibration => neutral;
+reversal dead-time still enforced; ramp limit; direction sign mapping with findends results from both orientations; stop-into-limit still
+immediate; stale sonar fault; stall/no-progress fault and its false-positive guard (slow legitimate movement must not trip it); the new
+calibration record version, CRC, old-record rejection, and `servo neutral` bounds; the MD10C driver path still passes its existing tests
+when the macro selects MD10C; `servo test` refused in the forbidden states.
+Run ALL host suites, tests/host/test_stateflow_contract.c, tools/ownership_audit.py (update the rules for the new driver file and keep
+"only the motor task writes GP16"), the Pico build for team71_final (0 warnings), and report real output and the new UF2 size/RAM.
+
+=====================================================================
+5. DOCS AND STATUS
+=====================================================================
+Update: docs/PIN_MAP.md, docs/CALIBRATION_RUNBOOK.md, docs/BENCH_CHECKLIST.md (add: neutral creep test, direction test, stall test, behavior
+with no pulses, current draw at normal load and at stall with a meter, supply sag check on the Pico while the servo moves, Wi-Fi/echo
+still fine while the servo runs), docs/HARDWARE_DAY.md, docs/STATUS_MATRIX.md, docs/RTOS_ARCHITECTURE.md. Add docs/MOTOR_MG996R.md.
+Mark every new item HOST TESTED / PICO BUILD PASSED / PENDING-HARDWARE honestly.
+
+=====================================================================
+6. FINAL RESPONSE
+=====================================================================
+Files changed; the answers you got to Q1-Q4; the new console commands; real test output; UF2 size; status matrix; the exact wiring and
+power checklist for the team; the bench measurements still needed (neutral value found, safe max span, stall current, any creep); and the
+residual risks listed plainly. Do not claim the new motor "works": only hardware testing can show that.
