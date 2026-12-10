@@ -262,6 +262,7 @@ int main(int argc, char **argv)
     CHECK(FAULT_STALL == (1u << 15) && (FAULT_STALL & FAULT_ALL_MASK) && !(FAULT_STALL & 0x7FFFu),
           "FAULT_STALL is its own distinct bit inside FAULT_ALL_MASK");
     CHECK(strcmp(fault_bit_name(FAULT_STALL), "STALL") == 0, "FAULT_STALL has a name");
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_SERVO_CR
     init(&h, true, 0.0f); x = 0.0f;
     cmd(&h, MCMD_MOVE_COLUMN, 3);
     uint32_t t_stall = 0;
@@ -278,6 +279,28 @@ int main(int argc, char **argv)
     cmd(&h, MCMD_MOVE_COLUMN, 2);
     drive(&h, &x, 10.0f, 3000);
     CHECK(h.ev_count[MEVT_ALIGNED] == 1 && !(h.all_faults & FAULT_STALL), "normal move after a long idle: no STALL");
+#else
+    /* MD10C (default) build: FAULT_STALL is never raised (team decision 2026-12-10). A powered move with NO progress
+     * at all runs until the pre-MG996R backstop MOVE_TIMEOUT, exactly as before; the stall window passes silently. */
+    init(&h, true, 0.0f); x = 0.0f;
+    cmd(&h, MCMD_MOVE_COLUMN, 3);
+    bool powered_past_window = false;
+    uint32_t t_nop = 0;
+    for (; t_nop < MOTION_MOVE_TIMEOUT_MS + 200u && h.m.st != MS_FAULT_LATCHED; t_nop += 70) {
+        sample(&h, x + ((t_nop / 70u) % 2u ? 0.4f : -0.4f), true); run_ms(&h, 70);   /* powered, sonar noise only */
+        if (t_nop > 2u * STALL_WINDOW_MS && h.out.duty > 0) powered_past_window = true;
+    }
+    CHECK(powered_past_window && !(h.all_faults & FAULT_STALL), "MD10C: no progress past the stall window -> no FAULT_STALL");
+    CHECK((h.all_faults & FAULT_MOVE_TIMEOUT) && h.out.duty == 0 && t_nop >= MOTION_MOVE_TIMEOUT_MS - 140u,
+          "MD10C: no-progress move ends on MOVE_TIMEOUT (pre-MG996R behaviour), PWM 0");
+    /* slow approach/back-off style motion (well under 0.67 cm/s) also never latches STALL */
+    init(&h, true, 0.0f); x = 0.0f;
+    cmd(&h, MCMD_MOVE_COLUMN, 3);
+    for (uint32_t t = 0; t < 4u * STALL_WINDOW_MS && h.m.st != MS_FAULT_LATCHED; t += 70) {
+        x += 0.02f; sample(&h, x, true); run_ms(&h, 70);   /* 0.29 cm/s */
+    }
+    CHECK(!(h.all_faults & FAULT_STALL), "MD10C: very slow progress never latches FAULT_STALL");
+#endif
 
     /* ---- guarded home return with one back-off from the limit ---- */
     init(&h, true, 5.0f);

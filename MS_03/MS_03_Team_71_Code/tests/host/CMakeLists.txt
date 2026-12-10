@@ -38,6 +38,11 @@ team71_host_test(test_actuators  test_actuators.c  actuator_logic.c)
 team71_host_test(test_rservo    test_rservo.c    rservo_logic.c actuator_logic.c)
 team71_host_test(test_sonar      test_sonar.c      sonar_logic.c)
 team71_host_test(test_motion_safety test_motion_safety.c motion_safety.c rtos_msgs.c calib.c store_rec.c)
+# FAULT_STALL is compiled only in the SERVO_CR build: these two run the same suites with that macro, so the stall
+# checks still run in the default (MD10C) host build. Do not configure the whole tree with -DTEAM71_MOTOR_DRIVER=...MD10C
+# in CMAKE_C_FLAGS (it would clash with these per-target defines); the default IS MD10C.
+team71_host_test(test_motion_safety_servocr test_motion_safety.c motion_safety.c rtos_msgs.c calib.c store_rec.c
+                 DEFS TEAM71_MOTOR_DRIVER=MOTOR_DRV_SERVO_CR)
 team71_host_test(test_e2e       test_e2e.c       fsm.c counters.c supervisor_logic.c motion_safety.c actuator_logic.c rtos_msgs.c calib.c store_rec.c)
 team71_host_test(test_calib     test_calib.c     calib.c store_rec.c)
 team71_host_test(test_cal_ctl   test_cal_ctl.c   cal_ctl.c motor_ctl.c motion_safety.c rtos_msgs.c calib.c store_rec.c servo_cr.c)
@@ -48,6 +53,8 @@ team71_host_test(test_proto     test_proto.c     proto.c rtos_msgs.c)
 team71_host_test(test_selftest  test_selftest.c  selftest.c)
 team71_host_test(test_servo_cr   test_servo_cr.c   servo_cr.c)
 team71_host_test(test_servo_motion test_servo_motion.c motion_safety.c servo_cr.c rtos_msgs.c calib.c store_rec.c)
+team71_host_test(test_servo_motion_servocr test_servo_motion.c motion_safety.c servo_cr.c rtos_msgs.c calib.c store_rec.c
+                 DEFS TEAM71_MOTOR_DRIVER=MOTOR_DRV_SERVO_CR)
 team71_host_test(test_stateflow_contract test_stateflow_contract.c supervisor_logic.c fsm.c counters.c actuator_logic.c rtos_msgs.c)
 
 # Not a test: the firmware camlink logic behind a line interface for tools/link_e2e.py (R3.5, Pair C backend).

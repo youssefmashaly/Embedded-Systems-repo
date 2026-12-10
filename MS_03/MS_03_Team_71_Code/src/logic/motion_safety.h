@@ -27,6 +27,7 @@
  * a wrong-end activation, or a switch that does not release in time -> latched fault.
  * Stall: while in a moving state the fresh sonar position must change by >= STALL_MIN_PROGRESS_CM within
  * every STALL_WINDOW_MS, else FAULT_STALL latches (independent of, and earlier than, the move timeout).
+ * Compiled ONLY in the SERVO_CR build: the default MD10C build never raises FAULT_STALL (test_motion_safety).
  */
 #ifndef MOTION_SAFETY_H
 #define MOTION_SAFETY_H

@@ -113,12 +113,18 @@ int main(int argc, char **argv)
     while (!(h.faults & FAULT_SONAR_STALE) && h.in.now_ms - t0 < 2000) tick(&h);
     CHECK((h.faults & FAULT_SONAR_STALE) && h.sv.pulse_us == neutral(), "stale sonar while moving: fault and neutral on the same tick");
 
-    /* stall: powered, no progress -> FAULT_STALL and neutral */
+    /* stall: powered, no progress -> FAULT_STALL and neutral (FAULT_STALL exists only in the SERVO_CR build;
+     * test_servo_motion_servocr runs this; in the MD10C build the move timeout backstop applies instead) */
     init(&h, true, 0.0f);
     cmd(&h, MCMD_MOVE_COLUMN, 3);
     t0 = h.in.now_ms;
-    while (!h.faults && h.in.now_ms - t0 < MOTION_MOVE_TIMEOUT_MS) { sample(&h, 0.0f); run(&h, 70); }
+    while (!h.faults && h.in.now_ms - t0 < MOTION_MOVE_TIMEOUT_MS + 200u) { sample(&h, 0.0f); run(&h, 70); }
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_SERVO_CR
     CHECK((h.faults & FAULT_STALL) && h.sv.pulse_us == neutral(), "stall (no progress): FAULT_STALL, neutral");
+#else
+    CHECK(!(h.faults & FAULT_STALL) && (h.faults & FAULT_MOVE_TIMEOUT) && h.sv.pulse_us == neutral(),
+          "MD10C build: no progress -> MOVE_TIMEOUT (no FAULT_STALL), neutral");
+#endif
 
     /* external fault (e.g. Supervisor latched one): neutral */
     init(&h, true, 0.0f); x = 0.0f;

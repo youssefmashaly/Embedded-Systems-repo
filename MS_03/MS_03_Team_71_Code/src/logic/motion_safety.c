@@ -272,6 +272,9 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
             else if ((uint32_t)(now - m->depart_start_ms) > LIMIT_RELEASE_MAX_MS)
                 latch(m, out, now, FAULT_LIMIT_STUCK);
         }
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_SERVO_CR
+        /* SERVO_CR build ONLY (team decision 2026-12-10): the default MD10C build behaves exactly as before the
+         * MG996R work (no FAULT_STALL; the move timeout stays the no-progress backstop). docs/MD10C_DEFAULT_AUDIT.md */
         if (m->st != MS_FAULT_LATCHED) {               /* stall / no progress while powered */
             if (!m->stall_armed) {
                 m->stall_armed = true; m->stall_ref_x = m->x; m->stall_ref_ms = now;
@@ -281,6 +284,7 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
                 latch(m, out, now, FAULT_STALL);
             }
         }
+#endif
     } else {
         m->stall_armed = false;                         /* re-armed at the next entry into motion */
     }
