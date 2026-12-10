@@ -35,6 +35,7 @@ team71_host_test(test_fsm_startover_anytime test_fsm.c fsm.c counters.c DEFS FSM
 team71_host_test(test_fsm_ms3    test_fsm_ms3.c    fsm.c counters.c)
 team71_host_test(test_rtos_config test_rtos_config.c rtos_msgs.c)
 team71_host_test(test_actuators  test_actuators.c  actuator_logic.c)
+team71_host_test(test_rservo    test_rservo.c    rservo_logic.c actuator_logic.c)
 team71_host_test(test_sonar      test_sonar.c      sonar_logic.c)
 team71_host_test(test_motion_safety test_motion_safety.c motion_safety.c rtos_msgs.c calib.c store_rec.c)
 team71_host_test(test_e2e       test_e2e.c       fsm.c counters.c supervisor_logic.c motion_safety.c actuator_logic.c rtos_msgs.c calib.c store_rec.c)
