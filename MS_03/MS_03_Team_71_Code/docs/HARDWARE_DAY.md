@@ -5,11 +5,18 @@ PENDING-HARDWARE until its output is pasted back (step 7). A PASS printed by `se
 firmware, not HARDWARE VERIFIED: that needs the witness and the pasted evidence.
 
 People: one person on the console, one with a hand on the motor power switch at all times when the motor is powered.
-That is the MG996R's own servo supply in the default build, or the MD10C supply in the `-DTEAM71_MOTOR_DRIVER=MD10C` fallback. Witnesses as in BENCH_CHECKLIST.md: Ahmed (RTOS timing), Zeyad (motor, limits), Adam (sonar).
+That is the MD10C supply in the default build (confirmed hardware), or the MG996R's own supply only in the optional `SERVO_CR` build. Witnesses as in BENCH_CHECKLIST.md: Ahmed (RTOS timing), Zeyad (motor, limits), Adam (sonar).
 
 Do the steps **in order**. Do not skip ahead to a coupled motor run.
 
-## 0. MG996R wiring and power (default build `SERVO_CR`): before anything is powered
+## 0R. Reset-gate MG996R (GP14) and buzzer (GP19): before anything is powered
+
+- Reset gate: the MG996R replaces the SG90 on **GP14** only (drop SG90 on GP15 unchanged). Own regulated 5–6 V supply, common
+  GND, never Pico 3V3. Run the **identification test uncoupled first**: docs/RESET_SERVO_MG996R.md §3. If it is continuous
+  rotation, stop: it cannot hold a gate angle.
+- Buzzer: stays gated OFF (`TEAM71_BUZZER_ENABLED 0`). Do not wire the 3-pin module until the photos in docs/BUZZER.md are checked.
+
+## 0. (Optional `SERVO_CR` build only, NOT the confirmed hardware) MG996R carriage wiring and power
 
 Full details: docs/MOTOR_MG996R.md and docs/PIN_MAP.md. Every figure here is ASSUMED: no datasheet yet.
 1. Servo **signal → GP16** (physical pin 21). **Nothing on GP17.** The MD10C is **disconnected** from GP16/GP17.

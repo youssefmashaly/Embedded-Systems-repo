@@ -1,5 +1,9 @@
 # MG996R carriage servo
 
+> **2026-12-10, confirmed hardware (Ahmed): the carriage is the DC motor on the MD10C (default build). The MG996R only replaces
+> the reset-gate SG90 on GP14 (docs/RESET_SERVO_MG996R.md).** This file describes the OPTIONAL, non-default `SERVO_CR` build,
+> kept in the tree. Where it says "default", read "optional".
+
 **Status:**
 - Continuous-rotation (CR) driver, servo commands, stall fault, record v2: HOST TESTED + PICO BUILD PASSED (both drivers, 0 warnings).
 - Everything on real hardware: PENDING-HARDWARE. Nothing in this file is HARDWARE VERIFIED.
@@ -30,7 +34,7 @@ You need:
 
 One person types, one person keeps a **hand on the servo supply switch** the whole time.
 
-1. Flash `team71_final.uf2` (default build = `SERVO_CR`). Open the USB console at 115200.
+1. Flash a `team71_final.uf2` built with `-DTEAM71_MOTOR_DRIVER=SERVO_CR` (optional build; the default is MD10C). Open the USB console at 115200.
 2. Power the servo supply. From boot on, the Pico sends the neutral pulse continuously.
    Watch the horn for 10 s and write down one of:
    - "still";
@@ -158,10 +162,10 @@ calibration=VALID|INVALID`. Diagnostics prints them from the motor task's status
 7. Limit switches stay as before: NC to GP18 (right) / GP20 (left), pull-up, HIGH = pressed or open.
 8. GP16 floats during reset and boot: servo behaviour without pulses is **unknown** until you test it (BENCH_CHECKLIST).
 
-## Building the fallback
+## Building the optional SERVO_CR build
 
 ```
-cmake -S . -B build -G Ninja -DTEAM71_MOTOR_DRIVER=MD10C   (default: SERVO_CR)
+cmake -S . -B build -G Ninja -DTEAM71_MOTOR_DRIVER=SERVO_CR   (default: MD10C)
 ```
 Do not switch the macro without also switching the wiring. The macro is compile-time only, on purpose: a console typo cannot change
 the driver.

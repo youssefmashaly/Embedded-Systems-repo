@@ -1,5 +1,9 @@
 # MG996R positional variant: proposal only (NOT STARTED, not implemented)
 
+> **2026-12-10, confirmed hardware (Ahmed): the carriage is the DC motor on the MD10C (default build). The MG996R only replaces
+> the reset-gate SG90 on GP14 (docs/RESET_SERVO_MG996R.md).** This file describes the OPTIONAL, non-default `SERVO_CR` build,
+> kept in the tree. Where it says "default", read "optional".
+
 **Status:** NOT STARTED, on purpose. Nothing in the firmware drives a positional servo. The team decides from the options below,
 and only after `servo test` ([MOTOR_MG996R.md](MOTOR_MG996R.md)) has shown the unit really is positional.
 

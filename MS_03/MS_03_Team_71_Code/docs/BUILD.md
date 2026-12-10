@@ -50,7 +50,7 @@ Flash: hold BOOTSEL, plug in USB, copy `team71_final.uf2` to the `RPI-RP2` drive
 Options (pass with `-D` at configure time; all off by default except the motor driver):
 | Option | Effect |
 |---|---|
-| `TEAM71_MOTOR_DRIVER=SERVO_CR\|MD10C` | carriage motor driver, compile time only. **Default `SERVO_CR`** (MG996R continuous-rotation servo on GP16, GP17 unused). `MD10C` = the previous DC motor driver (GP16 PWM + GP17 DIR). Use a fresh build folder when switching, and switch the wiring too (docs/MOTOR_MG996R.md) |
+| `TEAM71_MOTOR_DRIVER=SERVO_CR\|MD10C` | carriage motor driver, compile time only. **Default `MD10C`** (DC motor on the Cytron MD10C: GP16 PWM + GP17 DIR, confirmed hardware 2026-12-10). `SERVO_CR` = optional MG996R continuous-rotation build (GP16 pulse, GP17 unused), CMake prints a warning. Use a fresh build folder when switching, and switch the wiring too (docs/MOTOR_MG996R.md) |
 | `TEAM71_INJECT_CREATE_FAIL_TASK=<0..6>` | **bench test J only**: pretends that task N failed to be created, so the board must halt with the motor off |
 | edit `TEAM71_CALIBRATION_MEASURED` / column values in `config/tuning.h` | the motor stays in CAL_REQUIRED until measured values are entered |
 | edit `TEAM71_BUZZER_ENABLED` in `config/tuning.h` | 0 (default) = GP19 never touched. Set 1 only after the buzzer type is confirmed |

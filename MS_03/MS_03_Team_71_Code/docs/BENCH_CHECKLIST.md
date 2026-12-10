@@ -19,10 +19,10 @@ HARDWARE VERIFIED. Nothing in this file has been run yet.
    the compile-time `TEAM71_CALIBRATION_MEASURED` fallback is not needed). Until then every game move is refused.
    That is intended. Start with `selftest` (docs/HARDWARE_DAY.md step 2): it moves nothing.
 6. **Motor UNCOUPLED** (belt or coupling removed) for the first run of C and D. Keep a hand on the motor power
-   switch: the MD10C supply, or the MG996R's own supply in the default `SERVO_CR` build.
+   switch: the MD10C supply (default build), or the MG996R's own supply in the optional `SERVO_CR` build.
 7. MD10C build only: recommended before any coupled run, an external pull-down (e.g. 10 kΩ) on the MD10C PWM input.
    GP16 floats during reset (see RTOS_ARCHITECTURE §4). MG996R: what it does without pulses is unknown, see test S4.
-8. Default build = MG996R (`SERVO_CR`). Run **S1–S8 first** (servo uncoupled). Where tests C, D, F, G, J mention "PWM 0",
+8. Default build = **MD10C** (confirmed hardware): skip S1–S8. Optional `SERVO_CR` build only: run **S1–S8 first** (servo uncoupled). Where tests C, D, F, G, J mention "PWM 0",
    read it as "GP16 back to the neutral pulse", and GP16 in G as a 50 Hz pulse train, not 20 kHz.
 
 | Test | Steps | Expected result | Measurement method | Witness | Result (paste evidence) |
@@ -38,7 +38,7 @@ HARDWARE VERIFIED. Nothing in this file has been run yet.
 | **I** Load + logging | 1. Ping flood + stub traffic + repeated `rtos` + a full game. 2. 10 min run. | No `wd_skip` growth. No watchdog reset. `worst_late` of Motor < 1 ms target (design: J small). Min stack high-water ≥ 25 % of each stack. `min_ever_free` heap ≥ 25 % of 64 KiB. | 3 `rtos` tables (start/middle/end). Adjust stacks/priorities only from these numbers and record the final table in RTOS_ARCHITECTURE §1. | Ahmed | |
 | **J** Fault injection | a) Build with `-DTEAM71_INJECT_CREATE_FAIL_TASK=3`, flash. b) Queue full: mash buttons during a move. c) Unplug sonar (as D). d) Wi-Fi unreachable: wrong laptop IP via `wifi set host <wrong IP>` + `wifi save`. e) Operator reset: press RUN/reset while moving (uncoupled). f) Limit stuck: hold a limit pressed at boot and during a home return. g) Motor stop path: Start Over while a fault is latched. | a) `{"type":"halt",...,"detail":303}` printed every second, motor never moves. b) No motion from dropped events. c) Stale fault. d) CAMERA_ERROR at once on Confirm, never WIN, link retries with backoff. e) Motor stops at reset, `[BOOT]` line on restart, PWM 0 at boot. f) `LIMIT_STUCK`/limit fault, no motion. g) First Start Over clears (if safe), second runs the reset. Re-homing before any move. | Serial log for each, scope GP16 for e). Restore the normal build after a). | Zeyad (b, c, e, f, g), Ahmed (a, d) | |
 
-## MG996R tests (default build `SERVO_CR`; see docs/MOTOR_MG996R.md)
+## MG996R carriage tests (optional `SERVO_CR` build only; see docs/MOTOR_MG996R.md). Reset-gate MG996R: docs/RESET_SERVO_MG996R.md
 
 Servo **uncoupled** for S1–S4, on its **own external supply** (never VBUS/VSYS/3V3), common ground with the Pico, bulk capacitor
 near the servo, MD10C disconnected, supply current-limited if possible, hand on the servo supply switch.

@@ -95,7 +95,9 @@ Rules:
 | qActuatorCmd (8) / qActuatorEvt (8) | Supervisor / Actuators | Actuators / Supervisor | gate ops (closes first), tones |
 | qCameraReq (2) / qCameraResult (4) | Supervisor / CameraWiFi | CameraWiFi / Supervisor | session- and request-id checked on both sides |
 | qLog (16) | every task (`app_log`, never blocks) | Diagnostics | lossy by design. A fault is never reported ONLY through here |
-| qDiagCmd (4) | Diagnostics | Supervisor | `b` tone test |
+| qDiagCmd (4) | Diagnostics | Supervisor | `b` / `buzz test` tone test |
+| qRservoCmd (2) | Diagnostics | Actuators | `rservo closed\|open <us>` / `rservo test`: RESET gate (GP14) RAM trims + test (docs/RESET_SERVO_MG996R.md); GP15 never touched |
+| qRservoStatus (1) | Actuators (overwrite) | Diagnostics (peek) | live reset trims, GP14 pulse, test phase, last result (printed on change) |
 | qSupStatus (1) / qMotorStatus (1) | Supervisor / Motor (overwrite) | Diagnostics (peek) | snapshots for `state` JSON and `rtos` |
 | egFaults | **set**: Motor, Actuators, Supervisor. **clear**: Motor only | Motor, Supervisor, Diagnostics | latched until an explicit, safety-checked CLEAR_FAULT |
 | egStatus | Actuators (`GATES_CLOSED`), CameraWiFi (`WIFI_UP`, `LINK_UP`), Diagnostics (`USB_UP`) | Motor, CameraWiFi, Diagnostics | |
@@ -132,9 +134,11 @@ GP19 (buzzer) is never touched while `TEAM71_BUZZER_ENABLED=0`.
 - Limits are NC switches with pull-ups, so HIGH means pressed, open or disconnected. A wire that falls off
   therefore stops the motor.
 
-### 3b. Carriage motor driver: MG996R continuous-rotation servo (default) or MD10C (docs/MOTOR_MG996R.md)
+### 3b. Carriage motor driver: MD10C (default, confirmed hardware) or MG996R continuous-rotation servo (optional build, docs/MOTOR_MG996R.md)
 
-- **Compile-time selection:** `TEAM71_MOTOR_DRIVER` = `SERVO_CR` (default) or `MD10C`. Both drivers implement the same
+- **Compile-time selection:** `TEAM71_MOTOR_DRIVER` = `MD10C` (default; confirmed 2026-12-10: the carriage is the DC motor on
+  the MD10C) or `SERVO_CR` (optional, non-default; CMake prints a warning). What the MG996R work changed for MD10C:
+  docs/MD10C_DEFAULT_AUDIT.md. Both drivers implement the same
   `hal_motor_*` interface, so motion_safety, cal_ctl, motor_ctl and the task are driver-agnostic.
 - **What "PWM 0" means for the servo:** the **neutral pulse**, still running at 50 Hz. A duty % maps to neutral ± offset
   (`servo_cr.c`, host-tested). The direction level becomes the sign of the offset. Every pulse is clamped to 1300..1700 us.

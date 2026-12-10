@@ -3,7 +3,7 @@
 Status: IMPLEMENTED + HOST TESTED (test_calib, test_cal_ctl, test_console, test_servo_cr, test_servo_motion).
 PENDING-HARDWARE: nothing in this file has been run on the real rail yet. Write down what you actually see.
 
-**MG996R (default build `SERVO_CR`) order:**
+**Default build = MD10C (confirmed hardware): skip this block.** Only for the optional MG996R carriage build (`SERVO_CR`), order:
 1. Find the variant with `servo test` ([MOTOR_MG996R.md](MOTOR_MG996R.md)). If it is POSITIONAL, stop here.
 2. **Neutral trim first**, uncoupled: Step 0b below. The horn must not creep at neutral.
 3. Direction discovery (`cal findends`).

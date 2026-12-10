@@ -7,7 +7,7 @@ been pasted by a team member. Nothing here is HARDWARE VERIFIED.** HOST TESTED m
 (`ctest`). It says nothing about timing or electrical behaviour. PICO BUILD PASSED means the code compiles and links
 for `pico_w` with `-Wall -Wextra -Werror`.
 
-Host suites (21, all passing, 1058 checks, 2026-12-10, MG996R step; R1 added test_calib, test_cal_ctl, test_console; R2 test_netcfg; R3 test_link; R4 test_selftest; V4 cross-check test_stateflow_contract; MG996R test_servo_cr, test_servo_motion). The same 21 suites also pass when compiled with `-DTEAM71_MOTOR_DRIVER=MOTOR_DRV_MD10C`:
+Host suites (22, all passing, 1112 checks, 2026-12-10, reset-servo/buzzer step: default build = MD10C; reset-servo step added test_rservo; R1 added test_calib, test_cal_ctl, test_console; R2 test_netcfg; R3 test_link; R4 test_selftest; V4 cross-check test_stateflow_contract; MG996R test_servo_cr, test_servo_motion). The same 22 suites also pass when compiled with `-DTEAM71_MOTOR_DRIVER=MOTOR_DRV_SERVO_CR`:
 - test_debounce 7 checks
 - test_pinout 24
 - test_counters 39
@@ -15,20 +15,21 @@ Host suites (21, all passing, 1058 checks, 2026-12-10, MG996R step; R1 added tes
 - test_fsm_startover_anytime 89
 - test_fsm_ms3 50
 - test_rtos_config 30
-- test_actuators 25
+- test_actuators 32 (+ reset-gate RAM trims, drop pulses unchanged)
 - test_sonar 15
 - test_motion_safety 56
-- test_e2e 62
+- test_e2e 64 (+ camera TIMEOUT / ERROR / no answer are silent)
 - test_proto 55
 - test_calib 85
 - test_cal_ctl 143
-- test_console 54
+- test_console 63 (+ rservo, buzz test)
 - test_netcfg 36
 - test_link 49
 - test_selftest 38
 - test_servo_cr 28 (MG996R mapping, clamp, deadband, window property)
 - test_servo_motion 16 (motion_safety output through the CR mapping)
 - test_stateflow_contract 67 (Ahmed's V4 contract points a/b/c + F1 regression through the real supervisor layer)
+- test_rservo 36 (reset-servo `rservo` logic: window, refusals, test sequence, abort, preempt, events not forwarded)
 
 Also passing: `tools/ownership_audit.py` (R1–R11), the stub `--self-test` (9 checks), `tools/link_e2e.py` (33 checks,
 firmware camlink against Pair C's real backend with a simulated camera) and Pair C's pytest (88 passed, 2 skipped).
@@ -82,17 +83,18 @@ firmware camlink against Pair C's real backend with a simulated camera) and Pair
 | Diagnostics `rtos` command | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A |
 | USB `hello` / `state` JSON stream for Pair C | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | field names from Pair C's v0.1 doc |
 | Ownership / forbidden-call audit | HOST TESTED | `tools/ownership_audit.py` (also checked to fail on an injected violation) |
-| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | MG996R step (2026-12-10), clean rebuild, 0 compiler warnings (`-Wall -Wextra -Werror` on our sources), both drivers. `SERVO_CR` (default): UF2 940,032 B, `text` 473,964 B, static RAM 165,060 / 270,336 B (61.1 %, 0x20000000 to the end of .bss). `MD10C`: UF2 937,984 B. 8 KiB record sectors reserved at the end of flash. (R5: UF2 926,208 B, static RAM 164,752 B) |
+| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | Reset-servo/buzzer step (2026-12-10): default `MD10C` and optional `SERVO_CR` both build, 0 compiler warnings. Earlier, MG996R step (2026-12-10), clean rebuild, 0 compiler warnings (`-Wall -Wextra -Werror` on our sources), both drivers. `SERVO_CR` (default): UF2 940,032 B, `text` 473,964 B, static RAM 165,060 / 270,336 B (61.1 %, 0x20000000 to the end of .bss). `MD10C`: UF2 937,984 B. 8 KiB record sectors reserved at the end of flash. (R5: UF2 926,208 B, static RAM 164,752 B) |
 | Build `team71_stage_a`, `team71_rtos_smoke` | PICO BUILD PASSED | |
 | FreeRTOS POSIX simulator / Renode | NOT STARTED | not available on this PC; skipped as allowed by the prompt |
 
-## MG996R carriage servo (docs/MOTOR_MG996R.md)
+## MG996R carriage servo: OPTIONAL non-default `SERVO_CR` build (docs/MOTOR_MG996R.md)
+Confirmed hardware 2026-12-10: the carriage is the MD10C DC motor (default). What this work changed for MD10C: docs/MD10C_DEFAULT_AUDIT.md.
 Step 0 answers: variant UNKNOWN, coupling UNKNOWN, MD10C kept as compile-time fallback, no datasheet (every pulse/current figure ASSUMED).
 
 | Item | Status | Evidence / what is missing |
 |---|---|---|
 | Variant (continuous rotation or positional) | **BLOCKED** on the bench `servo test` | if positional: stop, do not couple, see MOTOR_MG996R_POSITIONAL_PROPOSAL.md |
-| Compile-time driver select `TEAM71_MOTOR_DRIVER` (SERVO_CR default, MD10C fallback) | PICO BUILD PASSED (both) | 21 host suites pass with either macro |
+| Compile-time driver select `TEAM71_MOTOR_DRIVER` (MD10C default, SERVO_CR optional + CMake warning) | PICO BUILD PASSED (both) | 22 host suites pass with either macro |
 | CR mapping (neutral ± offset, deadband, span, clamp 1300..1700 us) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_servo_cr` (incl. 200 000-case window property). All numbers ASSUMED |
 | HAL `hal_motor_servo_cr.c` (50 Hz, 1 us, neutral before pin mux, GP17 pulled-down input) | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | scope GP16: 20 ms frame, 1500 us at boot |
 | Neutral on boot / every fault / halt / invalid calibration | HOST TESTED (logic) · PICO BUILD PASSED · PENDING-HARDWARE | `test_servo_motion`. Watchdog reset: GP16 floats until boot, servo behaviour UNKNOWN (BENCH S4) |
@@ -105,6 +107,17 @@ Step 0 answers: variant UNKNOWN, coupling UNKNOWN, MD10C kept as compile-time fa
 | Audit R11 (GP17 input-only in the servo driver; driver guards), R2 `hal_motor_set_servo_trim` motor task only | PASSING | also checked to fail on an injected violation |
 | Neutral value, still band, safe max span, stall current, supply sag | PENDING-HARDWARE | BENCH_CHECKLIST S1–S8 |
 | Positional mode | NOT STARTED (by decision) | proposal only |
+
+## Reset-gate MG996R (GP14) and buzzer (GP19)
+| Item | Status | Evidence / what is missing |
+|---|---|---|
+| MG996R variant on GP14 (positional or CR) | **BLOCKED** on the identification test or a label/seller photo | if CR: unsuitable for the gate, do not couple |
+| `rservo status / closed / open / test` (RAM trims, window 1000..2000 us ASSUMED, refusals, abort, preempt) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_rservo`, `test_actuators`, `test_console`. The "no game" context (IDLE/HOMING, no piece) is read in the task: code review only |
+| `RESET_SERVO_CLOSED_US` / `OPEN_US` / `TRAVEL_MS` | ASSUMED (1100 / 1900 / 700) · PENDING-HARDWARE | measure with `rservo`, paste the printed lines |
+| `RESET_HOLD_MS` 3000, `DROP_SERVO_*`, `DROP_HOLD_MS` 5000 | unchanged | `test_rservo` checks the values |
+| GP14/GP15 on PWM slice 7 (A/B), one 50 Hz timer | PICO BUILD PASSED (static asserts) · PENDING-HARDWARE | `pins.h`, `test_pinout`; scope in bench test G |
+| Buzzer GP19 gated OFF (`TEAM71_BUZZER_ENABLED 0`), `b` / `buzz test` | HOST TESTED (parsing, patterns) · PICO BUILD PASSED · wiring BLOCKED | docs/BUZZER.md; audit R7 |
+| Camera ERROR / TIMEOUT / no answer: silent | HOST TESTED | `test_e2e` |
 
 ## Bench tests (`docs/BENCH_CHECKLIST.md`)
 | Test | Status | Witness |
@@ -119,7 +132,9 @@ Step 0 answers: variant UNKNOWN, coupling UNKNOWN, MD10C kept as compile-time fa
 | H camera loss/timeout/stale ids | PENDING-HARDWARE | Ahmed |
 | I load + logging, measured table | PENDING-HARDWARE | Ahmed |
 | J fault injection | PENDING-HARDWARE | Zeyad + Ahmed |
-| S1–S8 MG996R (variant, creep, direction, no-pulse behaviour, current, stall, supply sag, Wi-Fi/echo while running) | PENDING-HARDWARE | Zeyad, Adam, Ahmed |
+| RS reset-gate MG996R identification (docs/RESET_SERVO_MG996R.md §3) and closed/open pulse measurement (§4) | PENDING-HARDWARE | Ahmed, Youssef |
+| BZ buzzer wiring from photos, then `buzz test` (docs/BUZZER.md) | BLOCKED on the module photos / markings | Ahmed, Youssef |
+| S1–S8 MG996R carriage, optional `SERVO_CR` build only (variant, creep, direction, no-pulse behaviour, current, stall, supply sag, Wi-Fi/echo while running) | PENDING-HARDWARE | Zeyad, Adam, Ahmed |
 
 ## Hardware-readiness follow-up (R1..R5)
 | Item | Status | Evidence / what is missing |
