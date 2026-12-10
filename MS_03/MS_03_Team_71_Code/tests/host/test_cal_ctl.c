@@ -409,6 +409,14 @@ int main(int argc, char **argv)
     CHECK(s.out.duty == 0 && s.mc.cc.st != CC_SERVO_TEST && strstr(s.last, "limit"), "limit HIGH during servo test: neutral, test ends");
     run(&s, 3000);
     CHECK(s.out.duty == 0, "and it stays stopped");
+    /* a limit going HIGH during a NEUTRAL phase also ends it (never waits for the next pulse) */
+    setup(&s, 10, 60, 1, 35); s.speed = 0.0f;
+    cal(&s, CCMD_SERVO_TEST, 0); run(&s, 500);
+    CHECK(s.mc.cc.st == CC_SERVO_TEST && s.out.duty == 0, "servo test in its first neutral hold");
+    s.force_l = true; tick(&s);
+    CHECK(s.mc.cc.st != CC_SERVO_TEST && s.out.duty == 0 && strstr(s.last, "limit"), "limit HIGH during a neutral hold: test ends at once");
+    s.force_l = false; run(&s, 3000);
+    CHECK(s.driven_ticks == 0, "and no pulse was ever sent");
     /* STOP ends it */
     setup(&s, 10, 60, 1, 35); s.speed = 0.0f;
     cal(&s, CCMD_SERVO_TEST, 0);

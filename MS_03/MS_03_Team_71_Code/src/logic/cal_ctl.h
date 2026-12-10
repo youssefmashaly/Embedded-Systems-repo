@@ -23,7 +23,7 @@
  *   servo test: bench only (variant discovery, neutral creep). Refused during a game, with a fault, with a
  *     limit HIGH or while calibration motion is busy. Enters the fenced mode if needed (needs neither sonar
  *     nor a calibration), then: neutral HOLD, +offset PULSE, neutral HOLD, -offset PULSE, neutral HOLD
- *     (SERVO_TEST_* in tuning.h; HOLD >= reversal dead-time). Any limit HIGH, STOP, abort or fault ends it
+ *     (SERVO_TEST_* in tuning.h; HOLD >= reversal dead-time). Any limit HIGH (any phase), STOP, abort, fault ends it
  *     at neutral on the same tick. Leaves the mode afterwards if it entered it.
  */
 #ifndef CAL_CTL_H

@@ -246,11 +246,14 @@ static void servo_test_start(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out)
 static void servo_test_step(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out)
 {
     uint32_t now = in->now_ms;
+    if (in->raw_left || in->raw_right) {          /* any phase, powered or not (powered: already stopped above) */
+        servo_test_end(c, now, out, false, in->raw_right ? "RIGHT limit (GP18) HIGH" : "LEFT limit (GP20) HIGH");
+        return;
+    }
     if ((uint32_t)(now - c->since) < k_test[c->test_phase].ms) return;
     if (++c->test_phase >= K_TEST_N) { servo_test_end(c, now, out, true, NULL); return; }
     int8_t lv = k_test[c->test_phase].level;
     if (lv < 0) motor_off(c, now);
-    else if (in->raw_left || in->raw_right) { servo_test_end(c, now, out, false, "limit HIGH before a pulse"); return; }
     else { c->level = lv; c->duty = SERVO_TEST_DUTY_PCT; }
     c->since = now;
 }
