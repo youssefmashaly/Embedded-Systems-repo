@@ -111,7 +111,9 @@ Tests:
 - test_motion_safety: stall;
 - test_console: parsing.
 
-## Stall / no-progress fault (`FAULT_STALL`, bit 15)
+## Stall / no-progress fault (`FAULT_STALL`, bit 15): `SERVO_CR` build only
+
+Compiled only in this optional build (team decision 2026-12-10). The default MD10C build never raises it.
 
 While a game move is powered (ACCELERATE, CRUISE, DECEL_ALIGN or BACKOFF), the fresh sonar position must change by at least
 `STALL_MIN_PROGRESS_CM` (1.0 cm) within every `STALL_WINDOW_MS` (1500 ms). Otherwise the motor goes to neutral and `FAULT_STALL`

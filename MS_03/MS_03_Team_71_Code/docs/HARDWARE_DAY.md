@@ -162,5 +162,5 @@ Do **not** paste the Wi-Fi password anywhere. `wifi show` never prints it.
 | MG996R creeps while "stopped" | neutral not trimmed: `servo neutral <us>` (CALIBRATION_RUNBOOK Step 0b) |
 | `servo test` refused | read the reason: game in progress, fault latched, a limit HIGH (an unplugged NC switch reads HIGH), gates not closed, or this is an MD10C build |
 | MG996R moves to an angle and holds | positional servo: **stop, do not couple**, see MOTOR_MG996R_POSITIONAL_PROPOSAL.md |
-| `FAULT_STALL` | powered move without 1 cm of sonar progress in 1.5 s: jammed carriage, belt slipping, servo too weak at this offset, or the sonar is not seeing the carriage |
+| `FAULT_STALL` (`SERVO_CR` build only) | powered move without 1 cm of sonar progress in 1.5 s: jammed carriage, belt slipping, servo too weak at this offset, or the sonar is not seeing the carriage |
 | Calibration INVALID with `BAD_VERSION` after the update | the old (v1, MD10C) record is rejected on purpose: calibrate again |

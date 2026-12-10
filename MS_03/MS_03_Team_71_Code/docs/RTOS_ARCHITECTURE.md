@@ -143,7 +143,8 @@ GP19 (buzzer) is never touched while `TEAM71_BUZZER_ENABLED=0`.
 - **What "PWM 0" means for the servo:** the **neutral pulse**, still running at 50 Hz. A duty % maps to neutral ± offset
   (`servo_cr.c`, host-tested). The direction level becomes the sign of the offset. Every pulse is clamped to 1300..1700 us.
   All of these numbers are ASSUMED.
-- **New fault bit:** `FAULT_STALL` (bit 15, `FAULT_ALL_MASK` 0xFFFF, still inside the 24 event-group bits). Rule: a powered
+- **New fault bit:** `FAULT_STALL` (bit 15, `FAULT_ALL_MASK` 0xFFFF, still inside the 24 event-group bits), **compiled only in
+  the `SERVO_CR` build** (team decision 2026-12-10; the default MD10C build never raises it). Rule: a powered
   move without ≥ 1 cm of fresh sonar progress in 1.5 s latches it. The 10 s / 11 s move timeouts are unchanged.
 - **Unchanged:** task priorities, periods, stack sizes, the set of queues and their depths, and every ownership rule.
   GP16/GP17 are still written only by the MotorSafetyMotion task. Audit R1/R2/R11 adds `hal_motor_set_servo_trim` (motor task
@@ -177,7 +178,7 @@ be measured: it shows up as `worst_late` for MotorSafetyMotion in `rtos`.
 | Sonar invalid / impossible jump | sample published → next tick | ≤ 70 ms ping period + 60 ms echo wait + 5 ms + J | test D |
 | Any task hangs | heartbeat older than its limit → feed withheld → reset | ≤ HB max age + 250 ms + `WATCHDOG_TIMEOUT_MS` 1000 ms | test J |
 | Reset / boot | GP16 floats (input) during reset until `hal_motor_init()` sets PWM level 0 (MD10C) or the neutral pulse (MG996R) *before* muxing | until the first instructions of `main()` | **hardware note (MD10C):** fit an external pull-down (e.g. 10 kΩ) on the MD10C PWM input. It is NOT known to exist. **MG996R:** with no pulses its behaviour is UNKNOWN: BENCH_CHECKLIST S4 |
-| Stall (MG996R/any driver) | no ≥ 1 cm fresh sonar progress within `STALL_WINDOW_MS` 1500 ms → `FAULT_STALL` → neutral / PWM 0 | ≤ 1500 ms + one sonar period + 5 ms + J | BENCH S6 |
+| Stall (`SERVO_CR` build only; MD10C: the move timeout is the backstop) | no ≥ 1 cm fresh sonar progress within `STALL_WINDOW_MS` 1500 ms → `FAULT_STALL` → neutral / PWM 0 | ≤ 1500 ms + one sonar period + 5 ms + J | BENCH S6 |
 
 A camera, Wi-Fi or logging burst cannot add to these figures. All of that work runs at priority ≤ 2, and Diagnostics
 (the only printer) runs at priority 1. USB stdout writes time out after 20 ms (`PICO_STDIO_USB_STDOUT_TIMEOUT_US`).
@@ -257,7 +258,7 @@ Motor task with the motor off, so no stop path is delayed while the motor turns;
 | Reversal dead-time real | PASS (host) | `test_motion_safety` (≥ 350 ms between PWM-0 and drive in the other direction); `test_servo_motion` (≥ 350 ms of neutral between opposite pulse signs) |
 | MG996R: neutral on boot/fault/halt/invalid calibration, never "no pulses" while running | PASS (host + code) / PENDING-HARDWARE | `test_servo_motion`; `hal_motor_init` first in `main`; `safe_halt` → `hal_motor_off` = neutral. Reset gap: BENCH S4 |
 | MG996R: GP17 never driven (shares slice 0) | PASS (static) | audit R11; `pins.h` static assert; `test_pinout` slice checks |
-| Stall fault distinct from the move timeout | PASS (host) | `test_motion_safety` (stall latches within the window; slow progressing move does not) |
+| Stall fault distinct from the move timeout | PASS (host) | `test_motion_safety_servocr` (stall latches within the window; slow progressing move does not); `test_motion_safety` (MD10C: never `FAULT_STALL`) |
 | Invalid calibration ⇒ no game move (R1) | PASS (host) | `test_cal_ctl` "game move with invalid calibration: motor never moves" + property test; any flash error leaves calibration INVALID |
 | Flash writes only by the Motor task, motor off (R1/R2) | PASS (static + host) | audit R2 (`hal_store_write/erase` only in `task_motor.c`); `do_store_req` runs only when the motor is quiet |
 | Wi-Fi unconfigured ⇒ CAMERA_ERROR, never WIN (R2/R3) | PASS (host) | `test_link` routing ("selected channel down -> none", "no channel -> immediate CAMERA_ERROR"), `test_netcfg`, `link_e2e` |

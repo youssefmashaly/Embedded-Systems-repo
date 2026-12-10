@@ -7,7 +7,7 @@ been pasted by a team member. Nothing here is HARDWARE VERIFIED.** HOST TESTED m
 (`ctest`). It says nothing about timing or electrical behaviour. PICO BUILD PASSED means the code compiles and links
 for `pico_w` with `-Wall -Wextra -Werror`.
 
-Host suites (22, all passing, 1112 checks, 2026-12-10, reset-servo/buzzer step: default build = MD10C; reset-servo step added test_rservo; R1 added test_calib, test_cal_ctl, test_console; R2 test_netcfg; R3 test_link; R4 test_selftest; V4 cross-check test_stateflow_contract; MG996R test_servo_cr, test_servo_motion). The same 22 suites also pass when compiled with `-DTEAM71_MOTOR_DRIVER=MOTOR_DRV_SERVO_CR`:
+Host suites (24, all passing, 1183 checks, 2026-12-10, after the MD10C decisions: FAULT_STALL only in SERVO_CR, so test_motion_safety_servocr and test_servo_motion_servocr were added; reset-servo step added test_rservo; default build = MD10C; R1 added test_calib, test_cal_ctl, test_console; R2 test_netcfg; R3 test_link; R4 test_selftest; V4 cross-check test_stateflow_contract; MG996R test_servo_cr, test_servo_motion). The same 24 suites also pass when the whole tree is compiled with `-DTEAM71_MOTOR_DRIVER=MOTOR_DRV_SERVO_CR`:
 - test_debounce 7 checks
 - test_pinout 24
 - test_counters 39
@@ -17,7 +17,8 @@ Host suites (22, all passing, 1112 checks, 2026-12-10, reset-servo/buzzer step: 
 - test_rtos_config 30
 - test_actuators 32 (+ reset-gate RAM trims, drop pulses unchanged)
 - test_sonar 15
-- test_motion_safety 56
+- test_motion_safety 55 (MD10C: never FAULT_STALL; no progress -> MOVE_TIMEOUT)
+- test_motion_safety_servocr 56 (same file, SERVO_CR macro: stall checks)
 - test_e2e 64 (+ camera TIMEOUT / ERROR / no answer are silent)
 - test_proto 55
 - test_calib 85
@@ -27,7 +28,8 @@ Host suites (22, all passing, 1112 checks, 2026-12-10, reset-servo/buzzer step: 
 - test_link 49
 - test_selftest 38
 - test_servo_cr 28 (MG996R mapping, clamp, deadband, window property)
-- test_servo_motion 16 (motion_safety output through the CR mapping)
+- test_servo_motion 16 (motion_safety output through the CR mapping; MD10C macro: no-progress -> MOVE_TIMEOUT)
+- test_servo_motion_servocr 16 (same file, SERVO_CR macro: stall -> FAULT_STALL, neutral)
 - test_stateflow_contract 67 (Ahmed's V4 contract points a/b/c + F1 regression through the real supervisor layer)
 - test_rservo 36 (reset-servo `rservo` logic: window, refusals, test sequence, abort, preempt, events not forwarded)
 
@@ -83,7 +85,7 @@ firmware camlink against Pair C's real backend with a simulated camera) and Pair
 | Diagnostics `rtos` command | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | test A |
 | USB `hello` / `state` JSON stream for Pair C | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | field names from Pair C's v0.1 doc |
 | Ownership / forbidden-call audit | HOST TESTED | `tools/ownership_audit.py` (also checked to fail on an injected violation) |
-| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | Reset-servo/buzzer step (2026-12-10): default `MD10C` and optional `SERVO_CR` both build, 0 compiler warnings. Earlier, MG996R step (2026-12-10), clean rebuild, 0 compiler warnings (`-Wall -Wextra -Werror` on our sources), both drivers. `SERVO_CR` (default): UF2 940,032 B, `text` 473,964 B, static RAM 165,060 / 270,336 B (61.1 %, 0x20000000 to the end of .bss). `MD10C`: UF2 937,984 B. 8 KiB record sectors reserved at the end of flash. (R5: UF2 926,208 B, static RAM 164,752 B) |
+| Build `team71_final` (pico_w) | **PICO BUILD PASSED** | After the MD10C decisions (2026-12-10): default `MD10C` `text` 477,604 B, UF2 947,200 B; optional `SERVO_CR` `text` 478,796 B, UF2 949,760 B; both 0 compiler warnings. Earlier, MG996R step (2026-12-10), clean rebuild, 0 compiler warnings (`-Wall -Wextra -Werror` on our sources), both drivers. `SERVO_CR` (default): UF2 940,032 B, `text` 473,964 B, static RAM 165,060 / 270,336 B (61.1 %, 0x20000000 to the end of .bss). `MD10C`: UF2 937,984 B. 8 KiB record sectors reserved at the end of flash. (R5: UF2 926,208 B, static RAM 164,752 B) |
 | Build `team71_stage_a`, `team71_rtos_smoke` | PICO BUILD PASSED | |
 | FreeRTOS POSIX simulator / Renode | NOT STARTED | not available on this PC; skipped as allowed by the prompt |
 
@@ -100,8 +102,8 @@ Step 0 answers: variant UNKNOWN, coupling UNKNOWN, MD10C kept as compile-time fa
 | Neutral on boot / every fault / halt / invalid calibration | HOST TESTED (logic) · PICO BUILD PASSED · PENDING-HARDWARE | `test_servo_motion`. Watchdog reset: GP16 floats until boot, servo behaviour UNKNOWN (BENCH S4) |
 | Ramp, reversal dead-time at neutral, stop into limit, stale sonar | HOST TESTED · PENDING-HARDWARE | `test_servo_motion`, `test_motion_safety` |
 | Direction sign from `cal findends` | HOST TESTED · PENDING-HARDWARE | `test_cal_ctl` (all 4 orientations, sign checked on the pulse) |
-| Stall / no-progress fault `FAULT_STALL` (bit 15), false-positive guard | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_motion_safety`. Window 1.5 s / 1 cm = POLICY: BENCH S6 |
-| Calibration record v2 (neutral + deadband), old v1 record = INVALID | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_calib` |
+| Stall / no-progress fault `FAULT_STALL` (bit 15), false-positive guard: **`SERVO_CR` build only** (decision 2026-12-10) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_motion_safety_servocr`; MD10C never raises it (`test_motion_safety`, mutation-checked). Window 1.5 s / 1 cm = POLICY: BENCH S6 |
+| Calibration record v2 (neutral + deadband), old v1 record = INVALID (kept for MD10C too: decision 2026-12-10, one recalibration) | HOST TESTED · PICO BUILD PASSED · PENDING-HARDWARE | `test_calib` |
 | `servo status / neutral / deadband / test` | HOST TESTED (logic + parsing) · PICO BUILD PASSED · PENDING-HARDWARE | `test_cal_ctl`, `test_console`; refusals in game / fault / limit HIGH / busy / MD10C build |
 | `rtos` / `selftest` driver line | IMPLEMENTED · PICO BUILD PASSED · PENDING-HARDWARE | output never seen on a board |
 | Audit R11 (GP17 input-only in the servo driver; driver guards), R2 `hal_motor_set_servo_trim` motor task only | PASSING | also checked to fail on an injected violation |
