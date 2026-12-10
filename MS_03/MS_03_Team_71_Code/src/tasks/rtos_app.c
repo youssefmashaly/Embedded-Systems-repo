@@ -6,7 +6,7 @@
 QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qActuatorEvt,
               qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
               qCalCmd, qCalReply, qCalStatus, qStoreReq, qStoreRes, qCamCtl, qWifiTest,
-              qUsbTx, qUsbRx;
+              qUsbTx, qUsbRx, qRservoCmd, qRservoStatus;
 EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 TaskHandle_t g_task[TASK_COUNT];
 uint32_t g_boot_id;
@@ -47,6 +47,8 @@ QSTORE(qCamCtl,       QLEN_CAM_CTL,       cam_ctl_t)
 QSTORE(qWifiTest,     QLEN_WIFI_TEST,     wifi_test_step_t)
 QSTORE(qUsbTx,        QLEN_USB_TX,        usb_line_t)
 QSTORE(qUsbRx,        QLEN_USB_RX,        usb_rx_t)
+QSTORE(qRservoCmd,    QLEN_RSERVO_CMD,    rservo_cmd_t)
+QSTORE(qRservoStatus, 1,                  rservo_status_t)
 static StaticEventGroup_t egFaults_cb, egStatus_cb, egHeartbeat_cb;
 
 static StackType_t stk_motor[STACK_MOTOR], stk_sonar[STACK_SONAR], stk_sup[STACK_SUPERVISOR],
@@ -82,6 +84,8 @@ void rtos_app_create(void)
     MKQ(qWifiTest,     QLEN_WIFI_TEST,     wifi_test_step_t, 119);
     MKQ(qUsbTx,        QLEN_USB_TX,        usb_line_t,     120);
     MKQ(qUsbRx,        QLEN_USB_RX,        usb_rx_t,       121);
+    MKQ(qRservoCmd,    QLEN_RSERVO_CMD,    rservo_cmd_t,   122);
+    MKQ(qRservoStatus, 1,                  rservo_status_t, 123);
 
     egFaults    = xEventGroupCreateStatic(&egFaults_cb);
     egStatus    = xEventGroupCreateStatic(&egStatus_cb);

@@ -31,7 +31,7 @@
 extern QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qActuatorEvt,
                      qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
                      qCalCmd, qCalReply, qCalStatus, qStoreReq, qStoreRes, qCamCtl, qWifiTest,
-                     qUsbTx, qUsbRx;
+                     qUsbTx, qUsbRx, qRservoCmd, qRservoStatus;
 extern EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 extern TaskHandle_t g_task[TASK_COUNT];
 extern uint32_t g_boot_id;   /* written once before the scheduler */
@@ -87,6 +87,16 @@ typedef struct {
     uint16_t pulse_us;        /* servo: pulse now on GP16 (us); MD10C: 0 */
     uint16_t servo_neutral_us, servo_deadband_us;   /* live servo trim (ASSUMED until trimmed on the bench) */
 } motor_status_t;
+
+/* Reset-servo snapshot (Actuators -> xQueueOverwrite into qRservoStatus, len 1). RAM trims only, never in flash. */
+typedef struct {
+    uint32_t seq;                     /* +1 per command answer / test end (Diagnostics prints on change) */
+    uint8_t  last_cmd, last_result;   /* rsv_cmd_kind_t / rsv_result_t */
+    uint16_t last_us;                 /* argument of the last closed/open command */
+    uint16_t closed_us, open_us;      /* live RESET gate trims (start at RESET_SERVO_CLOSED/OPEN_US) */
+    uint16_t gp14_us;                 /* last pulse written to GP14 */
+    uint8_t  phase, gate_pos;         /* rsv_phase_t / gate_pos_t of the RESET gate (travel estimate) */
+} rservo_status_t;
 
 /* Calibration status (MotorSafetyMotion -> xQueueOverwrite into qCalStatus, len 1). */
 typedef struct {

@@ -55,6 +55,9 @@ typedef struct { uint8_t op; uint8_t tone; } act_cmd_t;
 typedef enum { AEVT_DONE = 1, AEVT_FAULT = 2 } aevt_kind_t;
 typedef struct { uint8_t kind; uint8_t op; uint8_t reason; } act_evt_t;
 
+/* ---- qRservoCmd: Diagnostics -> Actuators ("rservo closed|open <us>" / "rservo test"; RESET gate GP14 only) ---- */
+typedef struct { uint8_t kind; uint16_t us; } rservo_cmd_t;   /* kind = rsv_cmd_kind_t (rservo_logic.h) */
+
 /* ---- qCameraReq / qCameraResult ---- */
 typedef enum { CAM_NONE = 0, CAM_VALID, CAM_INVALID, CAM_ERROR, CAM_TIMEOUT } cam_result_kind_t;
 typedef struct { uint32_t request_id; uint32_t session_id; } cam_req_t;

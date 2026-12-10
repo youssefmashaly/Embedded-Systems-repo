@@ -33,6 +33,7 @@
 #include "calib.h"
 #include "cal_ctl.h"
 #include "selftest.h"
+#include "rservo_logic.h"
 
 _Static_assert(ST_TASKS == TASK_COUNT, "selftest task table size");
 _Static_assert(ST_BUTTONS == BTN_COUNT, "selftest button table size");
@@ -44,6 +45,7 @@ static const struct { const char *name; QueueHandle_t *q; } k_queues[] = {
     { "qSonarLatest", &qSonarLatest }, { "qActuatorCmd", &qActuatorCmd }, { "qActuatorEvt", &qActuatorEvt },
     { "qCameraReq", &qCameraReq }, { "qCameraResult", &qCameraResult }, { "qLog", &qLog },
     { "qDiagCmd", &qDiagCmd }, { "qCalCmd", &qCalCmd }, { "qCalReply", &qCalReply },
+    { "qRservoCmd", &qRservoCmd },
 };
 
 static netcfg_t s_net_draft;        /* "wifi set ..." draft (contains the password: never printed) */
@@ -193,6 +195,49 @@ static void print_servo_status(const motor_status_t *ms, bool have_ms)
         printf("\n");
     }
     printf("[SERVO] variant (CR or positional): NOT KNOWN from software - run 'servo test' uncoupled and watch the horn\n");
+}
+
+static void print_rservo_help(void)
+{
+    printf("[RSERVO] MG996R RESET servo on GP14 (docs/RESET_SERVO_MG996R.md). Variant UNKNOWN: identify it UNCOUPLED first.\n"
+           "  rservo status          live trims (RAM), pulse now on GP14, test phase, safe window\n"
+           "  rservo closed <us>     CLOSED pulse, %u..%u us (ASSUMED window): stored in RAM and sent to GP14 at once\n"
+           "  rservo open <us>       OPEN pulse, same window: stored in RAM only, used by the next 'rservo test'\n"
+           "  rservo test            OPEN -> hold %u ms -> CLOSED (travel estimate %u ms each way, not measured)\n"
+           "  Refused in a game (FSM not IDLE or a piece placed), with any fault, motor moving / cal mode, during a test.\n"
+           "  RAM only: lost at reboot. Paste the printed #define lines into config/tuning.h to keep them.\n"
+           "  The drop servo (GP15) is never moved by these commands.\n",
+           RESET_SERVO_MIN_SAFE_US, RESET_SERVO_MAX_SAFE_US, RSERVO_TEST_HOLD_MS, RESET_SERVO_TRAVEL_MS);
+}
+
+static void print_rservo_paste(const rservo_status_t *r)
+{
+    printf("[RSERVO] paste into config/tuning.h to keep (only after the gate was checked by eye, NOT VERIFIED until then):\n"
+           "#define RESET_SERVO_CLOSED_US   %uu\n#define RESET_SERVO_OPEN_US     %uu\n",
+           (unsigned)r->closed_us, (unsigned)r->open_us);
+}
+
+static void print_rservo_status(const rservo_status_t *r, bool have)
+{
+    if (!have) { printf("[RSERVO] no status yet\n"); return; }
+    printf("[RSERVO] gate=%s test=%s GP14 now=%uus | trims (RAM): closed=%uus open=%uus | tuning.h defaults "
+           "closed=%uus open=%uus | window %u..%uus (ASSUMED)\n",
+           gate_pos_name((gate_pos_t)r->gate_pos), rsv_phase_name((rsv_phase_t)r->phase), (unsigned)r->gp14_us,
+           (unsigned)r->closed_us, (unsigned)r->open_us, RESET_SERVO_CLOSED_US, RESET_SERVO_OPEN_US,
+           RESET_SERVO_MIN_SAFE_US, RESET_SERVO_MAX_SAFE_US);
+    printf("[RSERVO] travel estimate %u ms, gate timeout %u ms, reset hold %u ms; variant (positional/CR) NOT KNOWN\n",
+           RESET_SERVO_TRAVEL_MS, SERVO_MOVE_TIMEOUT_MS, RESET_HOLD_MS);
+    print_rservo_paste(r);
+}
+
+static void print_rservo_result(const rservo_status_t *r)
+{
+    printf("[RSERVO] %s", rsv_cmd_name(r->last_cmd));
+    if (r->last_cmd == RSV_CMD_CLOSED || r->last_cmd == RSV_CMD_OPEN) printf(" %u", (unsigned)r->last_us);
+    printf(": %s", rsv_result_text((rsv_result_t)r->last_result));
+    if (r->last_result == RSV_R_OK && r->last_cmd == RSV_CMD_CLOSED) printf(" (GP14 now %uus)", (unsigned)r->gp14_us);
+    printf("\n");
+    if (r->last_result == RSV_R_OK || r->last_result == RSV_R_TEST_DONE) print_rservo_paste(r);
 }
 
 static const char *task_state_name(eTaskState s)
@@ -457,6 +502,10 @@ void task_diag(void *arg)
 
         /* --- status snapshots --- */
         if (xQueuePeek(qCalStatus, &s_cal, 0) == pdPASS) s_have_cal = true;
+        static rservo_status_t rst;
+        static uint32_t rst_seq_seen;
+        bool have_rst = xQueuePeek(qRservoStatus, &rst, 0) == pdPASS;
+        if (have_rst && rst.seq != rst_seq_seen) { rst_seq_seen = rst.seq; print_rservo_result(&rst); }
         cc_reply_t rep;
         for (int n = 0; n < QLEN_CAL_REPLY && xQueueReceive(qCalReply, &rep, 0) == pdPASS; n++)
             printf("[CAL] %s %s\n", rep.ok ? "OK " : "ERR", rep.text);
@@ -523,7 +572,7 @@ void task_diag(void *arg)
             switch (cmd.kind) {
             case CON_EMPTY: break;
             case CON_HELP:
-                printf("[CMD] commands: rtos | selftest | b (buzzer test) | cal help | cal status | cal ... | wifi help | wifi show | wifi ... |"
+                printf("[CMD] commands: rtos | selftest | b or buzz test (buzzer test) | rservo help | rservo status | cal help | cal status | cal ... | wifi help | wifi show | wifi ... |"
                        " link [usb|wifi|both] | servo help | servo status\n");
                 break;
             case CON_RTOS: print_rtos_table(&ms, have_ms, &ss, have_ss); break;
@@ -539,6 +588,13 @@ void task_diag(void *arg)
             case CON_CAL_STATUS: print_cal_status(); break;
             case CON_SERVO_HELP: print_servo_help(); break;
             case CON_SERVO_STATUS: print_servo_status(&ms, have_ms); break;
+            case CON_RSERVO_HELP: print_rservo_help(); break;
+            case CON_RSERVO_STATUS: print_rservo_status(&rst, have_rst); break;
+            case CON_RSERVO_CMD: {
+                rservo_cmd_t rc = { (uint8_t)cmd.num, cmd.us };
+                if (xQueueSend(qRservoCmd, &rc, 0) != pdPASS) printf("[RSERVO] ERR busy (command queue full), not sent\n");
+                break;
+            }
             case CON_WIFI_HELP: print_wifi_help(); break;
             case CON_WIFI_SET_SSID:
                 memcpy(s_net_draft.ssid, cmd.text, sizeof s_net_draft.ssid);

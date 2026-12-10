@@ -72,6 +72,7 @@ typedef enum {
 #define QLEN_CAM_CTL        2    /* Diagnostics -> CameraWiFi: reload config / run "wifi test" */
 #define QLEN_WIFI_TEST      8    /* CameraWiFi -> Diagnostics: test stage reports */
 #define QLEN_USB_TX         2    /* CameraWiFi -> Diagnostics: validation_requested lines to print on USB */
+#define QLEN_RSERVO_CMD     2    /* Diagnostics -> Actuators: "rservo closed|open <us> / test" (reset servo GP14) */
 #define QLEN_USB_RX         4    /* Diagnostics -> CameraWiFi: parsed validation_result lines from USB */
 
 /* ---------------- heartbeat freshness for the watchdog (ms) ----------------

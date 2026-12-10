@@ -71,7 +71,8 @@ set(T71_RTOS_LOGIC ${T71_LOGIC}
     ${T71}/src/logic/motor_ctl.c
     ${T71}/src/logic/console.c
     ${T71}/src/logic/netcfg.c
-    ${T71}/src/logic/selftest.c)
+    ${T71}/src/logic/selftest.c
+    ${T71}/src/logic/rservo_logic.c)
 set(T71_HAL_FLASH ${T71}/src/hal/hal_flash_store.c)   # record sectors (team71_final only)
 set(T71_TASKS
     ${T71}/src/tasks/rtos_app.c
