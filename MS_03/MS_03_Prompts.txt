@@ -699,3 +699,245 @@ Mark every new item HOST TESTED / PICO BUILD PASSED / PENDING-HARDWARE honestly.
 Files changed; the answers you got to Q1-Q4; the new console commands; real test output; UF2 size; status matrix; the exact wiring and
 power checklist for the team; the bench measurements still needed (neutral value found, safe max span, stall current, any creep); and the
 residual risks listed plainly. Do not claim the new motor "works": only hardware testing can show that.
+
+=====================================================================
+FOLLOW-UP PROMPT (2026-12-10): user message (reset servo + buzzer; carriage back to MD10C)
+=====================================================================
+Read docs/Team71_MS3_Reset_Servo_Buzzer_Prompt.txt completely and follow it. Where it conflicts with the MG996R carriage-driver work already committed (docs/Team71_MS3_MG996R_Motor_Prompt.txt), this message wins.
+CONFIRMED HARDWARE (from Ahmed): the carriage is moved by the existing DC motor through the MD10C on GP16 (PWM) / GP17 (DIR). The MG996R ONLY replaces the SG90 reset-gate servo on GP14. The SG90 drop servo stays on GP15, unchanged. The passive buzzer is on GP19. We are NOT using an MG996R on the carriage.
+1) Carriage: set the default TEAM71_MOTOR_DRIVER back to MD10C. Keep the SERVO_CR driver in the tree as an optional, non-default build (do not delete it), but the default build must behave exactly as it did before the MG996R carriage work. Then audit what that work changed for the MD10C build and report each item with file and line: the flash record version 2 (does it force a recalibration for MD10C users?), the new FAULT_STALL (does it fire on the MD10C build, and are its 1 cm / 1.5 s thresholds safe for a DC motor?), and the new rtos/selftest output. Do not remove or loosen anything on your own. Propose, and let me decide. Confirm GP17 behaves as the MD10C direction pin in the default build and that ownership audit rule R11 only applies to the servo build.
+2) Reset servo (MG996R on GP14, variant unknown, do not assume positional): write the identification test (servo uncoupled from the gate, external supply, common ground, never from Pico 3V3). The real closed/open pulses are unmeasured, so add console commands: `rservo status`, `rservo closed <us>`, `rservo open <us>`, `rservo test`. Keep trims in RAM only (do not change the flash record version again). Clamp to a safe window in tuning.h, mark every figure ASSUMED, refuse during a game or fault, and print the values to paste into tuning.h. Never touch GP15 or any DROP_SERVO_* constant. Keep RESET_HOLD_MS at 3000. Check GP14 and GP15 still share PWM slice 7 correctly.
+3) Buzzer: keep TEAM71_BUZZER_ENABLED at 0 and GP19 gated off until we confirm the module wiring. Make sure a `buzz test` command exists, write the S/+/- wiring and safety notes for a three-pin passive module (never connect unknown pins directly), and list what photo or marking you need from us. Camera ERROR/TIMEOUT stays silent.
+4) Do not change the FSM, supervisor, Stateflow contract, camera/Wi-Fi code, task priorities, homing or sonar. All 21 host suites, test_stateflow_contract and the ownership audit must pass for the default (MD10C) build, and the SERVO_CR build must still compile with 0 warnings. Work on a new git branch, commit locally in small commits, do not push. Nothing is hardware verified; use only the status labels from the earlier prompt.
+
+=====================================================================
+FOLLOW-UP PROMPT FILE: docs/Team71_MS3_Reset_Servo_Buzzer_Prompt.txt (verbatim)
+=====================================================================
+Team 71 — MG996R Reset Servo + Passive Buzzer: Minimal Firmware Update
+
+You are our senior embedded systems engineer helping us finish the physical hardware integration for CSEN701 Milestone 3.
+
+IMPORTANT: Our existing firmware is working in software tests. Do not redesign it. Make only the smallest necessary, safe changes.
+
+Repository:
+https://github.com/youssefmashaly/Embedded-Systems-repo
+
+Working directory:
+MS_03/MS_03_Team_71_Code/
+
+1. Understand what hardware we’re changing
+
+We have purchased a TowerPro-style MG996R high-torque servo to replace our previous SG90.
+
+This MG996R is ONLY for the RESET GATE.
+
+The existing SG90 DROP servo remains completely unchanged.
+
+Our hardware assignments are:
+
+Component	Pico W GPIO	Requirement
+MG996R RESET servo	GP14	Replace previous reset SG90
+SG90 DROP servo	GP15	DO NOT MODIFY
+Three-pin passive buzzer	GP19	Identify and safely enable
+DC carriage motor	GP16/GP17	DO NOT MODIFY
+
+Keep the existing Pico W, FreeRTOS, motor, camera, Wi-Fi, game FSM, timers and Stateflow interface unchanged unless a genuine compatibility issue requires a minimal correction.
+
+2. Identify whether the MG996R is 180° or 360°
+
+We are not sure which MG996R variant we purchased.
+
+Please investigate before changing firmware.
+
+First, explain the distinction:
+
+* Standard positional MG996R: moves to and maintains a commanded angle, with actual travel depending on the variant.
+* Continuous-rotation MG996R: PWM controls rotation direction and speed rather than a particular angular position.
+* Do not assume the model number or appearance alone proves which version we have.
+
+Tell us exactly what markings, packaging information, seller specifications or photos you need to identify it.
+
+If the variant remains uncertain, design a safe, isolated servo identification test using the Pico W.
+
+Requirements:
+
+1. Disconnect the MG996R mechanically from the reset gate.
+2. Use an external regulated 5–6 V supply capable of handling servo startup/stall current.
+3. Connect servo signal to GP14 and share the external supply ground with Pico W GND.
+4. Never power the MG996R from Pico 3V3.
+5. Start near a 1500 µs servo control pulse at 50 Hz.
+6. Test small changes around neutral and observe whether it moves to a position and holds, or rotates continuously.
+7. Do not force the shaft by hand, command unverified extreme pulse widths, or allow prolonged stalling.
+8. Provide clear expected results for each servo type.
+
+Do not choose arbitrary 180° or 360° settings without evidence.
+
+If it is continuous rotation, explain why it may be unsuitable for an angle-controlled reset gate and whether we should obtain a positional version instead.
+
+Do not implement an unreliable time-only approximation as if it guarantees gate position.
+
+3. Inspect only the relevant source code
+
+Inspect the actual latest repository files, especially:
+
+* config/pins.h
+* config/tuning.h
+* src/hal/hal_io.c
+* Any relevant servo or buzzer actuator modules
+* Existing servo/buzzer test commands
+* docs/HARDWARE_DAY.md
+* Relevant host tests
+
+Locate the real functions implementing reset servo position commands and passive buzzer PWM.
+
+Check whether existing 50 Hz servo PWM and timer behavior are compatible with the new servo.
+
+Do not rewrite anything that is already compatible.
+
+4. Make minimal changes to RESET servo configuration
+
+In config/tuning.h, locate:
+
+#define RESET_SERVO_CLOSED_US   1100u
+#define RESET_SERVO_OPEN_US     1900u
+#define RESET_SERVO_TRAVEL_MS    700u
+#define RESET_HOLD_MS          3000u
+
+These values are starting points, not verified MG996R calibration values.
+
+Please:
+
+* Preserve the existing reset GPIO: GP14.
+* Preserve the 50 Hz servo control unless the actual hardware specifications require otherwise.
+* Identify how we should safely measure the true RESET CLOSED and RESET OPEN pulse widths.
+* Update only the required reset-servo tuning values after we supply measurement results.
+* Verify whether the existing travel time and 2-second gate timeout are sufficient after physical testing.
+* Keep the three-second reset hold unchanged unless testing or the official project requirements require a change.
+* Do not modify any DROP_SERVO_* constants.
+* Do not alter the drop’s five-second hold or the game-state logic unnecessarily.
+
+If physical measurements are unavailable, document the missing calibration rather than inventing values.
+
+5. Identify and activate our three-pin passive buzzer
+
+We purchased a three-pin passive buzzer module.
+
+We do not yet know its exact module type.
+
+Please explain that having three pins does not automatically identify the electrical connection.
+
+Ask us for its markings/photo if necessary.
+
+Determine whether the module uses:
+
+* Signal (S)
+* Positive supply (+)
+* Ground (−)
+
+or another arrangement such as a signal and ground with an unused pin.
+
+Check the module’s voltage rating and GPIO input/current requirements.
+
+Do not instruct us to connect unknown pins directly to the Pico.
+
+In config/tuning.h, find:
+
+#define TEAM71_BUZZER_ENABLED 0
+
+Once we verify the module is electrically safe for the chosen connection, enable it using the existing firmware’s PWM buzzer implementation.
+
+Do not introduce another buzzer driver unless required by the actual hardware.
+
+Preserve the existing:
+
+* WIN pattern
+* LOSE pattern
+* FAULT pattern
+* Buzzer test pattern
+
+Confirm that camera ERROR/TIMEOUT remains silent, consistent with the existing firmware.
+
+Provide one simple USB serial command or isolated test procedure to play a test sound.
+
+If the existing buzzer implementation does not support our actual three-pin module, explain the exact minimum modification required.
+
+6. Strict modification rules
+
+Do not modify unrelated project functionality.
+
+Specifically:
+
+* Do not change the DC motor or MD10C driver.
+* Do not change GP15 or the DROP servo.
+* Do not change Wi-Fi or camera networking.
+* Do not change FreeRTOS task priorities.
+* Do not change the completed Stateflow diagram unnecessarily.
+* Do not change the FSM or game rules.
+* Do not change homing or ultrasonic calibration.
+* Do not restructure existing files.
+
+Use a dedicated Git branch rather than changing main directly.
+
+Before editing, show the proposed minimal changes.
+
+If the exact servo model or buzzer type remains unknown, implement only safe, confirmed changes and leave hardware-dependent settings pending.
+
+7. Testing requirements
+
+After making confirmed changes:
+
+1. Run the existing host tests.
+2. Build the Pico W target.
+3. Report compiler warnings or errors.
+4. Confirm GP14 and GP15 still use the correct PWM outputs.
+5. Confirm GP19 does not conflict with other peripherals.
+6. Explain how to flash the firmware.
+7. Provide safe, beginner-friendly steps to test the RESET servo independently.
+8. Provide safe steps to test the buzzer independently.
+
+Do not claim any physical hardware test passed unless we actually performed it and supplied the result.
+
+8. Exact response I need
+
+Please provide the following:
+
+A. MG996R identification
+
+What we know, what is unknown, and how we can distinguish positional from continuous rotation.
+
+B. Exact wiring
+
+A simple table explaining the three MG996R wires and three buzzer pins, distinguishing verified assignments from pending identification.
+
+C. Minimal code changes
+
+Show exact original and replacement lines, with file paths, but only for verified changes.
+
+D. Beginner hardware test
+
+Give numbered steps explaining exactly what Ahmed and Youssef should connect, power on, type, and observe.
+
+E. Test results
+
+Report actual host-test and Pico build results.
+
+F. Final Git diff
+
+List every changed file and explain why it needed modification. Confirm GP15 and the drop servo were untouched.
+
+G. Remaining questions
+
+Ask only for the essential missing hardware information and measurements.
+
+FINAL GOAL
+
+We want the existing Milestone 3 firmware to work with:
+
+* Pico W
+* MG996R positional RESET servo on GP14
+* Original SG90 DROP servo on GP15
+* Three-pin passive buzzer on GP19
+
+Our priority is to preserve all existing functionality and safely calibrate the new components.
+
+Start by inspecting the latest real code. Do not guess the motor type or buzzer wiring, and do not make unrelated changes.
