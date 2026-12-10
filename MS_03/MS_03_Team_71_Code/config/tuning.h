@@ -52,6 +52,47 @@
 #define MOTOR_RAMP_PCT_PER_TICK    1     /* +1 % per 5 ms tick = 0->25 % in 125 ms */
 #define MOTOR_REVERSE_DEADTIME_MS 350u   /* PWM 0, stopped, before DIR may change (MS2 B14 value) */
 
+/* ======================= Carriage motor driver: COMPILE-TIME choice only =======================
+ * Never a runtime switch: the wrong driver on the hardware must not be one console typo away.
+ * Override at configure time: cmake ... -DTEAM71_MOTOR_DRIVER=MD10C  (see CMakeLists.txt). */
+#define MOTOR_DRV_MD10C     1            /* brushed DC motor on a Cytron MD10C: GP16 PWM duty + GP17 DIR */
+#define MOTOR_DRV_SERVO_CR  2            /* continuous-rotation MG996R: 50 Hz pulse on GP16, GP17 unused */
+#ifndef TEAM71_MOTOR_DRIVER
+#define TEAM71_MOTOR_DRIVER MOTOR_DRV_SERVO_CR
+#endif
+#if TEAM71_MOTOR_DRIVER != MOTOR_DRV_MD10C && TEAM71_MOTOR_DRIVER != MOTOR_DRV_SERVO_CR
+#error "TEAM71_MOTOR_DRIVER must be MOTOR_DRV_MD10C or MOTOR_DRV_SERVO_CR"
+#endif
+
+/* ======================= MG996R continuous rotation (docs/MOTOR_MG996R.md) =======================
+ * NO DATASHEET for the team's unit yet: EVERY pulse width below is ASSUMED (typical hobby-servo values),
+ * or POLICY (a conservative choice of ours). Neutral and deadband are trimmed at run time (`servo neutral`,
+ * `servo deadband`) and saved in the flash calibration record; the safe window and the span are
+ * compile-time ceilings on purpose: a console command can never make the servo faster or widen the clamp. */
+#define SERVO_CR_PERIOD_US        20000u /* 50 Hz frame; ASSUMED standard hobby-servo frame */
+#define SERVO_PULSE_MIN_SAFE_US    1300u /* ASSUMED/POLICY: hard clamp, well inside the usual 1000..2000 us */
+#define SERVO_PULSE_MAX_SAFE_US    1700u /* ASSUMED/POLICY: hard clamp */
+#define SERVO_NEUTRAL_DEFAULT_US   1500u /* ASSUMED: nominal stop pulse; every unit differs -> trim it */
+#define SERVO_NEUTRAL_MIN_US       1450u /* POLICY: `servo neutral` accepts only this window */
+#define SERVO_NEUTRAL_MAX_US       1550u
+#define SERVO_DEADBAND_DEFAULT_US    10u /* ASSUMED: offsets this close to neutral do not turn the servo */
+#define SERVO_DEADBAND_MAX_US        50u /* POLICY: `servo deadband` upper bound */
+#define SERVO_MAX_SPAN_US           100u /* ASSUMED/POLICY: |pulse - neutral| at MOTOR_MAX_DUTY_PCT (slow on purpose) */
+#define SERVO_TEST_HOLD_MS         2000u /* `servo test`: neutral first (prompt 3.4) */
+#define SERVO_TEST_PULSE_MS         500u /* `servo test`: each small +/- offset (prompt 3.4) */
+#define SERVO_TEST_DUTY_PCT          15u /* `servo test` offset uses the same mapping at this duty (= approach duty) */
+_Static_assert(SERVO_PULSE_MIN_SAFE_US < SERVO_NEUTRAL_MIN_US && SERVO_NEUTRAL_MAX_US < SERVO_PULSE_MAX_SAFE_US,
+               "neutral window must lie inside the safe pulse window");
+_Static_assert(SERVO_NEUTRAL_MIN_US - SERVO_MAX_SPAN_US >= SERVO_PULSE_MIN_SAFE_US &&
+               SERVO_NEUTRAL_MAX_US + SERVO_MAX_SPAN_US <= SERVO_PULSE_MAX_SAFE_US,
+               "neutral +/- max span must stay inside the safe window (the clamp is a second line, not the plan)");
+_Static_assert(SERVO_DEADBAND_MAX_US < SERVO_MAX_SPAN_US, "deadband must be smaller than the span");
+
+/* ======================= Stall / no-progress protection (both drivers) ======================= */
+#define STALL_WINDOW_MS            1500u /* POLICY: a commanded move must show progress within this window... */
+#define STALL_MIN_PROGRESS_CM       1.0f /* POLICY: ...of at least this much (fresh sonar); > sonar noise margin.
+                                            Slowest legitimate speed must exceed 1.0 cm / 1.5 s: bench-check. */
+
 /* ======================= Motion / alignment ======================= */
 #define MOTION_APPROACH_CM         3.0f  /* switch to approach duty within this distance */
 #define MOTION_STOP_BAND_CM        0.3f  /* cut PWM when |error| <= this (coast takes the rest) */
