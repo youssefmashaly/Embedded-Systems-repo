@@ -7,7 +7,7 @@
  *                       at once: with the servo UNCOUPLED from the gate this is the identification sweep.
  *   rservo open <us>    store the RESET gate OPEN pulse (RAM only); nothing moves until `rservo test`.
  *   rservo test         OPEN (act_logic travel estimate) -> hold RSERVO_TEST_HOLD_MS -> CLOSE.
- * All three are refused during a game (FSM not IDLE or pieces placed), with any fault latched, while the motor is
+ * All three are refused during a game (FSM not IDLE/HOMING, or a piece placed), with any fault latched, while the motor is
  * busy, outside RESET_SERVO_MIN/MAX_SAFE_US, or while a test runs. The DROP gate (GP15) is never touched.
  * While a test owns the reset gate its gate events are NOT forwarded to the Supervisor (it never commanded them);
  * a Supervisor gate command or a lost precondition aborts the test and closes the gate (closing is always safe).
@@ -38,7 +38,7 @@ typedef enum {
 } rsv_result_t;
 
 typedef struct {
-    bool game_idle;          /* Supervisor: FSM_IDLE and no piece placed */
+    bool game_idle;          /* Supervisor: FSM_IDLE or FSM_HOMING (passive) and no piece placed (cal_ctl's rule) */
     bool fault;              /* any bit in egFaults */
     bool motor_busy;         /* motor moving or calibration mode active */
 } rsv_ctx_t;

@@ -44,7 +44,9 @@ static rsv_ctx_t rservo_ctx(void)
 {
     rsv_ctx_t c = { false, false, false };
     sup_status_t sup; motor_status_t ms;
-    c.game_idle = xQueuePeek(qSupStatus, &sup, 0) == pdPASS && sup.state == FSM_IDLE && sup.total == 0;
+    /* same "no game" rule as cal_ctl (task_motor.c): IDLE or HOMING (passive, motor off), and no piece placed */
+    c.game_idle = xQueuePeek(qSupStatus, &sup, 0) == pdPASS && (sup.state == FSM_IDLE || sup.state == FSM_HOMING) &&
+                  sup.total == 0;
     c.fault = ((uint32_t)xEventGroupGetBits(egFaults) & FAULT_ALL_MASK) != 0;
     bool moving = xQueuePeek(qMotorStatus, &ms, 0) == pdPASS && ms.moving;
     bool cal_mode = xQueuePeek(qCalStatus, &s_cal, 0) == pdPASS && s_cal.mode_active;

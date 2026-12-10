@@ -204,7 +204,7 @@ static void print_rservo_help(void)
            "  rservo closed <us>     CLOSED pulse, %u..%u us (ASSUMED window): stored in RAM and sent to GP14 at once\n"
            "  rservo open <us>       OPEN pulse, same window: stored in RAM only, used by the next 'rservo test'\n"
            "  rservo test            OPEN -> hold %u ms -> CLOSED (travel estimate %u ms each way, not measured)\n"
-           "  Refused in a game (FSM not IDLE or a piece placed), with any fault, motor moving / cal mode, during a test.\n"
+           "  Refused in a game (FSM not IDLE/HOMING or a piece placed), with any fault, motor moving / cal mode, during a test.\n"
            "  RAM only: lost at reboot. Paste the printed #define lines into config/tuning.h to keep them.\n"
            "  The drop servo (GP15) is never moved by these commands.\n",
            RESET_SERVO_MIN_SAFE_US, RESET_SERVO_MAX_SAFE_US, RSERVO_TEST_HOLD_MS, RESET_SERVO_TRAVEL_MS);

@@ -94,7 +94,7 @@ const char *rsv_result_text(rsv_result_t res)
     static const char *const k[RSV_R_COUNT] = {
         "-", "ok", "test started", "test done (OPEN -> hold -> CLOSED by travel-time estimate, not measured)",
         "test ABORTED, reset gate commanded CLOSED",
-        "refused: game in progress (needs FSM IDLE with no piece placed)",
+        "refused: game in progress (needs FSM IDLE or HOMING with no piece placed)",
         "refused: a fault is latched (see 'faults')",
         "refused: motor moving or calibration mode active",
         "refused: outside the safe window RESET_SERVO_MIN_SAFE_US..RESET_SERVO_MAX_SAFE_US",
