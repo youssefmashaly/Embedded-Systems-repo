@@ -16,10 +16,10 @@
 #include <stdint.h>
 
 /* ---------- Motor: one driver per build, TEAM71_MOTOR_DRIVER (tuning.h) ----------
- *   SERVO_CR (default): MG996R continuous-rotation servo, 50 Hz pulse on GP16 (hal_motor_servo_cr.c).
+ *   MD10C (default, the confirmed hardware): PWM GP16 20 kHz, DIR GP17 (hal_motor_limits.c). off = PWM level 0.
+ *   SERVO_CR (optional, not the team hardware): MG996R continuous-rotation servo, 50 Hz pulse on GP16 (hal_motor_servo_cr.c).
  *                       dir_level = SIGN of the offset from neutral (1 = +); off = neutral pulse, still
- *                       running. GP17 unused (input, pull-down).
- *   MD10C (fallback):   PWM GP16 20 kHz, DIR GP17 (hal_motor_limits.c). off = PWM level 0. */
+ *                       running. GP17 unused (input, pull-down). */
 void hal_motor_init(void);                       /* safe output BEFORE the pin becomes PWM */
 /* Applies duty (0..MOTOR_MAX_DUTY_PCT) in direction dir_level (0/1; -1 or duty 0 = motor off).
  * Which level means "right" is a CALIBRATION value (runtime record), not known to the HAL.

@@ -54,11 +54,13 @@
 
 /* ======================= Carriage motor driver: COMPILE-TIME choice only =======================
  * Never a runtime switch: the wrong driver on the hardware must not be one console typo away.
- * Override at configure time: cmake ... -DTEAM71_MOTOR_DRIVER=MD10C  (see CMakeLists.txt). */
+ * CONFIRMED HARDWARE (Ahmed, 2026-12-10): the carriage is the DC motor on the MD10C -> default MD10C.
+ * SERVO_CR (MG996R continuous rotation on the carriage) is kept as an OPTIONAL, non-default build:
+ *   cmake ... -DTEAM71_MOTOR_DRIVER=SERVO_CR  (see CMakeLists.txt). */
 #define MOTOR_DRV_MD10C     1            /* brushed DC motor on a Cytron MD10C: GP16 PWM duty + GP17 DIR */
 #define MOTOR_DRV_SERVO_CR  2            /* continuous-rotation MG996R: 50 Hz pulse on GP16, GP17 unused */
 #ifndef TEAM71_MOTOR_DRIVER
-#define TEAM71_MOTOR_DRIVER MOTOR_DRV_SERVO_CR
+#define TEAM71_MOTOR_DRIVER MOTOR_DRV_MD10C
 #endif
 #if TEAM71_MOTOR_DRIVER != MOTOR_DRV_MD10C && TEAM71_MOTOR_DRIVER != MOTOR_DRV_SERVO_CR
 #error "TEAM71_MOTOR_DRIVER must be MOTOR_DRV_MD10C or MOTOR_DRV_SERVO_CR"

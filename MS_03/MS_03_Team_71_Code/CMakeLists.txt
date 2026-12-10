@@ -31,14 +31,21 @@ include(FreeRTOS_Kernel_import.cmake)
 set(T71 ${CMAKE_CURRENT_LIST_DIR})
 
 # Carriage motor driver, compile time only (docs/MOTOR_MG996R.md):
-#   SERVO_CR (default) = MG996R continuous-rotation servo on GP16, GP17 unused
-#   MD10C              = the previous Cytron MD10C + DC motor (GP16 PWM, GP17 DIR), kept as a fallback
-set(TEAM71_MOTOR_DRIVER SERVO_CR CACHE STRING "Carriage motor driver: SERVO_CR or MD10C")
-set_property(CACHE TEAM71_MOTOR_DRIVER PROPERTY STRINGS SERVO_CR MD10C)
+#   MD10C (default)    = Cytron MD10C + DC motor (GP16 PWM, GP17 DIR): the CONFIRMED carriage hardware
+#   SERVO_CR           = MG996R continuous-rotation servo on GP16, GP17 unused: optional, NOT the team's hardware
+# A build folder configured while SERVO_CR was the default keeps it in its cache: pass -DTEAM71_MOTOR_DRIVER=MD10C
+# once, or use a fresh folder. The line below always prints the driver that is really built.
+set(TEAM71_MOTOR_DRIVER MD10C CACHE STRING "Carriage motor driver: MD10C (default) or SERVO_CR")
+set_property(CACHE TEAM71_MOTOR_DRIVER PROPERTY STRINGS MD10C SERVO_CR)
 if(NOT TEAM71_MOTOR_DRIVER STREQUAL "SERVO_CR" AND NOT TEAM71_MOTOR_DRIVER STREQUAL "MD10C")
     message(FATAL_ERROR "TEAM71_MOTOR_DRIVER must be SERVO_CR or MD10C (got '${TEAM71_MOTOR_DRIVER}')")
 endif()
-message(STATUS "Team 71 motor driver: ${TEAM71_MOTOR_DRIVER}")
+if(TEAM71_MOTOR_DRIVER STREQUAL "SERVO_CR")
+    message(WARNING "TEAM71_MOTOR_DRIVER=SERVO_CR: carriage = MG996R servo. This is NOT the team's confirmed hardware "
+                    "(DC motor + MD10C). Use -DTEAM71_MOTOR_DRIVER=MD10C for the real machine.")
+else()
+    message(STATUS "Team 71 motor driver: ${TEAM71_MOTOR_DRIVER}")
+endif()
 add_compile_definitions(TEAM71_MOTOR_DRIVER=MOTOR_DRV_${TEAM71_MOTOR_DRIVER})
 set(T71_LOGIC
     ${T71}/src/logic/debounce.c
