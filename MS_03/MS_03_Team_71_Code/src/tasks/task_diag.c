@@ -10,6 +10,8 @@
  *  - USB camera channel (R3): prints the validation_requested lines CameraWiFi queues (qUsbTx), parses
  *    incoming '{' lines (bounded, never blocking) and forwards validation_result to CameraWiFi (qUsbRx);
  *    publishes STATUS_USB_UP (a host has the serial port open). "link usb|wifi|both" selects channels.
+ *  - "servo help|status" (MG996R, read-only, from the motor/calibration snapshots); "servo neutral|deadband|
+ *    test" go to MotorSafetyMotion through qCalCmd like "cal ..." (it alone writes GP16).
  *  - "selftest" (R4): one PASS/FAIL/NOT VERIFIED report from snapshots this task already reads. It sends
  *    NO command to any other task (no motor, servo, buzzer, calibration or flash request).
  *  - Hardware watchdog: fed ONLY when every task's heartbeat bit was seen within its limit.
@@ -55,7 +57,7 @@ static void print_cal_values(const char *what, const cal_values_t *v)
 {
     printf("  %s: ends=%s", what, v->ends_found ? "measured" : "NOT measured");
     if (v->ends_found)
-        printf(" right=GP17 %u sonar %s-to-right rail %.2f..%.2f cm (right end %.2f)", v->dir_right_level,
+        printf(" right=" MOTOR_DIR_LABEL " %u sonar %s-to-right rail %.2f..%.2f cm (right end %.2f)", v->dir_right_level,
                v->sonar_increases_to_right ? "increases" : "decreases", (double)v->rail_min_cm,
                (double)v->rail_max_cm, (double)v->right_end_cm);
     printf("\n   ");
@@ -73,7 +75,7 @@ static void print_cal_status(void)
     printf("[CAL] calibration: %s (%s) source=%s\n", c->valid ? "VALID" : "INVALID", c->reason, cal_source_name(c->source));
     printf("  mode=%s step=%s direction_map=%s", c->mode_active ? "ON" : "off", cc_state_name((cc_state_t)c->cc_state),
            c->map_known ? "known" : "unknown");
-    if (c->map_known) printf(" (right = GP17 %u)", c->map_right_level);
+    if (c->map_known) printf(" (right = " MOTOR_DIR_LABEL " %u)", c->map_right_level);
     printf("\n");
     if (c->source == CAL_SRC_FLASH) print_cal_values("saved", &c->active);
     if (c->mode_active) {
@@ -148,13 +150,49 @@ static void print_cal_help(void)
            "  cal status              show the active / draft calibration\n"
            "  cal start               enter calibration mode (game idle, no fault, gates closed, sonar fresh)\n"
            "  cal jog left|right      one short low-duty pulse (<= %u ms); repeat the command to keep moving\n"
-           "  cal findends            find both limits step by step (discovers GP17 direction + rail ends)\n"
+           "  cal findends            find both limits step by step (discovers " MOTOR_DIR_LABEL " direction + rail ends)\n"
            "  cal mark home|c1|c2|c3  average %u fresh sonar readings at the current position\n"
            "  cal tol <cm>            alignment tolerance (%.2f..%.2f)   cal note <text>  who/when\n"
            "  cal save                validate, write flash, read back, CRC -> active; leaves the mode\n"
            "  cal clear               erase the saved record (motor then refuses every game move)\n"
            "  cal abort               stop the motor and leave the mode, nothing saved\n",
            CAL_JOG_PULSE_MS, CAL_MARK_SAMPLES, (double)CAL_TOL_MIN_CM, (double)CAL_TOL_MAX_CM);
+}
+
+static void print_servo_help(void)
+{
+    printf("[SERVO] MG996R continuous-rotation driver (docs/MOTOR_MG996R.md). Numbers are ASSUMED until measured.\n"
+           "  servo status            driver, pulse now, neutral/deadband (live, saved, draft), limits of the clamp\n"
+           "  servo neutral <us>      stop pulse, %u..%u us, whole us; only stopped + (cal mode or no game), no fault\n"
+           "  servo deadband <us>     0..%u us; same rules. Both are live at once, persisted only by cal start/cal save\n"
+           "  servo test              BENCH ONLY, servo UNCOUPLED, hand on the power switch: neutral %u ms, +%u%% %u ms,\n"
+           "                          neutral, -%u%% %u ms, neutral. Refused in a game, with a fault or a limit HIGH.\n"
+           "                          CR servo = short spin each way; POSITIONAL = moves to an angle: STOP, report it.\n",
+           SERVO_NEUTRAL_MIN_US, SERVO_NEUTRAL_MAX_US, SERVO_DEADBAND_MAX_US, SERVO_TEST_HOLD_MS, SERVO_TEST_DUTY_PCT,
+           SERVO_TEST_PULSE_MS, SERVO_TEST_DUTY_PCT, SERVO_TEST_PULSE_MS);
+}
+
+static void print_servo_status(const motor_status_t *ms, bool have_ms)
+{
+    if (!have_ms) { printf("[SERVO] no motor status yet\n"); return; }
+    printf("[SERVO] driver=%s pulse_now=%uus duty=%u%% state=%s\n", ms->driver_name ? ms->driver_name : "?",
+           (unsigned)ms->pulse_us, (unsigned)ms->duty, ms_state_name((ms_state_t)ms->ms_state));
+    if (TEAM71_MOTOR_DRIVER != MOTOR_DRV_SERVO_CR) { printf("[SERVO] this build drives the MD10C: no servo\n"); return; }
+    printf("[SERVO] live neutral=%uus deadband=%uus | clamp %u..%uus max_span=+-%uus period=%uus (ASSUMED/POLICY)\n",
+           (unsigned)ms->servo_neutral_us, (unsigned)ms->servo_deadband_us, SERVO_PULSE_MIN_SAFE_US,
+           SERVO_PULSE_MAX_SAFE_US, SERVO_MAX_SPAN_US, SERVO_CR_PERIOD_US);
+    if (s_have_cal) {
+        printf("[SERVO] calibration %s (%s) source=%s mode=%s step=%s", s_cal.valid ? "VALID" : "INVALID", s_cal.reason,
+               cal_source_name(s_cal.source), s_cal.mode_active ? "ON" : "off", cc_state_name((cc_state_t)s_cal.cc_state));
+        if (s_cal.source == CAL_SRC_FLASH)
+            printf(" saved neutral=%uus deadband=%uus", (unsigned)s_cal.active.servo_neutral_us,
+                   (unsigned)s_cal.active.servo_deadband_us);
+        if (s_cal.mode_active)
+            printf(" draft neutral=%uus deadband=%uus", (unsigned)s_cal.draft.servo_neutral_us,
+                   (unsigned)s_cal.draft.servo_deadband_us);
+        printf("\n");
+    }
+    printf("[SERVO] variant (CR or positional): NOT KNOWN from software - run 'servo test' uncoupled and watch the horn\n");
 }
 
 static const char *task_state_name(eTaskState s)
@@ -208,6 +246,11 @@ static void print_rtos_table(const motor_status_t *ms, bool have_ms, const sonar
                ms->calibrated, ms->raw_right, ms->raw_left, ms->cond_right, ms->cond_left,
                (unsigned long)ms->right_raw_triggers, (unsigned long)ms->left_raw_triggers,
                (unsigned long)ms->stop_latency_last_us, (unsigned long)ms->stop_latency_worst_us);
+    if (have_ms)
+        printf("motor driver: %s pulse=%uus neutral=%uus deadband=%uus max_span=+-%uus calibration=%s\n",
+               ms->driver_name ? ms->driver_name : "?", (unsigned)ms->pulse_us, (unsigned)ms->servo_neutral_us,
+               (unsigned)ms->servo_deadband_us, TEAM71_MOTOR_DRIVER == MOTOR_DRV_SERVO_CR ? SERVO_MAX_SPAN_US : 0u,
+               !s_have_cal ? "?" : s_cal.valid ? "VALID" : "INVALID");
     if (have_ss) {
         uint64_t age = time_us_64() - ss->timestamp_us;
         printf("sonar: %s cm=%.2f age=%lums seq=%lu isr_count=%lu isr_max=%luus\n", us_status_name(ss->status),
@@ -300,6 +343,11 @@ static void run_selftest(const uint32_t *hb_last_ms, uint32_t now, bool fed, uin
            (unsigned long)g_boot_id);
     for (unsigned i = 0; i < rep.n; i++)
         printf("%-12s %-22s %s\n", st_verdict_name(rep.row[i].verdict), rep.row[i].item, rep.row[i].detail);
+    if (have_ms)
+        printf("%-12s %-22s %s pulse=%uus neutral=%uus max_span=+-%uus calibration=%s (variant: run 'servo test')\n",
+               "INFO", "motor driver", ms->driver_name ? ms->driver_name : "?", (unsigned)ms->pulse_us,
+               (unsigned)ms->servo_neutral_us, TEAM71_MOTOR_DRIVER == MOTOR_DRV_SERVO_CR ? SERVO_MAX_SPAN_US : 0u,
+               !s_have_cal ? "?" : s_cal.valid ? "VALID" : "INVALID");
     printf("==== SELFTEST %u PASS, %u FAIL, %u NOT VERIFIED (a PASS here is not HARDWARE VERIFIED) ====\n",
            rep.pass, rep.fail, rep.not_verified);
 }
@@ -476,7 +524,7 @@ void task_diag(void *arg)
             case CON_EMPTY: break;
             case CON_HELP:
                 printf("[CMD] commands: rtos | selftest | b (buzzer test) | cal help | cal status | cal ... | wifi help | wifi show | wifi ... |"
-                       " link [usb|wifi|both]\n");
+                       " link [usb|wifi|both] | servo help | servo status\n");
                 break;
             case CON_RTOS: print_rtos_table(&ms, have_ms, &ss, have_ss); break;
             case CON_SELFTEST: run_selftest(hb_last_ms, now, wd_fed, wd_withheld, &ms, have_ms, &ss, have_ss); break;
@@ -489,6 +537,8 @@ void task_diag(void *arg)
             }
             case CON_CAL_HELP: print_cal_help(); break;
             case CON_CAL_STATUS: print_cal_status(); break;
+            case CON_SERVO_HELP: print_servo_help(); break;
+            case CON_SERVO_STATUS: print_servo_status(&ms, have_ms); break;
             case CON_WIFI_HELP: print_wifi_help(); break;
             case CON_WIFI_SET_SSID:
                 memcpy(s_net_draft.ssid, cmd.text, sizeof s_net_draft.ssid);

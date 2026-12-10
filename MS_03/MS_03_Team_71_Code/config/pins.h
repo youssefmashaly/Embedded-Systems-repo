@@ -22,8 +22,9 @@
 #define PIN_SERVO_DROP    15  /* physical 20; slice 7 channel B */
 
 /* Motor: Cytron MD10C. Owner: MotorSafetyMotion task. */
-#define PIN_MOTOR_PWM     16  /* physical 21; slice 0 channel A */
-#define PIN_MOTOR_DIR     17  /* physical 22 */
+#define PIN_MOTOR_PWM     16  /* physical 21; slice 0 channel A. MD10C PWM / MG996R signal */
+#define PIN_MOTOR_DIR     17  /* physical 22; slice 0 channel B. MD10C DIR / UNUSED with the MG996R
+                                 (input + pull-down, never driven) */
 
 /* NC limit switches: LOW = healthy released, HIGH = pressed/open/disconnected.
  * Owner: MotorSafetyMotion task (read only). */
@@ -63,5 +64,9 @@ _Static_assert((PIN_SERVO_RESET & 1) == 0 && (PIN_SERVO_DROP & 1) == 1, "reset=A
 _Static_assert(((PIN_BUZZER >> 1) & 7) != 7 && ((PIN_MOTOR_PWM >> 1) & 7) != 7, "slice clash");
 _Static_assert(((PIN_BUZZER >> 1) & 7) != ((PIN_MOTOR_PWM >> 1) & 7), "buzzer/motor slice clash");
 _Static_assert(PIN_LIMIT_LEFT != PIN_LIMIT_RIGHT, "limits need separate pins");
+/* GP16/GP17 are the two channels of ONE slice (0): the MG996R driver sets the slice to 50 Hz, so GP17
+ * must never be a PWM output in that build (hal_motor_servo_cr.c keeps it a pulled-down input). */
+_Static_assert((PIN_MOTOR_PWM >> 1) == (PIN_MOTOR_DIR >> 1) && (PIN_MOTOR_PWM & 1) == 0,
+               "motor PWM = slice channel A, GP17 = the same slice's channel B");
 
 #endif /* PINS_H */

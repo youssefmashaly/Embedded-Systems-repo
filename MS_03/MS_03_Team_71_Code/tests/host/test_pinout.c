@@ -60,6 +60,15 @@ int main(void)
     CHECK(off == 0, "every pins.h signal is on the Pico W header");
     CHECK(dup == 0, "no GPIO used twice in unified pins.h");
 
+    /* 4. MG996R: GP16 drives slice 0 at 50 Hz, so slice 0 belongs to the motor alone. GP17 (channel B of
+     *    the same slice) is unused in the SERVO_CR build and must never be another signal's PWM output. */
+    CHECK(((PIN_MOTOR_PWM >> 1) & 7) == 0 && (PIN_MOTOR_PWM & 1) == 0, "motor signal GP16 = slice 0 channel A");
+    CHECK(((PIN_MOTOR_DIR >> 1) & 7) == 0 && (PIN_MOTOR_DIR & 1) == 1, "GP17 = slice 0 channel B (shares the motor slice)");
+    int slice0 = 0;
+    for (unsigned i = 0; i < n; i++)
+        if (((ours[i] >> 1) & 7) == 0 && ours[i] != PIN_MOTOR_PWM && ours[i] != PIN_MOTOR_DIR) slice0++;
+    CHECK(slice0 == 0, "no other pins.h signal on PWM slice 0 (GP0/GP1/GP16/GP17)");
+
     printf("%d checks passed, %d failed -> %s\n", passes, fails, fails ? "TEST FAILED" : "ALL TESTS PASSED");
     return fails ? 1 : 0;
 }

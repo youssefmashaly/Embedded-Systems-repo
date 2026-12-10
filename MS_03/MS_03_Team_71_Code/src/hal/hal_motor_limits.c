@@ -1,4 +1,5 @@
-/* hal_motor_limits.c - MD10C motor outputs and NC limit inputs.
+/* hal_motor_limits.c - MD10C motor outputs (only when TEAM71_MOTOR_DRIVER = MD10C; the MG996R driver is
+ * hal_motor_servo_cr.c) and the NC limit inputs (always).
  * MD10C truth table: PWM low -> brake/off; PWM high + DIR -> direction.
  * HARDWARE NOTE (not verified to exist): during reset/boot GP16/GP17 are high-impedance inputs
  * until this code runs. Fit an external pull-down (e.g. 10 kOhm) on the MD10C PWM line so the
@@ -13,6 +14,7 @@
 #include "hardware/gpio.h"
 #include "hardware/irq.h"
 
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C
 static uint     s_slice, s_chan;
 static uint16_t s_wrap;
 static int8_t   s_level = -1;               /* GP17 level last written (-1 = since init, GP17 low) */
@@ -70,6 +72,10 @@ bool hal_motor_drive_level(int8_t dir_level, uint8_t duty_pct)
 }
 
 uint8_t hal_motor_duty(void) { return s_duty; }
+bool hal_motor_set_servo_trim(uint16_t neutral_us, uint16_t deadband_us) { (void)neutral_us; (void)deadband_us; return false; }
+uint16_t hal_motor_pulse_us(void) { return 0; }
+const char *hal_motor_driver_name(void) { return "MD10C"; }
+#endif /* TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C */
 
 static volatile uint64_t s_left_edge_us, s_right_edge_us;
 

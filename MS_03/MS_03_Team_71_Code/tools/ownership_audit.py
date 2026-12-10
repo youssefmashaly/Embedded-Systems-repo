@@ -21,6 +21,10 @@ the usual mistakes; it is NOT a proof. Rules:
      git-tracked text file may contain a likely Wi-Fi credential (a non-placeholder TEAM71_WIFI_SSID /
      TEAM71_WIFI_PASSWORD value, a quoted password/psk assignment, or a "wifi set pass <literal>" line).
      Test fixtures use the FAKE_ prefix; documentation uses <placeholders>.
+  R11 MG996R build: in the servo driver (hal_motor_servo_cr.c) GP17 (PIN_MOTOR_DIR) is only ever made an
+     INPUT with a pull-down (gpio_init / gpio_set_dir(..., GPIO_IN) / gpio_pull_down): never gpio_put,
+     never an output, never muxed to PWM (it shares slice 0 with the 50 Hz servo signal). Each motor
+     driver file is compiled only under its own TEAM71_MOTOR_DRIVER guard.
 """
 import os
 import re
@@ -29,10 +33,13 @@ import sys
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SRC = os.path.join(ROOT, "src")
 
-# R1: pin macro -> the only file allowed to write it
+# R1: pin macro -> the only file allowed to write it. GP16/GP17: one motor driver file per build
+# (TEAM71_MOTOR_DRIVER, R11); both are called only by the MotorSafetyMotion task (R2).
+MOTOR_HAL = ("src/hal/hal_motor_limits.c", "src/hal/hal_motor_servo_cr.c")
+SERVO_HAL = "src/hal/hal_motor_servo_cr.c"
 PIN_OWNER = {
-    "PIN_MOTOR_PWM": "src/hal/hal_motor_limits.c",
-    "PIN_MOTOR_DIR": "src/hal/hal_motor_limits.c",
+    "PIN_MOTOR_PWM": MOTOR_HAL,
+    "PIN_MOTOR_DIR": MOTOR_HAL,
     "PIN_SERVO_RESET": "src/hal/hal_io.c",
     "PIN_SERVO_DROP": "src/hal/hal_io.c",
     "PIN_BUZZER": "src/hal/hal_io.c",
@@ -51,6 +58,7 @@ WRITE_CALL = re.compile(r"\b(gpio_put|gpio_set_\w+|gpio_init|gpio_pull_\w+|gpio_
 STAGE_A = "src/stage_a_main.c"   # the non-RTOS Stage A super-loop owns everything by design
 HAL_OWNER = {
     "hal_motor_drive_level": {"src/tasks/task_motor.c", STAGE_A},
+    "hal_motor_set_servo_trim": {"src/tasks/task_motor.c"},
     # flash record writes freeze the CPU: only the motor task, and only with the motor off
     "hal_store_write": {"src/tasks/task_motor.c"},
     "hal_store_erase": {"src/tasks/task_motor.c"},
@@ -121,8 +129,15 @@ for rel, path in files(SRC):
         for m in WRITE_CALL.finditer(line):
             args = m.group(2)
             for pin, owner in PIN_OWNER.items():
-                if re.search(r"\b" + pin + r"\b", args) and rel != owner:
-                    bad("R1", rel, ln, f"{m.group(1)}() on {pin} outside its owner {owner}")
+                owners = owner if isinstance(owner, tuple) else (owner,)
+                if re.search(r"\b" + pin + r"\b", args) and rel not in owners:
+                    bad("R1", rel, ln, f"{m.group(1)}() on {pin} outside its owner(s) {list(owners)}")
+            # R11: GP17 in the servo driver = pulled-down input only
+            if rel == SERVO_HAL and re.search(r"\bPIN_MOTOR_DIR\b", args):
+                fn = m.group(1)
+                ok = fn in ("gpio_init", "gpio_pull_down") or (fn == "gpio_set_dir" and "GPIO_IN" in args)
+                if not ok:
+                    bad("R11", rel, ln, f"{fn}() on GP17 in the servo driver: GP17 must stay a pulled-down input")
             first = args.split(",")[0].strip().rstrip(")")
             if re.fullmatch(r"\d+u?", first):
                 bad("R3", rel, ln, f"raw GPIO number {first} in {m.group(1)}()")
@@ -148,6 +163,11 @@ for rel, path in files(SRC):
         if re.search(r"\b(GP?(23|24|25|29))\b", line) and rel != "config/pins.h":
             bad("R9", rel, ln, "CYW43-reserved GPIO named")
 
+    # R11: each motor driver file compiled only under its own TEAM71_MOTOR_DRIVER guard
+    if rel == SERVO_HAL and not re.search(r"#\s*if\s+TEAM71_MOTOR_DRIVER\s*==\s*MOTOR_DRV_SERVO_CR", raw):
+        bad("R11", rel, 1, "servo driver not guarded by #if TEAM71_MOTOR_DRIVER == MOTOR_DRV_SERVO_CR")
+    if rel == "src/hal/hal_motor_limits.c" and not re.search(r"#\s*if\s+TEAM71_MOTOR_DRIVER\s*==\s*MOTOR_DRV_MD10C", raw):
+        bad("R11", rel, 1, "MD10C motor code not guarded by #if TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C")
     # R7: PIN_BUZZER inside #if TEAM71_BUZZER_ENABLED only
     if rel == "src/hal/hal_io.c":
         depth_gate = []   # stack of booleans: is this #if level the buzzer gate?
@@ -210,4 +230,4 @@ if violations:
         print("VIOLATION", v)
     print(f"ownership_audit: FAILED ({len(violations)} violation(s))")
     sys.exit(1)
-print("ownership_audit: PASSED (R1-R10)")
+print("ownership_audit: PASSED (R1-R11)")

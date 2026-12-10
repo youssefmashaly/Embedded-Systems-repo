@@ -15,15 +15,24 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* ---------- Motor (MD10C: PWM GP16 20 kHz, DIR GP17) ---------- */
-void hal_motor_init(void);                       /* DIR low, PWM level 0 BEFORE the pin becomes PWM */
-/* Applies duty (0..MOTOR_MAX_DUTY_PCT) with GP17 = dir_level (0/1; -1 or duty 0 = motor off).
+/* ---------- Motor: one driver per build, TEAM71_MOTOR_DRIVER (tuning.h) ----------
+ *   SERVO_CR (default): MG996R continuous-rotation servo, 50 Hz pulse on GP16 (hal_motor_servo_cr.c).
+ *                       dir_level = SIGN of the offset from neutral (1 = +); off = neutral pulse, still
+ *                       running. GP17 unused (input, pull-down).
+ *   MD10C (fallback):   PWM GP16 20 kHz, DIR GP17 (hal_motor_limits.c). off = PWM level 0. */
+void hal_motor_init(void);                       /* safe output BEFORE the pin becomes PWM */
+/* Applies duty (0..MOTOR_MAX_DUTY_PCT) in direction dir_level (0/1; -1 or duty 0 = motor off).
  * Which level means "right" is a CALIBRATION value (runtime record), not known to the HAL.
- * Never changes GP17 while PWM != 0: if asked to, it forces PWM 0 and returns false (the safety
+ * Never reverses while powered: if asked to, it forces "off" and returns false (the safety
  * logic owns the real dead-time). */
 bool hal_motor_drive_level(int8_t dir_level, uint8_t duty_pct);
-void hal_motor_off(void);                        /* PWM level 0, DIR unchanged */
+void hal_motor_off(void);                        /* MD10C: PWM 0, DIR unchanged; servo: neutral pulse */
 uint8_t hal_motor_duty(void);                    /* last applied duty % */
+/* Servo trim (neutral / deadband, us). Applied only while stopped and only if valid; returns false
+ * otherwise and in an MD10C build. MotorSafetyMotion task only. */
+bool hal_motor_set_servo_trim(uint16_t neutral_us, uint16_t deadband_us);
+uint16_t hal_motor_pulse_us(void);               /* servo: pulse now being output (us); MD10C: 0 */
+const char *hal_motor_driver_name(void);
 
 /* ---------- Limit switches (NC, pull-up: HIGH = pressed/open/disconnected) ---------- */
 void hal_limits_init(void);

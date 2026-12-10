@@ -166,7 +166,7 @@ static void jog(cc_t *c, const cc_inputs_t *in, bool right, cc_outputs_t *out)
     }
     if (c->st == CC_JOG) motor_off(c, now);                         /* reversal: stop, then dead-time */
     drive(c, now, level, CC_JOG, depart);
-    reply(out, true, "jog %s: GP17=%d, %u%% duty, <= %u ms%s", right ? "right" : "left", level, CAL_JOG_DUTY_PCT,
+    reply(out, true, "jog %s: " MOTOR_DIR_LABEL "=%d, %u%% duty, <= %u ms%s", right ? "right" : "left", level, CAL_JOG_DUTY_PCT,
           CAL_JOG_PULSE_MS, c->map_known ? "" : " (DIRECTION UNKNOWN: 'right' is a guess until findends)");
 }
 
@@ -289,7 +289,7 @@ static void handle_cmd(cc_t *c, const cc_inputs_t *in, bool fresh, cc_outputs_t 
         c->stall = 0;
         c->leg_start = now;
         drive(c, now, 0, CC_FIND_DRIVE, 0);
-        reply(out, true, "findends: leg A drives with GP17=0 in %u ms steps until a limit triggers", CAL_FIND_STEP_MS);
+        reply(out, true, "findends: leg A drives with " MOTOR_DIR_LABEL "=0 in %u ms steps until a limit triggers", CAL_FIND_STEP_MS);
         break;
     case CCMD_SAVE:
         if (c->st != CC_IDLE) { reply(out, false, "save refused: busy (%s)", cc_state_name(c->st)); break; }
@@ -329,12 +329,12 @@ static void finish_end(cc_t *c, uint32_t now, cc_outputs_t *out, char side, floa
         c->stall = 0; c->step_ref = c->last_cm; c->leg_start = now;
         int8_t level_b = (int8_t)!c->level_a;
         drive(c, now, level_b, CC_FIND_DRIVE, side);
-        reply(out, true, "end A: %s limit at %.2f cm with GP17=%d. Leg B: GP17=%d", side == 'R' ? "RIGHT" : "LEFT",
+        reply(out, true, "end A: %s limit at %.2f cm with " MOTOR_DIR_LABEL "=%d. Leg B: " MOTOR_DIR_LABEL "=%d", side == 'R' ? "RIGHT" : "LEFT",
               (double)avg, c->level_a, level_b);
         return;
     }
     c->side_b = side; c->end_b = avg;
-    if (c->side_b == c->side_a) { abort_find(c, now, out, "the same limit was reached twice: GP17 does not reverse the motor?"); return; }
+    if (c->side_b == c->side_a) { abort_find(c, now, out, "the same limit was reached twice: " MOTOR_DIR_LABEL " does not reverse the motor?"); return; }
     int8_t level_b = (int8_t)!c->level_a;
     uint8_t right_level = (uint8_t)(c->side_a == 'R' ? c->level_a : level_b);
     float right_cm = c->side_a == 'R' ? c->end_a : c->end_b;
@@ -524,7 +524,7 @@ void cc_step(cc_t *c, const cc_inputs_t *in, cc_outputs_t *out)
         if (c->depart_released && fabsf(c->last_cm - c->end_b) >= CAL_END_MARGIN_CM) {
             motor_off(c, now);
             go(c, CC_IDLE, now);
-            reply(out, true, "findends DONE: right = GP17 %u, sonar %s to the right, rail %.2f..%.2f cm. Now mark home/c1/c2/c3.",
+            reply(out, true, "findends DONE: right = " MOTOR_DIR_LABEL " %u, sonar %s to the right, rail %.2f..%.2f cm. Now mark home/c1/c2/c3.",
                   c->draft.dir_right_level, c->draft.sonar_increases_to_right ? "INCREASES" : "DECREASES",
                   (double)c->draft.rail_min_cm, (double)c->draft.rail_max_cm);
         } else if ((int32_t)(now - c->drive_end) >= 0) {

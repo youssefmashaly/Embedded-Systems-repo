@@ -83,6 +83,9 @@ typedef struct {
     uint32_t fault_bits;
     uint32_t left_raw_triggers, right_raw_triggers;   /* raw HIGH edges seen (diagnostics) */
     uint32_t stop_latency_last_us, stop_latency_worst_us;
+    const char *driver_name;  /* string literal from the HAL ("SERVO_CR (MG996R)" / "MD10C") */
+    uint16_t pulse_us;        /* servo: pulse now on GP16 (us); MD10C: 0 */
+    uint16_t servo_neutral_us, servo_deadband_us;   /* live servo trim (ASSUMED until trimmed on the bench) */
 } motor_status_t;
 
 /* Calibration status (MotorSafetyMotion -> xQueueOverwrite into qCalStatus, len 1). */

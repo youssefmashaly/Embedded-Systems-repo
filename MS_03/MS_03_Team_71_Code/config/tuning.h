@@ -63,6 +63,13 @@
 #if TEAM71_MOTOR_DRIVER != MOTOR_DRV_MD10C && TEAM71_MOTOR_DRIVER != MOTOR_DRV_SERVO_CR
 #error "TEAM71_MOTOR_DRIVER must be MOTOR_DRV_MD10C or MOTOR_DRV_SERVO_CR"
 #endif
+/* What the direction "level" (0/1) physically is, for console text: MD10C = the GP17 DIR pin level;
+ * servo = the sign of the pulse offset from neutral (1 = longer pulse than neutral). */
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_SERVO_CR
+#define MOTOR_DIR_LABEL "servo-sign"
+#else
+#define MOTOR_DIR_LABEL "GP17"
+#endif
 
 /* ======================= MG996R continuous rotation (docs/MOTOR_MG996R.md) =======================
  * NO DATASHEET for the team's unit yet: EVERY pulse width below is ASSUMED (typical hobby-servo values),

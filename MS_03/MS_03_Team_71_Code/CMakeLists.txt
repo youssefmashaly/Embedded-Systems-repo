@@ -29,6 +29,17 @@ set(FREERTOS_KERNEL_PATH ${CMAKE_CURRENT_LIST_DIR}/third_party/FreeRTOS-Kernel)
 include(FreeRTOS_Kernel_import.cmake)
 
 set(T71 ${CMAKE_CURRENT_LIST_DIR})
+
+# Carriage motor driver, compile time only (docs/MOTOR_MG996R.md):
+#   SERVO_CR (default) = MG996R continuous-rotation servo on GP16, GP17 unused
+#   MD10C              = the previous Cytron MD10C + DC motor (GP16 PWM, GP17 DIR), kept as a fallback
+set(TEAM71_MOTOR_DRIVER SERVO_CR CACHE STRING "Carriage motor driver: SERVO_CR or MD10C")
+set_property(CACHE TEAM71_MOTOR_DRIVER PROPERTY STRINGS SERVO_CR MD10C)
+if(NOT TEAM71_MOTOR_DRIVER STREQUAL "SERVO_CR" AND NOT TEAM71_MOTOR_DRIVER STREQUAL "MD10C")
+    message(FATAL_ERROR "TEAM71_MOTOR_DRIVER must be SERVO_CR or MD10C (got '${TEAM71_MOTOR_DRIVER}')")
+endif()
+message(STATUS "Team 71 motor driver: ${TEAM71_MOTOR_DRIVER}")
+add_compile_definitions(TEAM71_MOTOR_DRIVER=MOTOR_DRV_${TEAM71_MOTOR_DRIVER})
 set(T71_LOGIC
     ${T71}/src/logic/debounce.c
     ${T71}/src/logic/counters.c
@@ -36,6 +47,8 @@ set(T71_LOGIC
     ${T71}/src/logic/actuator_logic.c)
 set(T71_HAL
     ${T71}/src/hal/hal_motor_limits.c
+    ${T71}/src/hal/hal_motor_servo_cr.c
+    ${T71}/src/logic/servo_cr.c
     ${T71}/src/hal/hal_io.c
     ${T71}/src/hal/hal_echo.c)
 
@@ -109,8 +122,8 @@ pico_add_extra_outputs(team71_stage_a)
 
 # ---------------- P1: FreeRTOS smoke test (not the game) ----------------
 add_executable(team71_rtos_smoke ${T71}/src/rtos_smoke_main.c ${T71}/src/tasks/safe_halt.c
-               ${T71}/src/hal/hal_motor_limits.c)
-target_include_directories(team71_rtos_smoke PRIVATE ${T71}/config ${T71}/src/hal ${T71}/src/tasks)
+               ${T71}/src/hal/hal_motor_limits.c ${T71}/src/hal/hal_motor_servo_cr.c ${T71}/src/logic/servo_cr.c)
+target_include_directories(team71_rtos_smoke PRIVATE ${T71}/config ${T71}/src/hal ${T71}/src/tasks ${T71}/src/logic)
 target_link_libraries(team71_rtos_smoke pico_stdlib hardware_pwm hardware_clocks
                       FreeRTOS-Kernel FreeRTOS-Kernel-Heap4)
 set_source_files_properties(${T71}/src/rtos_smoke_main.c ${T71}/src/tasks/safe_halt.c

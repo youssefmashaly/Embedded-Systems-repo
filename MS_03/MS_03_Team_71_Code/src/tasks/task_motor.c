@@ -1,6 +1,7 @@
 /*
  * task_motor.c - MotorSafetyMotion task (priority 6, 5 ms, vTaskDelayUntil).
- * SOLE OWNER of GP16 (PWM) / GP17 (DIR), of the GP18/GP20 limit reads and of every flash WRITE.
+ * SOLE OWNER of GP16 (MD10C PWM / MG996R signal) / GP17 (MD10C DIR; unused with the MG996R), of the
+ * GP18/GP20 limit reads and of every flash WRITE.
  * Every tick, in this order, with NO printf, NO blocking call, NO network:
  *   1. read STOP notification (non-blocking), raw limits, latest sonar sample (peek), gate status,
  *      latched fault bits, the Supervisor state (peek), at most one game command and at most one
@@ -202,6 +203,7 @@ void task_motor(void *arg)
                       (sup.state == FSM_IDLE || sup.state == FSM_HOMING);
         mi.stored = s_cs.source == CAL_SRC_FLASH ? &s_active : NULL;
         mi.has_cal = xQueueReceive(qCalCmd, &mi.cal, 0) == pdPASS;
+        mi.driver_md10c = TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C;
 
         mc_outputs_t out;
         mc_step(&s_mc, &mi, &out);
@@ -212,6 +214,8 @@ void task_motor(void *arg)
              * the HAL already forced PWM 0; latch so it is visible and investigated. */
             out.ms.new_faults |= FAULT_SUPERVISOR;
         }
+        if (out.duty == 0)   /* servo trim: the HAL takes it only while stopped and valid (MD10C: no-op) */
+            (void)hal_motor_set_servo_trim(out.cc.servo_neutral_us, out.cc.servo_deadband_us);
         char cause = out.ms.stop_cause ? out.ms.stop_cause : out.cc.stop_cause;
         if (cause) {   /* measured limit-edge -> PWM-0 latency (edge timestamped by IRQ) */
             uint64_t edge = hal_limit_last_activation_us(cause);
@@ -274,6 +278,10 @@ void task_motor(void *arg)
         st.right_raw_triggers = ms->right_raw_triggers;
         st.stop_latency_last_us = lat_last;
         st.stop_latency_worst_us = lat_worst;
+        st.driver_name = hal_motor_driver_name();
+        st.pulse_us = hal_motor_pulse_us();
+        st.servo_neutral_us = out.cc.servo_neutral_us;
+        st.servo_deadband_us = out.cc.servo_deadband_us;
         xQueueOverwrite(qMotorStatus, &st);
         g_stats[TASK_MOTOR].state = ms->st;
 
