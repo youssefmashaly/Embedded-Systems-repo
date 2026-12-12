@@ -68,16 +68,18 @@ def load_access_code(env=None, path=ACCESS_CODE_FILE):
 
 class CameraValidator:
     """Phase 4: the validator used on every validation_requested.
-    Takes a FRESH camera frame (the camera is opened for each request, so nothing is cached),
-    checks it with vision/image_validator.py, and saves the frame + a JSON record in logs/.
-    Any failure gives "error", never "valid". The bridge adds the 10 s deadline."""
+    Opens the camera for each request (nothing is cached) and runs vision/puzzle_validator.py (step 6): 3 fresh
+    frames per attempt, median scores, up to 3 retries within 8 s -> valid / invalid (+ wrong cells) / error.
+    Thresholds today = "provisional_synthetic" (NOT VERIFIED on real photos; every reason says so).
+    Saves the last frame + a JSON record (per-cell scores) in logs/. Any failure gives "error", never "valid".
+    The bridge adds the 10 s deadline."""
 
     def __init__(self, camera_index=0, warmup=30, logs_dir=None, check=None):
         self.camera_index = camera_index
         self.warmup = warmup
         self.logs_dir = Path(logs_dir) if logs_dir else PROJECT_DIR / "logs"     # logs/ is in .gitignore
         if check is None:
-            from vision.image_validator import validate_from_camera
+            from vision.puzzle_validator import validate_from_camera
             check = validate_from_camera
         self.check = check                       # check(camera_index, warmup) -> (result dict, frame or None)
         self.boot_id_source = lambda: None       # create_app() points this at the store's boot_id

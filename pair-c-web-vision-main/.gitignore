@@ -2,6 +2,11 @@
 __pycache__/
 *.pyc
 vision/camera_test_*.jpg
+vision/camera_[0-9]*x[0-9]*.jpg
 .pytest_cache/
 logs/
 access_code.local.txt
+# SYNTHETIC pictures (~12 MB): regenerate with  python vision\make_synthetic.py  (manifest stays committed)
+vision/test_images/synthetic_*.jpg
+# debug overlays written by pick_regions / segmentation / score_images / puzzle checks
+vision/debug/

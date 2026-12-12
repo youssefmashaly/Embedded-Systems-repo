@@ -42,6 +42,8 @@ def main():
     ap.add_argument("--folder", choices=sorted(FOLDERS), default="test_images")
     ap.add_argument("--camera", type=int, default=0, help="camera index (default 0)")
     ap.add_argument("--warmup", type=int, default=DEFAULT_WARMUP)
+    ap.add_argument("--width", type=int, default=None, help="camera width to ask for, e.g. 1280 (default: camera default)")
+    ap.add_argument("--height", type=int, default=None, help="camera height to ask for, e.g. 720")
     ap.add_argument("--overwrite", action="store_true", help="replace a photo with the same name")
     args = ap.parse_args()
 
@@ -54,7 +56,7 @@ def main():
         return 1
 
     try:
-        cap = open_camera(args.camera)
+        cap = open_camera(args.camera, args.width, args.height)
         read_frame(cap, args.warmup)                   # let exposure settle before the preview
     except CameraError as e:
         print("ERROR:", e)

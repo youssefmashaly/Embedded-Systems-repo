@@ -59,16 +59,23 @@ The terminal (and the dashboard's "Link" line) tells you where it is:
    with the dashboard open. The report marks those NOT VERIFIED on purpose.
 
 ## 5. Camera check
-When the Pico asks for validation, the backend takes a FRESH picture and checks it (`vision/image_validator.py`).
-Picture + result are saved in `logs\`. Options: `--camera 1` (other camera), `--warmup 30`, `--no-vision`.
-- Camera test: `python vision\camera_test.py --warmup 30`
-- Markers: `vision\markers\aruco_markers_A4.png` (print at 100%), placement in `docs/PHASE3_PHOTOS.md`
-- Test photos: `python vision\take_photo.py valid_01` (names in `vision\test_images\README.md`)
-- Scores for choosing thresholds: `python vision\score_test_images.py`
-Until the thresholds in `vision\vision_config.json` are chosen from our real photos, the answer is ALWAYS `error`.
+When the Pico asks for validation, the backend runs `vision/puzzle_validator.py`: 3 FRESH camera frames, panel
+region -> brightness/sharpness check -> 3 columns x 3 slices -> colour histogram + layout score of every slice against
+the 9 reference tiles, median over the frames, up to 3 retries in 8 s. Answer: `valid`, `invalid` + wrong cells, or
+`error` (dark, blurry, panel/piece not found, still borderline). Frame + per-cell scores are saved in `logs\`.
+Options: `--camera 1` (other camera), `--warmup 30`, `--no-vision`.
+- Thresholds: `vision\vision_config.json` section `provisional_synthetic` (hist >= 0.66, layout >= +0.50, margin >= 0),
+  chosen from SYNTHETIC pictures (`docs\TOLERANCES.md`): NOT VERIFIED on real photos.
+- Run once on a picture: `python vision\puzzle_validator.py --image <file.jpg>` (or `--camera 0`)
+- Panel region for a new camera: `python vision\pick_regions.py --camera 0` (click 4 corners + 2 dividers)
+- Reference tiles: `python vision\make_tiles.py --from <correct photo>`; scores: `python vision\score_images.py`
+- SYNTHETIC test pictures (not committed, ~12 MB): `python vision\make_synthetic.py`
+- Real test photos: `python vision\take_photo.py valid_01` (names in `vision\test_images\README.md`)
+The old marker check (`vision/image_validator.py`) is no longer used by the backend.
 
 ## 6. Tests
-`python -m pytest`. Tests on real photos are SKIPPED until the photos and thresholds exist (they never pass by default).
+`python -m pytest`. Tests on real photos are SKIPPED until there are at least 5 correct and 5 wrong REAL photos
+(they never pass by default). Tests on synthetic pictures check the code only, not the real machine.
 
 ## 7. Files
 `backend/` server, Pico link, state, simulator · `frontend/` pages · `vision/` camera + image check ·

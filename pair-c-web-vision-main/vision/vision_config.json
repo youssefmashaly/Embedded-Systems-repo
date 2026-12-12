@@ -2,7 +2,12 @@
   "_comment": "Phase 3 settings. ONE file for all vision settings. The thresholds are null until we choose them TOGETHER from the output of vision/score_test_images.py on our real photos. While any threshold is null the validator ALWAYS answers error.",
   "reference_image": "reference/reference.png",
   "aruco_dict": "DICT_4X4_50",
-  "corner_ids": {"top_left": 0, "top_right": 1, "bottom_right": 2, "bottom_left": 3},
+  "corner_ids": {
+    "top_left": 0,
+    "top_right": 1,
+    "bottom_right": 2,
+    "bottom_left": 3
+  },
   "_comment_processing": "warp_width = pixel width of the straightened picture; cell_margin_frac = part of each cell edge that is ignored (seams between pieces). Processing choices, not physical sizes; may be tuned after looking at the photos.",
   "warp_width": 600,
   "cell_margin_frac": 0.12,
@@ -13,5 +18,134 @@
     "min_cell_std": null,
     "match_threshold": null,
     "mismatch_threshold": null
+  },
+  "regions": {
+    "_comment": "Written by vision/pick_regions.py from the user's clicks. One entry per camera set-up (profile). Not physical sizes: pixel positions in one picture.",
+    "reference_photo": {
+      "source": "vision/reference/machine_correct_01.jpg",
+      "image_size": [
+        1512,
+        2016
+      ],
+      "corner_source": "clicks",
+      "panel_corners_px": [
+        [
+          430.1,
+          633.9
+        ],
+        [
+          1077.4,
+          638.4
+        ],
+        [
+          1061.8,
+          1420.2
+        ],
+        [
+          454.7,
+          1415.7
+        ]
+      ],
+      "divider_clicks_px": [
+        [
+          645.1,
+          1048.3
+        ],
+        [
+          860.2,
+          1055.0
+        ]
+      ],
+      "divider_u": [
+        0.3228,
+        0.6663
+      ],
+      "column_u": [
+        [
+          0.0,
+          0.3228
+        ],
+        [
+          0.3228,
+          0.6663
+        ],
+        [
+          0.6663,
+          1.0
+        ]
+      ],
+      "roi_extend_below_frac": 0.06,
+      "picked_on": "2026-12-12",
+      "_note": "Pixel positions belong to image_size and THIS camera position. Move the camera = pick again. u = 0 left edge .. 1 right edge of the panel; the ROI runs from v = 0 to v = 1 + roi_extend_below_frac.",
+      "piece_width_u": 0.2488,
+      "_piece_width_u": "shared piece width as a fraction of the panel width = median of the 3 columns measured on machine_correct_01.jpg (python vision\\segmentation.py --calibrate)"
+    }
+  },
+  "segmentation": {
+    "_comment": "Step 2 (vision/segmentation.py). Processing settings, NOT decision thresholds. Starting values checked only on vision/reference/machine_correct_01.jpg (phone photo, 2026-12-12); re-check on laptop-camera photos.",
+    "side_margin_outer_col_frac": 0.14,
+    "side_margin_divider_col_frac": 0.03,
+    "_side_margin": "search window beyond the clicked box: 14% of a column width at the OUTER box edges (user asked 8% on 2026-12-12; raised to 14% in step 5 because the +-15% sideways-shift target is ~23 px = 11% of a column on the phone photo), 3% at a divider (a piece cannot pass through the acrylic divider)",
+    "pieces_per_column": 3,
+    "piece_aspect_w_over_h": 0.6,
+    "_piece_aspect": "5 cm / 8.33 cm printed piece. Pieces counted as stack height / (SHARED piece width / aspect). Shared width = regions -> <profile> -> piece_width_u (python vision\\segmentation.py --calibrate on a correct photo), else the median of the 3 columns. machine_correct_01.jpg: counts 2.96 / 2.91 / 2.95",
+    "piece_count_tolerance": 0.5,
+    "_piece_count": "accepted count = 3 +- this; edited copies with one piece removed gave 1.9-2.1",
+    "boundary_search_frac": 0.1,
+    "plywood_hue_search": [
+      5,
+      35
+    ],
+    "plywood_hue_tol": 5,
+    "plywood_sat_range": [
+      12,
+      140
+    ],
+    "plywood_min_value": 60,
+    "_plywood": "background = hue within plywood_hue_tol of the plywood hue peak found in each picture (OpenCV hue 0-180; 19 on the phone photo), saturation in range, value >= min",
+    "min_stack_width_col_frac": 0.35,
+    "top_margin_slice_frac": 0.05,
+    "_top_margin": "search area starts this fraction of a slice height ABOVE the clicked top edge (user, 2026-12-12)",
+    "max_piece_width_change": 0.2,
+    "_max_piece_width_change": "measured median piece width may differ this much from the calibrated one, else error (camera moved / wrong region)",
+    "edge_canny": [
+      60,
+      150
+    ],
+    "edge_density_min": 0.15,
+    "rescue_min_value_frac": 0.6,
+    "_edges": "plywood-hued pixels are still piece if busy with edges (window ~1/18 piece width), more saturated than 75% of the plywood and not darker than 0.6 x plywood brightness (slot / shadows stay background)",
+    "row_edge_frac_min": 0.1,
+    "row_mask_frac_with_edges": 0.25,
+    "_rows": "a row belongs to the stack if mask > 50% of the stack width, or edges > row_edge_frac_min with mask > row_mask_frac_with_edges",
+    "max_hole_fill_slice_frac": 0.5,
+    "min_end_segment_slice_frac": 0.1,
+    "_clean_up": "holes fully enclosed by piece pixels (up to 0.5 slice area) are filled; bits shorter than 10% of a slice height hanging at a stack end are dropped"
+  },
+  "decision": {
+    "thresholds": "provisional_synthetic",
+    "_note": "Which section the step-6 decision (vision/puzzle_validator.py) uses. Switch to a section built from REAL photos once at least 5 correct + 5 wrong real photos exist."
+  },
+  "provisional_synthetic": {
+    "_note": "NOT VERIFIED on real photos. Chosen from SYNTHETIC pictures only (docs/TOLERANCES.md, 2026-12-12): 0 wrong synthetic pictures accepted at every level with these values.",
+    "verified": false,
+    "source": "docs/TOLERANCES.md synthetic 2026-12-12",
+    "hist_min": 0.66,
+    "layout_min": 0.5,
+    "margin_min": 0.0,
+    "borderline_band": {
+      "hist": 0.03,
+      "layout": 0.05,
+      "margin": 0.03,
+      "_note": "a score within this distance of a threshold (and nothing clearly failing) = borderline -> retry; still borderline after the retries -> error"
+    },
+    "min_brightness": 40,
+    "min_sharpness": 8,
+    "_quality_note": "brightness = mean grey of the straightened panel (synthetic: normal 130, too dark 29 at 300% darkening); sharpness = Laplacian variance at 300 px wide (normal 589, blur 300% = 4.5)",
+    "frames": 3,
+    "min_good_frames": 2,
+    "max_retries": 3,
+    "time_budget_s": 8.0,
+    "_timing_note": "3 frames per attempt (3-5 allowed), median per cell; up to 3 retries inside 8 s (backend bridge deadline 10 s, Pico timeout 15 s)"
   }
 }
