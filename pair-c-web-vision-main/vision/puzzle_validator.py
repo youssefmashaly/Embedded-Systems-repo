@@ -91,7 +91,8 @@ def analyse_frame(frame, cfg, ref, th, profile=None):
     out.update(ok=True, problem=None, piece_counts=[c["piece_count_estimate"] for c in seg["columns"]],
                cells=[{"cell": s["cell"], "hist": s["own_hist"], "layout": s["own_layout"], "margin": s["margin"],
                        "best_tile": s["best_tile"], "best_other_tile": s["best_other_tile"],
-                       "glare_frac": s["glare_frac"]} for s in r["slices"]],
+                       "glare_frac": s["glare_frac"], "cut_uncertain": sl.get("cut_uncertain", False),
+                       "height_frac": sl.get("height_frac")} for s, sl in zip(r["slices"], seg["slices"])],
                slice_size_px=[x["size_px"] for x in seg["slices"]])
     return out
 
@@ -110,7 +111,8 @@ def combine(analyses):
                       "layout": float(np.median([v["layout"] for v in vals])),
                       "margin": float(np.median([v["margin"] for v in vals])),
                       "best_tile": max(set(tiles), key=tiles.count),
-                      "best_other_tile": max(set(others), key=others.count)})
+                      "best_other_tile": max(set(others), key=others.count),
+                      "cut_uncertain": sum(bool(v.get("cut_uncertain")) for v in vals) * 2 > len(vals)})
     return cells
 
 
@@ -127,7 +129,14 @@ def classify(cell, th):
         elif abs(x - t) <= b:
             borders.append(name)
         dist.append(min(1.0, abs(x - t) / SCALE[name]))
-    if fails:
+    if fails and cell.get("cut_uncertain") and cell["margin"] >= th["margin_min"]:
+        # the cut of this slice is uncertain (height far from one card height) AND its own tile is still the best
+        # match: the low score may come from the cut, not from the card -> not trusted (retry, then error).
+        # If another tile matches better (margin below the threshold), the card is wrong whatever the cut: invalid
+        status, conf = "borderline", 0.0
+        reason = "cut uncertain (slice height off by more than the seam limit): %s fails (hist %.2f layout %+.2f " \
+                 "margin %+.2f)" % ("/".join(fails), cell["hist"], cell["layout"], cell["margin"])
+    elif fails:
         status = "fail"
         conf = max(min(1.0, abs(dict((n, x - t) for n, x, t in checks)[f]) / SCALE[f]) for f in fails)
         if "margin" in fails:

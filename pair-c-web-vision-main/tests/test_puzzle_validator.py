@@ -1,5 +1,6 @@
 """Tests of the step-6 decision (vision/puzzle_validator.py).
-The pictures here are SYNTHETIC (drawn by vision/synth.py from the phone photo, in memory): they test the CODE,
+The pictures here are SYNTHETIC (drawn by vision/synth.py from the reference photo machine_correct_new_01.jpg
+with the repainted tiles, in memory): they test the CODE,
 they are NOT evidence that the real machine works. The thresholds are "provisional_synthetic" (NOT VERIFIED)."""
 from pathlib import Path
 
@@ -13,17 +14,19 @@ from vision import puzzle_validator as PV
 from vision import segmentation as S
 from vision import synth as Y
 
-PHOTO = Path(S.VISION_DIR) / "reference" / "machine_correct_01.jpg"
+PHOTO = Path(S.VISION_DIR) / "reference" / "machine_correct_new_01.jpg"
+TILES = Path(S.VISION_DIR) / "reference" / "tiles"
 needs_photo = pytest.mark.skipif(
-    not PHOTO.exists() or "reference_photo" not in (S.load_config().get("regions") or {}),
-    reason="phone photo or its clicked regions not present")
-CAM = (480, 640)                               # (w, h): same shape as the portrait phone photo -> its region
-PROFILE = "reference_photo"   # picture FILES name their region explicitly; only an explicit name may scale it
+    not PHOTO.exists() or "camera" not in (S.load_config().get("regions") or {}),
+    reason="reference photo or its clicked 'camera' region not present")
+CAM = (1920, 1080)                             # (w, h) of the reference photo = the 'camera' region
+OTHER = (640, 480)                             # a camera size no region was clicked for
+PROFILE = "camera"   # picture FILES name their region explicitly; only an explicit name may scale it
 
 
 @pytest.fixture(scope="module")
 def scene():
-    return Y.build_scene(cv2.imread(str(PHOTO)), S.load_config())
+    return Y.build_scene(cv2.imread(str(PHOTO)), S.load_config(), PROFILE, pieces_dir=TILES)
 
 
 def run(img):
@@ -35,7 +38,8 @@ def test_config_names_the_provisional_synthetic_thresholds():
     cfg = S.load_config()
     assert cfg["decision"]["thresholds"] == "provisional_synthetic"
     th, label = PV.thresholds(cfg)
-    assert (th["hist_min"], th["layout_min"], th["margin_min"]) == (0.66, 0.50, 0.0)
+    assert (th["hist_min"], th["layout_min"], th["margin_min"]) == (0.65, 0.55, 0.0)
+    assert th["verified"] is False
     assert "NOT VERIFIED on real photos" in th["_note"] and "NOT VERIFIED" in label
     assert 3 <= th["frames"] <= 5 and th["max_retries"] == 3 and th["time_budget_s"] < 10
 
@@ -131,7 +135,7 @@ def test_synthetic_wrong_is_invalid_with_exact_cells(scene, name, arr, cells, ho
 @needs_photo
 def test_median_of_three_frames_ignores_one_bad_frame(scene):
     good = [Y.render(scene, Y.correct(), out_size=CAM, seed=s) for s in (1, 2)]
-    out = PV.validate_frames(good + [np.zeros((640, 480, 3), np.uint8)], profile=PROFILE)
+    out = PV.validate_frames(good + [np.zeros((CAM[1], CAM[0], 3), np.uint8)], profile=PROFILE)
     assert out["result"] == "valid" and out["frames_used"] == 2
 
 
@@ -143,7 +147,7 @@ def test_empty_board_is_error(scene):
 
 
 def test_black_frame_is_error_too_dark():
-    out = run(np.zeros((640, 480, 3), np.uint8))
+    out = run(np.zeros((CAM[1], CAM[0], 3), np.uint8))
     assert out["result"] == "error" and "too dark" in out["reason"]
 
 
@@ -160,18 +164,18 @@ def test_unknown_camera_size_is_error():
 
 def test_live_camera_frame_of_other_size_is_error(monkeypatch):
     """Ahmed's protection: a LIVE frame never borrows a region picked on a picture of another size, even when
-    the thresholds are marked verified and the frame has the same shape as reference_photo (480x640)."""
+    the thresholds are marked verified. 640x480 = a laptop camera size no region was clicked for."""
     cfg = S.load_config()
     name = cfg["decision"]["thresholds"]
     cfg = dict(cfg, **{name: dict(cfg[name], verified=True)})
-    assert "reference_photo" in cfg["regions"] and tuple(cfg["regions"]["reference_photo"]["image_size"]) != CAM
+    assert all(tuple(r["image_size"]) != OTHER for k, r in cfg["regions"].items() if not k.startswith("_"))
     class FakeCap:
         def release(self):
             pass
     monkeypatch.setattr(camera, "open_camera", lambda *a, **k: FakeCap())
-    monkeypatch.setattr(camera, "read_frame", lambda cap, n=1: np.full((CAM[1], CAM[0], 3), 128, np.uint8))
+    monkeypatch.setattr(camera, "read_frame", lambda cap, n=1: np.full((OTHER[1], OTHER[0], 3), 128, np.uint8))
     out, frame = PV.validate_from_camera(0, 1, cfg=cfg)
-    assert out["result"] == "error" and "no panel region was calibrated at 480x640" in out["reason"]
+    assert out["result"] == "error" and "no panel region was calibrated at 640x480" in out["reason"]
 
 
 # ------------------------------------------------------------------ backend wiring

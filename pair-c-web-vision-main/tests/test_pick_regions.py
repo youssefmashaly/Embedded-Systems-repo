@@ -71,9 +71,9 @@ def test_points_mode_dry_run_writes_nothing(tmp_path, monkeypatch):
     pts = ",".join("%d,%d" % p for p in CORNERS + DIVIDERS)
     assert pr.main(["--image", str(img_path), "--points", pts, "--dry-run", "--config", str(cfg_path)]) == 0
     assert json.loads(cfg_path.read_text(encoding="utf-8")) == {}
-    assert (tmp_path / "debug" / "regions_reference_photo.png").exists()
+    assert (tmp_path / "debug" / "regions_camera.png").exists()          # default profile = camera (new photo)
     assert pr.main(["--image", str(img_path), "--points", pts, "--config", str(cfg_path)]) == 0
-    assert "reference_photo" in json.loads(cfg_path.read_text(encoding="utf-8"))["regions"]
+    assert "camera" in json.loads(cfg_path.read_text(encoding="utf-8"))["regions"]
 
 
 def test_camera_width_height_are_requested(monkeypatch):

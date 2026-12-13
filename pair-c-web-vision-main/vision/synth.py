@@ -14,6 +14,7 @@ a 90-degree piece is squeezed into its slot, the plywood behind the pieces and t
 change, and the tiles were cut from the SAME photo. Real photos are still needed for every threshold.
 """
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -27,7 +28,8 @@ TARGETS = {
     "tilt_deg": 8.0,            # each piece tilted up to +-8 degrees
     "shift_x_frac": 0.15,       # sideways shift up to +-15% of the piece width
     "stack_y_frac": 0.12,       # vertical shift up to +-12% of the piece height, stacks at different heights
-    "cut_frac": 0.10,           # hand-cut size difference = up to 10% of a slice height (gaps / overlaps)
+    "cut_frac": 0.05,           # card size difference = up to 5% of a slice height (the new cards measure 237-250 px
+                                # high, about +-3%: 2026-12-13, was 10% for the hand-cut old cards)
     "scale": 0.10,              # camera scale +-10%
     "perspective_frac": 0.03,   # keystone: panel corners move 3% of the panel width
     "brightness": 40.0,         # +-40 grey levels
@@ -36,7 +38,11 @@ TARGETS = {
     "blur_frac": 0.02,          # Gaussian blur sigma = 2% of a piece width
     "noise": 8.0,               # camera noise sigma, grey levels at the final resolution
     "glare_area": 0.10,         # 2 glare spots, each covering 10% of a piece
+    "reflection": 0.40,         # a reflection like the real one: a 290x105 px patch (at 1920x1080) anywhere on the
+                                # stacks, brightness up and colour washed out = mixed with white at this strength
 }
+REFLECTION_SIZE = (290, 105)    # px at 1920 px picture width (measured on machine_correct_new_01.jpg)
+ARCHIVE_TILES = Path(__file__).resolve().parent.parent / "archive_old_cards" / "tiles"
 
 
 @dataclass
@@ -58,14 +64,23 @@ def _quad_size(q):
             int(round((np.linalg.norm(q[3] - q[0]) + np.linalg.norm(q[2] - q[1])) / 2)))
 
 
-def build_scene(img, cfg, profile="reference_photo"):
+def build_scene(img, cfg, profile="camera", pieces_dir=None):
+    """pieces_dir: take the 9 piece pictures from these tiles (tile_1.png ...) instead of cutting them from `img`:
+    the reference tiles are repainted where the photo has a reflection, and a picture made of them matches what a
+    photo WITHOUT that reflection would show. Positions and sizes always come from `img`."""
     seg = S.segment(img, cfg, profile)
     pieces, centers, sizes = [], [], []
     for s in seg["slices"]:
         q = np.float32(s["quad_px"])
         w, h = _quad_size(q)
         M = cv2.getPerspectiveTransform(q, np.float32([[0, 0], [w, 0], [w, h], [0, h]]))
-        pieces.append(cv2.warpPerspective(img, M, (w, h)))
+        piece = cv2.warpPerspective(img, M, (w, h))
+        if pieces_dir is not None:
+            t = cv2.imread(str(Path(pieces_dir) / ("tile_%d.png" % s["cell"])))
+            if t is None:
+                raise FileNotFoundError("tile_%d.png missing in %s" % (s["cell"], pieces_dir))
+            piece = cv2.resize(t, (w, h), interpolation=cv2.INTER_AREA)
+        pieces.append(piece)
         centers.append(tuple(q.mean(axis=0)))
         sizes.append((w, h))
     # plate: the stacks painted over from the surrounding plywood (inpainting at 1/4 size, then light grain noise)
@@ -120,6 +135,34 @@ def blank(cell):
     return arr
 
 
+def foreign(cell, old_tile):
+    """A card that does not belong to this puzzle in `cell`: tile `old_tile` of the OLD card set (archive)."""
+    arr = correct()
+    arr[cell - 1] = ("foreign:%d" % old_tile, 0)
+    return arr
+
+
+def missing(*cells):
+    arr = correct()
+    for c in cells:
+        arr[c - 1] = ("missing", 0)
+    return arr
+
+
+def moved(cell, tilt_deg=0.0, shift_x_frac=0.0, shift_y_frac=0.0):
+    """The correct card in `cell`, but tilted / shifted on its own (NOT stopped by the dividers)."""
+    arr = correct()
+    arr[cell - 1] = (cell, 0, {"tilt_deg": tilt_deg, "shift_x_frac": shift_x_frac, "shift_y_frac": shift_y_frac})
+    return arr
+
+
+def _foreign_card(name, w, h):
+    t = cv2.imread(str(ARCHIVE_TILES / ("tile_%s.png" % name.split(":")[1])))
+    if t is None:
+        raise FileNotFoundError("foreign card %s: %s missing" % (name, ARCHIVE_TILES))
+    return cv2.resize(t, (w, h), interpolation=cv2.INTER_AREA)
+
+
 def _blank_card(w, h, rng):
     card = np.full((h, w, 3), (215, 218, 222), np.uint8)
     card = cv2.add(card, rng.integers(0, 10, card.shape, dtype=np.uint8))
@@ -152,10 +195,15 @@ def render(scene, arrangement, pert=None, out_size=None, seed=0):
     H, W = img.shape[:2]
     pw, ph = scene.piece_w, scene.piece_h
     for slot in range(9):                     # top row first, lower rows drawn over it (overlaps)
-        src, deg = arrangement[slot]
+        src, deg = arrangement[slot][:2]
+        own = arrangement[slot][2] if len(arrangement[slot]) > 2 else {}
         w, h = scene.sizes[slot]
+        if src == "missing":
+            continue
         if src == "blank":
             piece = _blank_card(w, h, rng)
+        elif isinstance(src, str) and src.startswith("foreign:"):
+            piece = _foreign_card(src, w, h)
         else:
             piece = scene.pieces[src - 1]
             if ROT[deg] is not None:
@@ -179,6 +227,9 @@ def render(scene, arrangement, pert=None, out_size=None, seed=0):
         if "stack_y_frac" in pert:
             mag, sg = pert["stack_y_frac"]
             cy += sg * mag * ph * (1, -1, 0)[col]
+        angle += own.get("tilt_deg", 0.0)
+        cx += own.get("shift_x_frac", 0.0) * pw
+        cy += own.get("shift_y_frac", 0.0) * ph
         if "cut_frac" in pert:              # hand-cut size: pieces taller/shorter, centres fixed -> gaps/overlaps
             mag, sg = pert["cut_frac"]
             f = 1 + sg * mag * _alt(row)
@@ -204,6 +255,18 @@ def render(scene, arrangement, pert=None, out_size=None, seed=0):
             d = ((xx - gx) / ax) ** 2 + ((yy - gy) / ay) ** 2
             a = np.clip(1.6 - d, 0, 1)[..., None]                    # flat white core, soft edge
             img = (img * (1 - a) + 255 * a).astype(np.uint8)
+
+    if "reflection" in pert:                  # one real-size reflection patch somewhere on the stacks
+        mag, _ = pert["reflection"]
+        sc = W / 1920.0
+        rw, rh = REFLECTION_SIZE[0] * sc, REFLECTION_SIZE[1] * sc
+        c = scene.panel_corners
+        gx = rng.uniform(c[:, 0].min() + rw / 4, c[:, 0].max() - rw / 4)
+        gy = rng.uniform(c[:, 1].min() + rh / 2, c[:, 1].max() - rh / 2)
+        a = np.zeros((H, W), np.float32)
+        cv2.rectangle(a, (int(gx - rw / 2), int(gy - rh / 2)), (int(gx + rw / 2), int(gy + rh / 2)), 1.0, -1)
+        a = (cv2.GaussianBlur(a, (0, 0), 3 * sc) * min(1.0, mag))[..., None]
+        img = (img * (1 - a) + 235 * a).astype(np.uint8)
 
     corners = scene.panel_corners
     centre = corners.mean(axis=0)
@@ -261,6 +324,11 @@ WRONG_SET = [
     ("synthetic_invalid_rot90_5", turned(5, 90), [5], "cell 5 turned 90 degrees, squeezed into its slot"),
     ("synthetic_invalid_blank_7", blank(7), [7], "cell 7 replaced by a blank grey card"),
     ("synthetic_invalid_blank_5", blank(5), [5], "cell 5 replaced by a blank grey card"),
+    ("synthetic_invalid_swap-in-column_3-6", swap(3, 6), [3, 6], "cells 3 and 6 swapped (same column)"),
+    ("synthetic_invalid_swap-between-columns_7-8", swap(7, 8), [7, 8], "cells 7 and 8 swapped (different columns)"),
+    ("synthetic_invalid_swap-between-columns_3-7", swap(3, 7), [3, 7], "cells 3 and 7 swapped (different columns)"),
+    ("synthetic_invalid_foreign_3", foreign(3, 5), [3], "cell 3 replaced by a foreign card (old card set, tile 5)"),
+    ("synthetic_invalid_foreign_8", foreign(8, 1), [8], "cell 8 replaced by a foreign card (old card set, tile 1)"),
 ]
 CORRECT_NAME = "synthetic_valid_recomposed"
 BLACK_NAME = "synthetic_error_black-frame"

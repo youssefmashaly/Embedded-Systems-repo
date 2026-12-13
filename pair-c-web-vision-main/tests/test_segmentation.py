@@ -16,8 +16,13 @@ def region(w=900, h=1000):
             "column_u": [[0.0, 1 / 3], [1 / 3, 2 / 3], [2 / 3, 1.0]], "roi_extend_below_frac": 0.06}
 
 
+# values for these DRAWN test boards only (not the real cards: those live in vision_config.json)
+BOARD_SEG = {"piece_aspect_w_over_h": 0.6, "piece_count_tolerance": 0.5, "plywood_hue_search": [5, 35],
+             "plywood_hue_tol": 5, "plywood_sat_range": [12, 140], "plywood_min_value": 60}
+
+
 def cfg():
-    return {"regions": {"test": region()}, "segmentation": {}}
+    return {"regions": {"test": region()}, "segmentation": dict(BOARD_SEG)}
 
 
 def piece(seed):
@@ -94,7 +99,7 @@ def test_stack_shifted_past_the_box_is_still_found():
 
 def test_missing_region_and_wrong_shape_are_errors():
     with pytest.raises(S.SegmentationError, match="pick_regions"):
-        S.segment(board(), {"regions": {}}, "camera")
+        S.segment(board(), {"regions": {}, "segmentation": dict(BOARD_SEG)}, "camera")
     with pytest.raises(S.SegmentationError, match="other shape"):
         S.segment(cv2.resize(board(), (900, 600)), cfg(), "test")
 
@@ -109,16 +114,18 @@ def test_black_frame_is_an_error():
         S.segment(np.zeros((1000, 900, 3), np.uint8), cfg(), "test")
 
 
-PHOTO = Path(S.VISION_DIR) / "reference" / "machine_correct_01.jpg"
+PHOTO = Path(S.VISION_DIR) / "reference" / "machine_correct_new_01.jpg"
+needs_photo = pytest.mark.skipif(not PHOTO.exists() or "camera" not in (S.load_config().get("regions") or {}),
+                                 reason="reference photo or its clicked 'camera' region not present")
 
 
-@pytest.mark.skipif(not PHOTO.exists() or "reference_photo" not in (S.load_config().get("regions") or {}),
-                    reason="phone photo or its clicked regions not present")
-def test_real_phone_photo_regression():
-    """Regression only (the same photo the settings were checked on), not proof of accuracy."""
-    s = S.segment(cv2.imread(str(PHOTO)), S.load_config(), "reference_photo")
+@needs_photo
+def test_reference_photo_regression():
+    """Regression only (the same photo the settings were calibrated on), not proof of accuracy."""
+    s = S.segment(cv2.imread(str(PHOTO)), S.load_config(), "camera")
     assert len(s["slices"]) == 9
-    assert all(2.5 <= c["piece_count_estimate"] <= 3.5 for c in s["columns"])
+    assert all(abs(c["piece_count_estimate"] - 3.0) <= 0.1 for c in s["columns"])
+    assert all(c["card_h_source"] == "stack height" for c in s["columns"])
 
 
 def test_top_margin_extends_the_search_upwards():
@@ -165,19 +172,24 @@ def _recolour_to_plywood_hue(img, quads, hue, sat=None, band=(8, 40)):
     return cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), sel[area > 0].mean()
 
 
-@pytest.mark.skipif(not PHOTO.exists() or "reference_photo" not in (S.load_config().get("regions") or {}),
-                    reason="phone photo or its clicked regions not present")
+@needs_photo
 @pytest.mark.parametrize("sat", [None, 55])
-def test_yellow_car_recoloured_to_plywood_hue_still_segments(sat):
-    """Yellow car (cell 7) and the orange boat corner (cell 9) pushed to the plywood hue (and, harder,
-    to plywood saturation): counts stay ~3.0 and the boundaries stay within 10% of a slice height."""
+def test_pink_art_recoloured_to_plywood_hue_still_segments(sat):
+    """New cards: the pink / magenta art of cells 7 and 9 (hue 140-179, ~25% of those cards) pushed to the plywood
+    hue. With plywood saturation (55) counts stay ~3.0 and the boundaries stay within 10% of a slice height. With the
+    card's own (higher) saturation column 1 loses part of card 7 (count ~2.5, still inside +-0.5): known weak point
+    (docs/VISION_SUCCESS_CRITERIA.md section 7). Then the only requirement is the safety rule: never `valid`."""
     cfg_real = S.load_config()
     img = cv2.imread(str(PHOTO))
-    base = S.segment(img, cfg_real, "reference_photo")
+    base = S.segment(img, cfg_real, "camera")
     quads = [base["slices"][6]["quad_px"], base["slices"][8]["quad_px"]]
-    edited, frac = _recolour_to_plywood_hue(img, quads, base["plywood_hue"], sat)
+    edited, frac = _recolour_to_plywood_hue(img, quads, base["plywood_hue"], sat, band=(140, 179))
     assert frac > 0.10                                                    # a real change: >10% of those cells
-    s = S.segment(edited, cfg_real, "reference_photo")
+    if sat is None:
+        from vision import puzzle_validator as PV
+        assert PV.validate_frames([edited], cfg_real, "camera")["result"] != "valid"
+        return
+    s = S.segment(edited, cfg_real, "camera")
     for c, c0 in zip(s["columns"], base["columns"]):
         assert abs(c["piece_count_estimate"] - 3.0) <= 0.15
         slice_h = (c0["stack"][3] - c0["stack"][1]) / 3

@@ -1,5 +1,6 @@
 """Tests for the SYNTHETIC picture maker (vision/synth.py, make_synthetic.py) and the tolerance report logic.
-They use the phone photo + its clicked region; skipped if those are not present."""
+They use the reference photo machine_correct_new_01.jpg + its clicked 'camera' region + the repainted tiles;
+skipped if those are not present."""
 import json
 from pathlib import Path
 
@@ -12,33 +13,35 @@ from vision import segmentation as S
 from vision import synth as Y
 from vision import tolerance_report as TR
 
-PHOTO = Path(S.VISION_DIR) / "reference" / "machine_correct_01.jpg"
+PHOTO = Path(S.VISION_DIR) / "reference" / "machine_correct_new_01.jpg"
+TILES = Path(S.VISION_DIR) / "reference" / "tiles"
+PROFILE = "camera"
 needs_photo = pytest.mark.skipif(
-    not PHOTO.exists() or "reference_photo" not in (S.load_config().get("regions") or {}),
-    reason="phone photo or its clicked regions not present")
+    not PHOTO.exists() or PROFILE not in (S.load_config().get("regions") or {}),
+    reason="reference photo or its clicked 'camera' region not present")
 
 
 @pytest.fixture(scope="module")
 def scene():
-    return Y.build_scene(cv2.imread(str(PHOTO)), S.load_config())
+    return Y.build_scene(cv2.imread(str(PHOTO)), S.load_config(), PROFILE, pieces_dir=TILES)
 
 
 @needs_photo
 def test_plate_is_an_empty_board(scene):
     with pytest.raises(S.SegmentationError, match="pieces missing"):
-        S.segment(scene.plate, S.load_config(), "reference_photo")
+        S.segment(scene.plate, S.load_config(), PROFILE)
 
 
 @needs_photo
 def test_redrawn_correct_puzzle_segments_like_the_photo(scene):
-    s = S.segment(Y.render(scene, Y.correct()), S.load_config(), "reference_photo")
+    s = S.segment(Y.render(scene, Y.correct()), S.load_config(), PROFILE)
     assert all(abs(c["piece_count_estimate"] - 3) < 0.15 for c in s["columns"])
 
 
 @needs_photo
 def test_sideways_shift_stops_at_the_dividers(scene):
     img = Y.render(scene, Y.correct(), Y.perturbation("shift_x_frac", 1.5, 1))
-    s = S.segment(img, S.load_config(), "reference_photo")
+    s = S.segment(img, S.load_config(), PROFILE)
     for sl in s["slices"]:
         left, right = scene.limits[sl["cell"] - 1]
         q = np.float32(sl["quad_px"])
@@ -51,19 +54,23 @@ def test_make_synthetic_writes_labelled_files(tmp_path):
     names = [it["file"] for it in manifest["images"]]
     assert all(n.startswith("synthetic_") for n in names)
     assert "NOT real photos" in manifest["_note"]
-    assert {it["expected"] for it in manifest["images"]} == {"valid", "invalid", "error"}
-    kinds = {it["how"].split()[0] for it in manifest["images"] if it["expected"] == "invalid"}
-    assert len([it for it in manifest["images"] if it["expected"] == "invalid"]) == 14
+    assert {it["expected"] for it in manifest["images"]} == {"valid", "invalid", "error", "not_valid",
+                                                             "valid_or_error"}
+    assert {it["group"] for it in manifest["images"]} == {"correct", "wrong", "error", "outside"}
+    wrong = [it for it in manifest["images"] if it["expected"] == "invalid"]
+    assert len(wrong) == len(Y.WRONG_SET) + len(MS.WRONG_UNDER_50)
+    assert all(it["wrong_cells"] for it in wrong)
     saved = json.loads((tmp_path / "synthetic_manifest.json").read_text(encoding="utf-8"))
-    assert saved["images"][-1]["file"] == Y.BLACK_NAME + ".jpg"
+    assert saved == manifest and not MS.images_missing(saved, tmp_path)
+    assert Y.BLACK_NAME + ".jpg" in [it["file"] for it in saved["images"]]
     black = cv2.imread(str(tmp_path / (Y.BLACK_NAME + ".jpg")))
     with pytest.raises(S.SegmentationError):
-        S.segment(black, S.load_config(), "reference_photo")
+        S.segment(black, S.load_config(), PROFILE)
 
 
 def test_wrong_set_covers_every_required_kind():
     hows = " ".join(how for _, _, _, how in Y.WRONG_SET)
-    for needle in ("same column", "different columns", "180 degrees", "90 degrees", "blank"):
+    for needle in ("same column", "different columns", "180 degrees", "90 degrees", "blank", "old"):
         assert needle in hows
 
 

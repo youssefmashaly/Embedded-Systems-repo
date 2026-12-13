@@ -5,7 +5,7 @@ The tiles are what every later camera picture is compared with, so build them on
 checked is correct (all 9 pieces in the right place, right way up).
 
 Run (Windows, from pair-c-web-vision-main, venv active):
-    python vision\make_tiles.py                                        # from the phone reference photo
+    python vision\make_tiles.py                                        # from machine_correct_new_01.jpg, profile camera
     python vision\make_tiles.py --from vision\test_images\valid_01.jpg --profile camera --overwrite
 
 Uses step 2 (vision\segmentation.py): the region of --profile must already be picked for that picture.
@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vision import segmentation as S  # noqa: E402
 
 VISION_DIR = Path(__file__).resolve().parent
-DEFAULT_FROM = VISION_DIR / "reference" / "machine_correct_01.jpg"
+DEFAULT_FROM = VISION_DIR / "reference" / "machine_correct_new_01.jpg"
 TILES_DIR = VISION_DIR / "reference" / "tiles"
 
 
@@ -92,7 +92,7 @@ def make_tiles(image_path, profile, out_dir=TILES_DIR, overwrite=False, cfg=None
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Cut the 9 reference tiles from a photo of the correct puzzle.")
     ap.add_argument("--from", dest="src", default=str(DEFAULT_FROM), help="photo of the CORRECT, complete puzzle")
-    ap.add_argument("--profile", default="reference_photo", help="region profile picked for this photo")
+    ap.add_argument("--profile", default="camera", help="region profile picked for this photo")
     ap.add_argument("--out-dir", default=str(TILES_DIR))
     ap.add_argument("--overwrite", action="store_true", help="replace existing tiles")
     args = ap.parse_args(argv)

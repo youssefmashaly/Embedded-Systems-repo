@@ -1,13 +1,13 @@
 r"""
 tolerance_report.py - step 5: how much physical / camera variation the matching survives. SYNTHETIC ONLY.
 
-    python vision\tolerance_report.py                    # 480x640 pictures (laptop-camera-like), writes docs\TOLERANCES.md
-    python vision\tolerance_report.py --size 1512x2016   # at the phone photo's resolution
+    python vision\tolerance_report.py                    # 1920x1080 (the laptop camera profile), writes docs\TOLERANCES.md
     python vision\tolerance_report.py --no-doc           # print only
 
 For every perturbation of the design-target list (vision/synth.py TARGETS), one at a time (both directions where
 there are two) and all together (3 random mixes), at 50%, 100% and 150% of the target, it renders:
-    the CORRECT puzzle and the 14 WRONG pictures of step 7 (swaps, 180/90 degree turns, blank cards)
+    the CORRECT puzzle and the WRONG pictures of vision/synth.py WRONG_SET (swaps, 180/90 degree turns, blank and
+    foreign cards)
 with the SAME perturbation, runs segmentation + matching, and records
     correct picture: the LOWEST own-tile hist and layout (and margin) of its 9 slices
     wrong pictures : the HIGHEST hist and layout (and margin) of any WRONG slice against the tile of its position
@@ -34,10 +34,12 @@ from vision import segmentation as S  # noqa: E402
 from vision import synth as Y  # noqa: E402
 
 VISION_DIR = Path(__file__).resolve().parent
-SOURCE = VISION_DIR / "reference" / "machine_correct_01.jpg"
+SOURCE = VISION_DIR / "reference" / "machine_correct_new_01.jpg"
+TILES_DIR = VISION_DIR / "reference" / "tiles"
+PROFILE = "camera"
 DOC = VISION_DIR.parent / "docs" / "TOLERANCES.md"
 LEVELS = (0.5, 1.0, 1.5)
-UNSIGNED = {"blur_frac", "noise", "glare_area"}
+UNSIGNED = {"blur_frac", "noise", "glare_area", "reflection"}
 ARRANGEMENTS = [("correct", Y.correct(), [])] + [(n, a, c) for n, a, c, _ in Y.WRONG_SET]
 
 _W = {}
@@ -46,7 +48,7 @@ _W = {}
 def _init(size):
     cfg = S.load_config()
     _W["cfg"] = cfg
-    _W["scene"] = Y.build_scene(cv2.imread(str(SOURCE)), cfg)
+    _W["scene"] = Y.build_scene(cv2.imread(str(SOURCE)), cfg, PROFILE, pieces_dir=TILES_DIR)
     _W["ref"] = MT.Reference(MT.load_tiles(), cfg)
     _W["size"] = size
 
@@ -69,7 +71,7 @@ def _job(args):
     pert = {} if name == "none" else Y.perturbation(name, lvl, sign, seed)
     img = Y.render(_W["scene"], arr, pert, _W["size"], seed=seed)
     try:
-        seg = S.segment(img, _W["cfg"], "reference_photo")
+        seg = S.segment(img, _W["cfg"], PROFILE)
     except S.SegmentationError as e:
         return cond, k, {"error": str(e)}
     r = MT.score_slices(S.cut_slices(seg), _W["ref"])
@@ -179,9 +181,9 @@ def report(conds, res, size, secs):
     p = L.append
     p("# Vision tolerances - SYNTHETIC (not evidence for the real machine)")
     p("")
-    p("Made by `python vision\\tolerance_report.py` on %s. Pictures: re-drawn from `vision/reference/machine_correct_01.jpg`, "
-      "the SAME photo the reference tiles were cut from, perturbed in software and resized to %dx%d "
-      "(laptop-camera-like). %d pictures in %.0f s." % (date.today().isoformat(), size[0], size[1],
+    p("Made by `python vision\\tolerance_report.py` on %s. Pictures: re-drawn from `vision/reference/machine_correct_new_01.jpg` "
+      "(PROVISIONAL reference, profile camera) with the cards taken from the reference tiles (tiles 4-9 repainted where the "
+      "photo has a reflection), perturbed in software, %dx%d. %d pictures in %.0f s." % (date.today().isoformat(), size[0], size[1],
                                                        len(conds) * len(ARRANGEMENTS), secs))
     p("**SYNTHETIC: this shows what the code tolerates on computer-made pictures. It is NOT proof on the real machine,** "
       "and the candidate thresholds below are NOT written to vision_config.json (step 6 takes thresholds only from real photos).")
@@ -189,7 +191,7 @@ def report(conds, res, size, secs):
     p("Scores (vision/matching.py): `hist` colour histogram 0..1, `layout` 12x20 Lab grid correlation -1..1, "
       "`margin` = own combined - best other tile. Correct = lowest of the 9 slices of the correct picture. "
       "Wrong = highest of the wrong slices (vs the tile of their position) over the 14 wrong pictures "
-      "(7 swaps, 3 x 180 deg, 2 x 90 deg, 2 blank cards).")
+      "(%d wrong pictures: swaps, 180 / 90 deg turns, blank and foreign cards)." % (len(ARRANGEMENTS) - 1))
     p("")
     p("Design targets at 100%%: %s." % ", ".join("%s %s" % (k, v) for k, v in Y.TARGETS.items()))
     p("")
@@ -241,7 +243,7 @@ def report(conds, res, size, secs):
             keys.append(key)
     base = sums[("none", 0.0, 1, 0)]
     v0, a0 = verdicts(res[("none", 0.0, 1, 0)], th)
-    p("| none | %s, wrong accepted %d/14 (min layout %+.2f) | | |" % (v0, a0, base.get("c_layout", float("nan"))))
+    p("| none | %s, wrong accepted %d/%d (min layout %+.2f) | | |" % (v0, a0, len(ARRANGEMENTS) - 1, base.get("c_layout", float("nan"))))
     for name, sign, seed in keys:
         cells = []
         for lvl in LEVELS:
@@ -250,7 +252,7 @@ def report(conds, res, size, secs):
             v, acc = verdicts(res[c], th)
             extra = (" (min hist %.2f layout %+.2f)" % (s["c_hist"], s["c_layout"])) if "c_hist" in s else \
                 (" (%s)" % s["correct_error"][:60])
-            cells.append("%s%s, wrong accepted %d/14%s" % (v, extra, acc,
+            cells.append("%s%s, wrong accepted %d/%d%s" % (v, extra, acc, len(ARRANGEMENTS) - 1,
                                                           (", %d wrong -> error" % s["wrong_errors"]) if s["wrong_errors"] else ""))
         label = name + ("" if name in UNSIGNED or name == "combined" else (" +" if sign > 0 else " -")) + \
             (" mix %d" % seed if name == "combined" else "")
@@ -278,7 +280,7 @@ def report(conds, res, size, secs):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="SYNTHETIC tolerance report (step 5).")
-    ap.add_argument("--size", default="480x640", help="picture size WxH after perturbation (default 480x640)")
+    ap.add_argument("--size", default="1920x1080", help="picture size WxH after perturbation (default 1920x1080)")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--no-doc", action="store_true")
     args = ap.parse_args(argv)

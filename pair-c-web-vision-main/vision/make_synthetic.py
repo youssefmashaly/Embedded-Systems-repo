@@ -1,35 +1,120 @@
 r"""
-make_synthetic.py - step 7: computer-made WRONG pictures from machine_correct_01.jpg, plus a black frame.
+make_synthetic.py - the SYNTHETIC acceptance set (docs/VISION_SUCCESS_CRITERIA.md), made from the reference photo.
 
     python vision\make_synthetic.py              # writes vision\test_images\synthetic_*.jpg + synthetic_manifest.json
-    python vision\make_synthetic.py --check      # also scores them (step 4 matching) and prints the evidence
+    python vision\make_synthetic.py --check      # also runs every picture through the validator and prints the table
 
-Every file is named synthetic_* and listed in synthetic_manifest.json with how it was made and the expected
-result. They are NOT real photos and must never be presented as real photos. The tiles were cut from the same
-photo, so these pictures only test the logic, not the real machine.
+Every file is named synthetic_* and listed in synthetic_manifest.json with how it was made and the expected result.
+They are NOT real photos and must never be presented as real photos: the tiles come from the SAME photo, so these
+pictures test the logic, not the real machine. The JPGs are git-ignored; the manifest is committed and the pictures
+are re-made from it (same seeds) whenever they are missing.
 
-Expected results:
-    synthetic_valid_recomposed          valid   (the correct puzzle, re-drawn by the same code as the wrong ones)
-    synthetic_invalid_<what>_<cells>    invalid, wrong cells = <cells>
-    synthetic_error_black-frame         error
+Groups and expected results (the contract):
+    correct     the correct puzzle: re-drawn, every single factor at 100% (both directions), all factors at 50%
+                -> valid
+    wrong       swaps (same / different column), 180 / 90 degree turns, blank cards, foreign cards, also with all
+                factors at 50% -> invalid, with exactly the wrong cells
+    error       black frame, very dark, very blurry, covered, a card missing, empty board -> error
+    outside     beyond the margin: one card tilted 20 degrees or shifted 40% -> not valid (invalid or error);
+                the correct puzzle with a single factor at 150% or all factors at 100% / 150% -> valid or error
+                (never invalid: the puzzle IS correct)
 """
 import argparse
 import json
 import sys
 from datetime import date
+from multiprocessing import Pool
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from vision import matching as MT  # noqa: E402
 from vision import segmentation as S  # noqa: E402
 from vision import synth as Y  # noqa: E402
 
 VISION_DIR = Path(__file__).resolve().parent
-SOURCE = VISION_DIR / "reference" / "machine_correct_01.jpg"
+SOURCE = VISION_DIR / "reference" / "machine_correct_new_01.jpg"
 OUT = VISION_DIR / "test_images"
+MANIFEST = OUT / "synthetic_manifest.json"
+TILES_DIR = VISION_DIR / "reference" / "tiles"
+PROFILE = "camera"
+UNSIGNED = {"blur_frac", "noise", "glare_area", "reflection"}
+WRONG_UNDER_50 = ("synthetic_invalid_swap-in-column_2-5", "synthetic_invalid_swap-between-columns_1-9",
+                  "synthetic_invalid_rot180_9", "synthetic_invalid_blank_5", "synthetic_invalid_foreign_3")
+
+
+def _factor_variants(level):
+    out = []
+    for name in Y.TARGETS:
+        for sign in ((1,) if name in UNSIGNED else (1, -1)):
+            out.append((name, sign))
+    return out
+
+
+def plan():
+    """The list of pictures: (name, group, expected, wrong cells, arrangement, perturbation spec, post, how)."""
+    items = [(Y.CORRECT_NAME, "correct", "valid", [], Y.correct(), None, None,
+              "correct puzzle re-drawn (pieces lifted and put back)")]
+    for name, sign in _factor_variants(1.0):
+        tag = name + ("" if name in UNSIGNED else ("+" if sign > 0 else "-"))
+        items.append(("synthetic_valid_%s_100" % tag, "correct", "valid", [], Y.correct(), (name, 1.0, sign, 0), None,
+                      "correct puzzle, %s at 100%% of the target" % tag))
+    for seed in (1, 2, 3):
+        items.append(("synthetic_valid_all-factors-50_mix%d" % seed, "correct", "valid", [], Y.correct(),
+                      ("combined", 0.5, 1, seed), None, "correct puzzle, all factors at 50%% (mix %d)" % seed))
+    for name, arr, cells, how in Y.WRONG_SET:
+        items.append((name, "wrong", "invalid", cells, arr, None, None, how))
+    wrong = {n: (a, c, h) for n, a, c, h in Y.WRONG_SET}
+    for i, name in enumerate(WRONG_UNDER_50):
+        arr, cells, how = wrong[name]
+        items.append((name + "_all-factors-50", "wrong", "invalid", cells, arr, ("combined", 0.5, 1, i + 1), None,
+                      how + ", all factors at 50%% (mix %d)" % (i + 1)))
+    items += [
+        (Y.BLACK_NAME, "error", "error", [], None, None, "black", "all-black frame (camera covered / no picture)"),
+        ("synthetic_error_very-dark", "error", "error", [], Y.correct(), None, "dark",
+         "correct puzzle, picture 85% darker (lights off)"),
+        ("synthetic_error_very-blurry", "error", "error", [], Y.correct(), None, "blur",
+         "correct puzzle, strong blur (sigma 10% of a card width: camera far out of focus)"),
+        ("synthetic_error_covered", "error", "error", [], Y.correct(), None, "cover",
+         "correct puzzle, 70% of the panel covered by a flat dark object (a hand)"),
+        ("synthetic_error_missing_5", "error", "error", [], Y.missing(5), None, None, "cell 5 missing"),
+        ("synthetic_error_missing_1", "error", "error", [], Y.missing(1), None, None, "cell 1 missing"),
+        ("synthetic_error_missing_9", "error", "error", [], Y.missing(9), None, None, "cell 9 missing"),
+        ("synthetic_error_empty-board", "error", "error", [], Y.missing(*range(1, 10)), None, None, "empty board"),
+        ("synthetic_outside_tilt20_5", "outside", "not_valid", [5], Y.moved(5, tilt_deg=20), None, None,
+         "cell 5 tilted 20 degrees (beyond the +-8 degree margin)"),
+        ("synthetic_outside_shift-x40_4", "outside", "not_valid", [4], Y.moved(4, shift_x_frac=0.4), None, None,
+         "cell 4 shifted 40% of a card width sideways (beyond +-15%)"),
+        ("synthetic_outside_shift-y40_8", "outside", "not_valid", [8], Y.moved(8, shift_y_frac=-0.4), None, None,
+         "cell 8 shifted 40% of a card height up (beyond +-12%)"),
+    ]
+    for name, sign in _factor_variants(1.5):
+        tag = name + ("" if name in UNSIGNED else ("+" if sign > 0 else "-"))
+        items.append(("synthetic_outside_%s_150" % tag, "outside", "valid_or_error", [], Y.correct(),
+                      (name, 1.5, sign, 0), None, "correct puzzle, %s at 150%% of the target" % tag))
+    for lvl in (1.0, 1.5):
+        for seed in (1, 2, 3):
+            items.append(("synthetic_outside_all-factors-%d_mix%d" % (100 * lvl, seed), "outside", "valid_or_error", [],
+                          Y.correct(), ("combined", lvl, 1, seed), None,
+                          "correct puzzle, all factors at %d%% (mix %d)" % (100 * lvl, seed)))
+    return items
+
+
+def _post(img, kind, scene):
+    if kind == "dark":
+        return (img.astype(np.float32) * 0.15).astype(np.uint8)
+    if kind == "blur":
+        return cv2.GaussianBlur(img, (0, 0), 0.10 * scene.piece_w)
+    if kind == "cover":
+        out = img.copy()
+        c = scene.panel_corners
+        x0, x1 = c[:, 0].min(), c[:, 0].max()
+        y0, y1 = c[:, 1].min(), c[:, 1].max()
+        cx0, cx1 = x0 + 0.15 * (x1 - x0), x1 - 0.15 * (x1 - x0)
+        cv2.rectangle(out, (int(cx0), int(y0 + 0.1 * (y1 - y0))), (int(cx1), int(y1 - 0.1 * (y1 - y0))), (70, 85, 110), -1)
+        return out
+    return img
 
 
 def make_all(source=SOURCE, out_dir=OUT, cfg=None):
@@ -37,68 +122,85 @@ def make_all(source=SOURCE, out_dir=OUT, cfg=None):
     img = cv2.imread(str(source))
     if img is None:
         raise FileNotFoundError(source)
-    scene = Y.build_scene(img, cfg)
+    scene = Y.build_scene(img, cfg, PROFILE, pieces_dir=TILES_DIR)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    manifest = {"_note": "SYNTHETIC pictures made by vision/make_synthetic.py from %s on %s. NOT real photos; "
-                         "the reference tiles come from the same photo, so they are NOT evidence for the real machine."
-                         % (Path(source).name, date.today().isoformat()),
-                "images": []}
-    items = [(Y.CORRECT_NAME, Y.correct(), [], "valid", "correct puzzle re-drawn (pieces lifted and put back)")]
-    items += [(n, arr, cells, "invalid", how) for n, arr, cells, how in Y.WRONG_SET]
-    for name, arr, cells, expected, how in items:
-        cv2.imwrite(str(out_dir / (name + ".jpg")), Y.render(scene, arr), [cv2.IMWRITE_JPEG_QUALITY, 95])
-        manifest["images"].append({"file": name + ".jpg", "expected": expected, "wrong_cells": cells, "how": how})
-    cv2.imwrite(str(out_dir / (Y.BLACK_NAME + ".jpg")), np.zeros_like(img))
-    manifest["images"].append({"file": Y.BLACK_NAME + ".jpg", "expected": "error", "wrong_cells": [],
-                               "how": "all-black frame (camera covered / no picture)"})
+    manifest = {"_note": "SYNTHETIC pictures made by vision/make_synthetic.py from %s on %s (profile %s). NOT real "
+                         "photos; the reference tiles come from the same photo, so they are NOT evidence for the real "
+                         "machine. expected: valid / invalid (exact wrong cells) / error / not_valid (invalid or "
+                         "error) / valid_or_error." % (Path(source).name, date.today().isoformat(), PROFILE),
+                "targets_at_100": Y.TARGETS, "images": []}
+    for name, group, expected, cells, arr, pert, post, how in plan():
+        if post == "black":
+            pic = np.zeros_like(img)
+        else:
+            p = Y.perturbation(*pert) if pert else None
+            seed = pert[3] if pert else 0
+            pic = _post(Y.render(scene, arr, p, seed=seed), post, scene)
+        cv2.imwrite(str(out_dir / (name + ".jpg")), pic, [cv2.IMWRITE_JPEG_QUALITY, 95])
+        manifest["images"].append({"file": name + ".jpg", "group": group, "expected": expected,
+                                   "wrong_cells": cells, "how": how})
     (out_dir / "synthetic_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
 
 
-def check(manifest, out_dir=OUT, cfg=None):
-    """Score every synthetic picture and print, per picture, the scores of the WRONG cells against the tile
-    of their position, next to the weakest correct cell. Decides nothing (thresholds = step 6)."""
-    cfg = cfg or S.load_config()
-    ref = MT.Reference(MT.load_tiles(), cfg)
-    print("SYNTHETIC check (not real photos). Per picture: wrong cells vs the tile of their position | "
-          "weakest correct cell")
-    rows = []
-    for item in manifest["images"]:
-        img = cv2.imread(str(Path(out_dir) / item["file"]))
-        try:
-            seg = S.segment(img, cfg, "reference_photo")
-        except S.SegmentationError as e:
-            print("%-48s expected %-7s -> segmentation error: %s" % (item["file"], item["expected"], e))
-            rows.append((item, None))
-            continue
-        r = MT.score_slices(S.cut_slices(seg), ref)
-        wrong = item["wrong_cells"]
-        ok_cells = [s for s in r["slices"] if s["cell"] not in wrong]
-        weakest = min(ok_cells, key=lambda s: s["own_layout"])
-        parts = []
-        for c in wrong:
-            s = r["slices"][c - 1]
-            parts.append("cell %d: hist %.2f layout %+.2f best tile %d margin %+.2f"
-                         % (c, s["own_hist"], s["own_layout"], s["best_tile"], s["margin"]))
-        print("%-48s expected %-7s -> %s | weakest correct: cell %d hist %.2f layout %+.2f margin %+.2f"
-              % (item["file"], item["expected"], "; ".join(parts) or "no wrong cells", weakest["cell"],
-                 weakest["own_hist"], weakest["own_layout"], weakest["margin"]))
-        rows.append((item, r))
-    return rows
+def images_missing(manifest, out_dir=OUT):
+    return [it["file"] for it in manifest["images"] if not (Path(out_dir) / it["file"]).exists()]
+
+
+def judge(item, out):
+    """PASS if the validator answer meets the contract for this picture."""
+    got = out["result"]
+    exp = item["expected"]
+    if exp == "invalid":
+        return got == "invalid" and sorted(out.get("wrong_cells") or []) == sorted(item["wrong_cells"])
+    if exp == "not_valid":
+        return got in ("invalid", "error")
+    if exp == "valid_or_error":
+        return got in ("valid", "error")
+    return got == exp
+
+
+def _evaluate_one(args):
+    path, item = args
+    from vision import puzzle_validator as PV
+    img = cv2.imread(str(path))
+    out = PV.validate_frames([img], PV.load_config(), PROFILE) if img is not None else \
+        {"result": "error", "reason": "file missing", "wrong_cells": []}
+    return {"file": item["file"], "group": item["group"], "expected": item["expected"],
+            "expected_cells": item["wrong_cells"], "got": out["result"], "got_cells": out.get("wrong_cells") or [],
+            "reason": out.get("reason", ""), "pass": judge(item, out)}
+
+
+def evaluate(manifest, out_dir=OUT, workers=None):
+    jobs = [(Path(out_dir) / it["file"], it) for it in manifest["images"]]
+    if workers == 1:
+        return [_evaluate_one(j) for j in jobs]
+    with Pool(workers) as pool:
+        return pool.map(_evaluate_one, jobs, chunksize=2)
+
+
+def table(rows):
+    lines = ["| image | expected | got | wrong cells (expected -> got) | result |", "|---|---|---|---|---|"]
+    for r in rows:
+        lines.append("| %s | %s | %s | %s -> %s | %s |" % (
+            r["file"][len("synthetic_"):-4], r["expected"], r["got"],
+            ",".join(map(str, r["expected_cells"])) or "-", ",".join(map(str, r["got_cells"])) or "-",
+            "PASS" if r["pass"] else "**FAIL** (%s)" % r["reason"][:90]))
+    n = sum(r["pass"] for r in rows)
+    lines.append("")
+    lines.append("%d of %d pictures meet the contract (SYNTHETIC, NOT VERIFIED on real photos)." % (n, len(rows)))
+    return "\n".join(lines)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Make the SYNTHETIC wrong pictures (step 7).")
-    ap.add_argument("--check", action="store_true", help="also score them and print the evidence")
+    ap = argparse.ArgumentParser(description="Make the SYNTHETIC acceptance pictures.")
+    ap.add_argument("--check", action="store_true", help="also run them through the validator and print the table")
     args = ap.parse_args(argv)
     manifest = make_all()
     print("Wrote %d SYNTHETIC pictures + synthetic_manifest.json to %s" % (len(manifest["images"]), OUT))
-    for it in manifest["images"]:
-        print("  %-48s expected %-7s %s" % (it["file"], it["expected"] + (" " + str(it["wrong_cells"]) if it["wrong_cells"] else ""),
-                                            it["how"]))
     if args.check:
-        check(manifest)
+        print(table(evaluate(manifest)))
     return 0
 
 

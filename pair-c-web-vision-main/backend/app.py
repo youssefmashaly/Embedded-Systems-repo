@@ -46,6 +46,7 @@ from backend.sim_pico import SimPico
 from backend.state import MachineStore
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
+CAMERA_PROFILE = "camera"   # region profile of the live camera (vision_config.json regions -> camera)
 FRONTEND_DIR = PROJECT_DIR / "frontend"
 mimetypes.add_type("font/woff2", ".woff2")  # Windows may otherwise serve the bundled font as octet-stream.
 ACCESS_CODE_ENV = "PAIRC_ACCESS_CODE"
@@ -97,16 +98,32 @@ class CameraValidator:
         self.camera_index = camera_index
         self.warmup = warmup
         self.logs_dir = Path(logs_dir) if logs_dir else PROJECT_DIR / "logs"     # logs/ is in .gitignore
+        self._real_camera = check is None
         if check is None:
             from vision.puzzle_validator import validate_from_camera
             check = validate_from_camera
         self.check = check                       # check(camera_index, warmup) -> (result dict, frame or None)
         self.boot_id_source = lambda: None       # create_app() points this at the store's boot_id
 
+    @staticmethod
+    def profile_size(profile=CAMERA_PROFILE):
+        """(width, height) of the clicked region profile for the live camera, or None if it is not picked yet.
+        Read at every check, so a profile picked while the server runs is used at once."""
+        try:
+            from vision.segmentation import load_config
+            size = ((load_config().get("regions") or {}).get(profile) or {}).get("image_size")
+            return (int(size[0]), int(size[1])) if size else None
+        except Exception:
+            return None
+
     def __call__(self, request_id):
         boot_id = self.boot_id_source()
         try:
-            out, frame = self.check(self.camera_index, self.warmup)
+            size = self.profile_size() if self._real_camera else None
+            if size:   # ask the camera for the profile's size; a frame of another size is still refused
+                out, frame = self.check(self.camera_index, self.warmup, width=size[0], height=size[1])
+            else:
+                out, frame = self.check(self.camera_index, self.warmup)
         except Exception as e:
             out, frame = {"result": "error", "reason": "validator crashed: %s" % e}, None
         if not isinstance(out, dict):
@@ -381,6 +398,9 @@ def main():
         validator = CameraValidator(camera_index=args.camera, warmup=args.warmup)
         print("Vision ON: camera %d, warm-up %d frames. Frames + results are saved in logs\\."
               % (args.camera, args.warmup))
+        size = CameraValidator.profile_size()
+        print("Camera size: %s" % ("asks %dx%d (region profile '%s')" % (size + (CAMERA_PROFILE,)) if size else
+              "no '%s' region profile yet -> camera default size, checks answer error" % CAMERA_PROFILE))
 
     code = load_access_code()
     if code is None:

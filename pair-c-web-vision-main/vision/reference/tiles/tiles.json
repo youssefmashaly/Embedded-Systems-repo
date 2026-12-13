@@ -1,47 +1,47 @@
 {
-  "source_image": "vision/reference/machine_correct_01.jpg",
+  "source_image": "vision/reference/machine_correct_new_01.jpg",
   "source_size": [
-    1512,
-    2016
+    1920,
+    1080
   ],
-  "profile": "reference_photo",
-  "made_on": "2026-12-12",
+  "profile": "camera",
+  "made_on": "2026-12-13",
   "piece_width_source": "calibrated",
   "piece_count_estimate": [
-    2.96,
-    2.91,
-    2.95
+    3.0,
+    2.99,
+    2.98
   ],
   "tiles": [
     {
       "cell": 1,
       "file": "tile_1.png",
       "size_px": [
-        171,
-        250
+        148,
+        238
       ],
       "canvas_rect": [
-        21,
-        41,
-        192,
-        291
+        40,
+        47,
+        188,
+        285
       ],
       "quad_in_source_px": [
         [
-          434.8999938964844,
-          663.7000122070312
+          662.0,
+          207.10000610351562
         ],
         [
-          611.0,
-          664.9000244140625
+          809.7999877929688,
+          208.3000030517578
         ],
         [
-          615.4000244140625,
-          924.5999755859375
+          810.7999877929688,
+          445.1000061035156
         ],
         [
-          443.0,
-          923.4000244140625
+          662.5,
+          444.1000061035156
         ]
       ]
     },
@@ -49,31 +49,31 @@
       "cell": 2,
       "file": "tile_2.png",
       "size_px": [
-        150,
-        253
+        145,
+        232
       ],
       "canvas_rect": [
-        243,
-        74,
-        393,
-        327
+        250,
+        50,
+        395,
+        282
       ],
       "quad_in_source_px": [
         [
-          664.0,
-          700.2000122070312
+          871.7000122070312,
+          211.8000030517578
         ],
         [
-          818.0,
-          701.2999877929688
+          1016.0,
+          213.0
         ],
         [
-          818.2000122070312,
-          962.5999755859375
+          1017.5999755859375,
+          443.3999938964844
         ],
         [
-          667.2999877929688,
-          961.5
+          872.7999877929688,
+          442.5
         ]
       ]
     },
@@ -81,31 +81,31 @@
       "cell": 3,
       "file": "tile_3.png",
       "size_px": [
-        159,
-        251
+        144,
+        229
       ],
       "canvas_rect": [
-        480,
-        39,
-        639,
-        290
+        469,
+        53,
+        613,
+        282
       ],
       "quad_in_source_px": [
         [
-          907.5999755859375,
-          664.7999877929688
+          1089.5999755859375,
+          216.60000610351562
         ],
         [
-          1071.5,
-          666.0
+          1232.4000244140625,
+          217.6999969482422
         ],
         [
-          1066.4000244140625,
-          926.7999877929688
+          1234.699951171875,
+          444.79998779296875
         ],
         [
-          905.9000244140625,
-          925.7000122070312
+          1091.4000244140625,
+          443.8999938964844
         ]
       ]
     },
@@ -113,31 +113,31 @@
       "cell": 4,
       "file": "tile_4.png",
       "size_px": [
-        174,
-        251
+        157,
+        238
       ],
       "canvas_rect": [
-        21,
-        291,
-        195,
-        542
+        39,
+        285,
+        196,
+        523
       ],
       "quad_in_source_px": [
         [
-          443.0,
-          923.4000244140625
+          661.4000244140625,
+          444.1000061035156
         ],
         [
-          618.5,
-          924.7000122070312
+          818.7999877929688,
+          445.1000061035156
         ],
         [
-          622.7000122070312,
-          1174.9000244140625
+          819.7999877929688,
+          683.5
         ],
         [
-          450.79998779296875,
-          1173.5999755859375
+          661.9000244140625,
+          682.7999877929688
         ]
       ]
     },
@@ -145,31 +145,31 @@
       "cell": 5,
       "file": "tile_5.png",
       "size_px": [
-        154,
-        251
+        145,
+        237
       ],
       "canvas_rect": [
-        243,
-        327,
-        397,
-        578
+        260,
+        282,
+        405,
+        519
       ],
       "quad_in_source_px": [
         [
-          667.2999877929688,
-          961.5
+          882.7999877929688,
+          442.5
         ],
         [
-          822.2000122070312,
-          962.5999755859375
+          1027.5999755859375,
+          443.3999938964844
         ],
         [
-          822.2999877929688,
-          1211.4000244140625
+          1029.300048828125,
+          680.4000244140625
         ],
         [
-          670.5999755859375,
-          1210.199951171875
+          884.0,
+          679.7000122070312
         ]
       ]
     },
@@ -177,31 +177,31 @@
       "cell": 6,
       "file": "tile_6.png",
       "size_px": [
-        157,
-        244
+        144,
+        232
       ],
       "canvas_rect": [
-        480,
-        290,
-        637,
-        534
+        460,
+        282,
+        604,
+        514
       ],
       "quad_in_source_px": [
         [
-          905.9000244140625,
-          925.7000122070312
+          1082.4000244140625,
+          443.79998779296875
         ],
         [
-          1064.300048828125,
-          926.7999877929688
+          1225.699951171875,
+          444.70001220703125
         ],
         [
-          1059.5999755859375,
-          1170.199951171875
+          1228.0,
+          676.2000122070312
         ],
         [
-          904.4000244140625,
-          1169.0999755859375
+          1084.300048828125,
+          675.5999755859375
         ]
       ]
     },
@@ -209,31 +209,31 @@
       "cell": 7,
       "file": "tile_7.png",
       "size_px": [
-        164,
-        268
+        146,
+        236
       ],
       "canvas_rect": [
-        31,
-        542,
-        195,
-        810
+        57,
+        523,
+        203,
+        759
       ],
       "quad_in_source_px": [
         [
-          460.70001220703125,
-          1173.699951171875
+          680.0,
+          682.9000244140625
         ],
         [
-          622.7000122070312,
-          1174.9000244140625
+          826.7999877929688,
+          683.5
         ],
         [
-          627.0,
-          1431.0
+          827.7999877929688,
+          921.5
         ],
         [
-          468.5,
-          1429.800048828125
+          680.5,
+          921.2000122070312
         ]
       ]
     },
@@ -241,31 +241,31 @@
       "cell": 8,
       "file": "tile_8.png",
       "size_px": [
-        135,
-        253
+        148,
+        241
       ],
       "canvas_rect": [
-        262,
-        578,
-        397,
-        831
+        267,
+        519,
+        415,
+        760
       ],
       "quad_in_source_px": [
         [
-          689.2999877929688,
-          1210.4000244140625
+          891.0,
+          679.7999877929688
         ],
         [
-          822.2999877929688,
-          1211.4000244140625
+          1039.300048828125,
+          680.4000244140625
         ],
         [
-          822.4000244140625,
-          1452.0999755859375
+          1041.0,
+          923.0
         ],
         [
-          692.0,
-          1451.0999755859375
+          892.2999877929688,
+          922.5999755859375
         ]
       ]
     },
@@ -273,35 +273,200 @@
       "cell": 9,
       "file": "tile_9.png",
       "size_px": [
-        154,
-        273
+        143,
+        247
       ],
       "canvas_rect": [
-        485,
-        534,
-        639,
-        807
+        471,
+        514,
+        614,
+        761
       ],
       "quad_in_source_px": [
         [
-          909.2999877929688,
-          1169.0999755859375
+          1095.300048828125,
+          675.5999755859375
         ],
         [
-          1061.5999755859375,
-          1170.199951171875
+          1238.0,
+          676.2999877929688
         ],
         [
-          1056.5,
-          1431.4000244140625
+          1240.5,
+          924.4000244140625
         ],
         [
-          907.5,
-          1430.300048828125
+          1097.199951171875,
+          924.0999755859375
         ]
       ]
     }
   ],
-  "_note": "Full slices from the straightened panel (vision/segmentation.py). Comparison uses only the central part (step 4). Confirmed by the user: YES (2026-12-12, tiles match the cover).",
-  "confirmed_by_user": "2026-12-12"
+  "_note": "Full slices from the straightened panel (vision/segmentation.py). Comparison uses only the central part. Confirmed by the user: YES (2026-12-13, Youssef, contact sheet after the seam fix). Rebuilt the same day after the segmentation fixes (glare / white balance / piece width) and repainted where the measured reflection lies (tiles 4-9, vision/repaint_glare.py, see 'repainted'): PROVISIONAL, the user re-checks contact_sheet.png.",
+  "repainted": [
+    {
+      "cell": 1,
+      "reflection_frac": 0.0,
+      "central_frac": 0.0,
+      "outside_frac": 0.0,
+      "repainted": false
+    },
+    {
+      "cell": 2,
+      "reflection_frac": 0.0,
+      "central_frac": 0.0,
+      "outside_frac": 0.0,
+      "repainted": false
+    },
+    {
+      "cell": 3,
+      "reflection_frac": 0.0,
+      "central_frac": 0.0,
+      "outside_frac": 0.0,
+      "repainted": false
+    },
+    {
+      "cell": 4,
+      "reflection_frac": 0.366,
+      "central_frac": 0.328,
+      "outside_frac": 0.401,
+      "repainted": true,
+      "from": "vision/reference/cards/card_4.jpg",
+      "reflection_box_in_tile": [
+        6,
+        147,
+        156,
+        237
+      ],
+      "card_px_repainted": 11950,
+      "plywood_px_inpainted": 1715,
+      "sift_matches": 41,
+      "ransac_inliers": 35,
+      "colour_error_on_clean_card_area": {
+        "mean": 13.6,
+        "median": 11.0
+      }
+    },
+    {
+      "cell": 5,
+      "reflection_frac": 0.369,
+      "central_frac": 0.312,
+      "outside_frac": 0.423,
+      "repainted": true,
+      "from": "vision/reference/cards/card_5.jpg",
+      "reflection_box_in_tile": [
+        0,
+        149,
+        144,
+        236
+      ],
+      "card_px_repainted": 12687,
+      "plywood_px_inpainted": 0,
+      "sift_matches": 99,
+      "ransac_inliers": 82,
+      "colour_error_on_clean_card_area": {
+        "mean": 10.2,
+        "median": 7.0
+      }
+    },
+    {
+      "cell": 6,
+      "reflection_frac": 0.322,
+      "central_frac": 0.3,
+      "outside_frac": 0.344,
+      "repainted": true,
+      "from": "vision/reference/cards/card_6.jpg",
+      "reflection_box_in_tile": [
+        0,
+        148,
+        129,
+        231
+      ],
+      "card_px_repainted": 10506,
+      "plywood_px_inpainted": 265,
+      "sift_matches": 53,
+      "ransac_inliers": 52,
+      "colour_error_on_clean_card_area": {
+        "mean": 15.0,
+        "median": 11.7
+      }
+    },
+    {
+      "cell": 7,
+      "reflection_frac": 0.621,
+      "central_frac": 0.672,
+      "outside_frac": 0.572,
+      "repainted": true,
+      "from": "vision/reference/cards/card_7.jpg",
+      "reflection_box_in_tile": [
+        0,
+        0,
+        145,
+        146
+      ],
+      "card_px_repainted": 21012,
+      "plywood_px_inpainted": 377,
+      "sift_matches": 33,
+      "ransac_inliers": 30,
+      "colour_error_on_clean_card_area": {
+        "mean": 12.7,
+        "median": 8.7
+      }
+    },
+    {
+      "cell": 8,
+      "reflection_frac": 0.62,
+      "central_frac": 0.672,
+      "outside_frac": 0.571,
+      "repainted": true,
+      "from": "vision/reference/cards/card_8.jpg",
+      "reflection_box_in_tile": [
+        0,
+        0,
+        147,
+        149
+      ],
+      "card_px_repainted": 21256,
+      "plywood_px_inpainted": 870,
+      "sift_matches": 43,
+      "ransac_inliers": 41,
+      "colour_error_on_clean_card_area": {
+        "mean": 12.5,
+        "median": 8.7
+      }
+    },
+    {
+      "cell": 9,
+      "reflection_frac": 0.512,
+      "central_frac": 0.643,
+      "outside_frac": 0.383,
+      "repainted": true,
+      "from": "vision/reference/cards/card_9.jpg",
+      "reflection_box_in_tile": [
+        0,
+        0,
+        117,
+        154
+      ],
+      "card_px_repainted": 17988,
+      "plywood_px_inpainted": 88,
+      "sift_matches": 39,
+      "ransac_inliers": 32,
+      "colour_error_on_clean_card_area": {
+        "mean": 14.5,
+        "median": 8.7
+      }
+    }
+  ],
+  "reflection_box_in_photo": [
+    668,
+    592,
+    1212,
+    830
+  ],
+  "confirmed_by_user": {
+    "by": "Youssef",
+    "date": "2026-12-13",
+    "value": "YES"
+  }
 }

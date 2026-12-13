@@ -10,3 +10,5 @@ access_code.local.txt
 vision/test_images/synthetic_*.jpg
 # debug overlays written by pick_regions / segmentation / score_images / puzzle checks
 vision/debug/
+# old-card archive (2026-12-13): the synthetic pictures stay out of git like before
+archive_old_cards/test_images/synthetic_*.jpg
