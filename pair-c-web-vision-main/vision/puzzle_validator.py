@@ -23,6 +23,9 @@ Run once (Windows, from pair-c-web-vision-main, venv active):
     python vision\puzzle_validator.py --image vision\test_images\synthetic_invalid_swap-in-column_2-5.jpg
     python vision\puzzle_validator.py --image a.jpg --image b.jpg --image c.jpg     # 3 frames of one attempt
     python vision\puzzle_validator.py --camera 0                                     # the laptop camera
+    python vision\puzzle_validator.py --image a.jpg --markers     # moving camera: straighten with the 4 markers first
+Moving camera: vision_config.json "rectify" -> "enabled" (or --markers / --no-markers) straightens every picture
+with the 4 ArUco markers (vision/rectify.py) before the steps below; placement problems answer error.
 """
 import argparse
 import json
@@ -168,11 +171,27 @@ def decide_attempt(frames, cfg, ref, th, label, profile=None):
 
 
 def _decide_attempt(frames, cfg, ref, th, label, profile=None):
+    n_frames = len(frames)
+    rinfo = None
+    if (cfg.get("rectify") or {}).get("enabled"):
+        # moving camera: straighten every picture with the 4 markers first (the exact-size rule is checked on the
+        # RAW picture inside rectify_frames), then the normal pipeline runs on the reference geometry
+        from vision import rectify as R
+        need = max(1, min(int(th.get("min_good_frames", 2)), n_frames))
+        try:
+            frames, rinfo = R.rectify_frames(frames, cfg, profile, need)
+        except R.RectifyError as e:
+            return {"result": "error", "reason": "camera placement: %s" % e, "wrong_cells": [], "cells": [],
+                    "frames": n_frames, "frames_used": 0, "thresholds": label,
+                    "analysis": {"rectify": e.info, "frames": []}}, True
+        profile = cfg["rectify"].get("profile", "camera")
     analyses = [analyse_frame(f, cfg, ref, th, profile) for f in frames]
     good = [a for a in analyses if a.get("ok")]
     problems = [a["problem"] for a in analyses if not a.get("ok")]
-    base = {"wrong_cells": [], "cells": [], "frames": len(frames), "frames_used": len(good),
+    base = {"wrong_cells": [], "cells": [], "frames": n_frames, "frames_used": len(good),
             "thresholds": label, "analysis": {"frames": analyses}}
+    if rinfo is not None:
+        base["analysis"]["rectify"] = rinfo
     if len(good) < max(1, min(int(th.get("min_good_frames", 2)), len(frames))):
         reason = max(set(problems), key=problems.count) if problems else "no usable picture"
         return dict(base, result="error", reason=reason), True
@@ -293,16 +312,23 @@ def main(argv=None):
     ap.add_argument("--height", type=int, default=None)
     ap.add_argument("--profile", default=None, help="region profile (default: chosen from the picture size)")
     ap.add_argument("--json", action="store_true", help="also print the full result as JSON")
+    mk = ap.add_mutually_exclusive_group()
+    mk.add_argument("--markers", dest="markers", action="store_true", default=None,
+                    help="straighten with the 4 markers first (moving camera), whatever vision_config.json says")
+    mk.add_argument("--no-markers", dest="markers", action="store_false", help="use the clicked region only")
     args = ap.parse_args(argv)
+    cfg = load_config()
+    if args.markers is not None:
+        cfg.setdefault("rectify", {})["enabled"] = args.markers
     if args.camera is not None:
-        out, _ = validate_from_camera(args.camera, args.warmup, width=args.width, height=args.height)
+        out, _ = validate_from_camera(args.camera, args.warmup, cfg=cfg, width=args.width, height=args.height)
     elif args.image:
         frames = [cv2.imread(p) for p in args.image]
         for p, f in zip(args.image, frames):
             if f is None:
                 print("error: cannot open %s" % p)
                 return 2
-        out = validate_frames(frames, profile=args.profile)
+        out = validate_frames(frames, cfg, profile=args.profile)
     else:
         ap.error("give --image (one or more) or --camera")
     print_result(out)

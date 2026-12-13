@@ -3,6 +3,8 @@
 Loads vision/test_images/synthetic_manifest.json, re-makes the SYNTHETIC pictures if any is missing
 (vision/make_synthetic.py, same seeds), runs every picture through the validator with profile "camera" and fails
 on ANY picture whose answer breaks the contract. The table (image, expected, got, wrong cells) is printed.
+The group "camera" (moving camera) is checked with the marker straightening ON (vision/rectify.py); its markers are
+SYNTHETIC (drawn on the reference photo) and the camera moves use an ASSUMED 70 degree field of view.
 
 SYNTHETIC only: the tiles come from the same reference photo, so a PASS here tests the logic, it is NOT evidence
 that the real machine works. Thresholds = provisional_synthetic (NOT VERIFIED on real photos).

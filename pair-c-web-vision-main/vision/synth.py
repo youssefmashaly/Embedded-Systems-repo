@@ -332,3 +332,140 @@ WRONG_SET = [
 ]
 CORRECT_NAME = "synthetic_valid_recomposed"
 BLACK_NAME = "synthetic_error_black-frame"
+
+
+# ------------------------------------------------------------------ moving camera (SYNTHETIC markers + camera moves)
+# The real markers do not exist yet. For the tests they are DRAWN on the reference photo on the two outer channels,
+# outside the straightened canvas of the 'camera' profile (which ends about 30 px outside the panel). Positions are
+# 1920x1080 reference pixels, chosen by Claude from the photo: SYNTHETIC, not measured on the machine.
+SYN_MARKERS = {0: (545, 260), 1: (1360, 260), 2: (1360, 840), 3: (545, 840)}   # id: centre (TL, TR, BR, BL)
+SYN_MARKER_SIDE = 90            # px; the white border is one marker cell (side / 6)
+SYN_MARKER_DICT = cv2.aruco.DICT_4X4_50
+# camera-move targets at 100% (the user's list 2026-12-13, starting values, NOT VERIFIED)
+CAMERA_TARGETS = {
+    "pitch_deg": 15.0,          # camera higher / lower, looking down / up
+    "yaw_deg": 10.0,            # camera to the left / right, turned towards the machine
+    "roll_deg": 5.0,            # laptop not level
+    "distance_frac": 0.25,      # +-25% of the reference distance
+    "offset_px": 120.0,         # the machine anywhere in the picture (kept inside the picture up to 100%)
+}
+CAMERA_HFOV_DEG = 70.0          # ASSUMED laptop camera field of view (NOT VERIFIED), same as rectify's default
+
+
+def draw_markers(img, side=SYN_MARKER_SIDE, centres=None):
+    """Paste the 4 SYNTHETIC markers (white border + marker) onto a copy of a 1920x1080-geometry picture."""
+    out = img.copy()
+    d = cv2.aruco.getPredefinedDictionary(SYN_MARKER_DICT)
+    sx, sy = img.shape[1] / 1920.0, img.shape[0] / 1080.0
+    s = int(round(side * sx))
+    pad = max(2, s // 6)
+    for mid, (cx, cy) in (centres or SYN_MARKERS).items():
+        x0, y0 = int(round(cx * sx - s / 2)), int(round(cy * sy - s / 2))
+        out[y0 - pad:y0 + s + pad, x0 - pad:x0 + s + pad] = 255
+        out[y0:y0 + s, x0:x0 + s] = cv2.cvtColor(cv2.aruco.generateImageMarker(d, mid, s), cv2.COLOR_GRAY2BGR)
+    return out
+
+
+def cover_marker(img, mid, colour=(150, 160, 170)):
+    """Cover one SYNTHETIC marker (a hand / a cable in front of it)."""
+    out = img.copy()
+    cx, cy = SYN_MARKERS[mid]
+    r = SYN_MARKER_SIDE
+    out[int(cy - r):int(cy + r), int(cx - r):int(cx + r)] = colour
+    return out
+
+
+def _rot(pitch, yaw, roll):
+    a, b, c = np.radians([pitch, yaw, roll])
+    rx = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+    ry = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]])
+    rz = np.array([[np.cos(c), -np.sin(c), 0], [np.sin(c), np.cos(c), 0], [0, 0, 1]])
+    return rz @ rx @ ry
+
+
+def camera_move_h(move, size=(1920, 1080), keep_inside=None, hfov=CAMERA_HFOV_DEG, centre=(952.0, 550.0)):
+    """Homography reference picture -> picture of a moved camera. The reference camera looks straight at the panel
+    plane; the new camera is turned by pitch / yaw / roll, at (1 + distance_frac) x the distance, aimed at the panel
+    centre, and the machine is moved by offset (dx, dy) in the picture. keep_inside = reference points (markers,
+    panel) that must stay inside the picture: the offset is reduced until they do (the user's rule: any position as
+    long as the markers and the 3 channels are visible). Pinhole model with an ASSUMED field of view."""
+    w, h = size
+    f = (w / 2.0) / np.tan(np.radians(hfov) / 2.0)
+    K = np.array([[f, 0, w / 2.0], [0, f, h / 2.0], [0, 0, 1.0]])
+    Ki = np.linalg.inv(K)
+    pc = np.array(centre, float)                                # panel centre (reference pixels)
+    R = _rot(move.get("pitch_deg", 0.0), move.get("yaw_deg", 0.0), move.get("roll_deg", 0.0))
+    Pc = Ki @ np.array([pc[0], pc[1], 1.0])                     # panel centre on the plane z = 1
+    C = Pc - (1.0 + move.get("distance_frac", 0.0)) * (R.T @ np.array([0, 0, 1.0]))
+    B = np.column_stack([R[:, 0], R[:, 1], R[:, 2] - R @ C])
+    H = K @ B @ Ki
+    centre_now = H @ np.array([pc[0], pc[1], 1.0])
+    centre_now = centre_now[:2] / centre_now[2]
+    off = np.array(move.get("offset", (0.0, 0.0)), float)
+    if keep_inside is not None:
+        pts = cv2.perspectiveTransform(np.float32(keep_inside).reshape(-1, 1, 2), H).reshape(-1, 2) + (pc - centre_now)
+        m = 12.0
+        lo = np.array([m - pts[:, 0].min(), m - pts[:, 1].min()])
+        hi = np.array([w - m - pts[:, 0].max(), h - m - pts[:, 1].max()])
+        off = np.where(lo <= hi, np.clip(off, lo, hi), off)
+    T = np.array([[1, 0, pc[0] - centre_now[0] + off[0]], [0, 1, pc[1] - centre_now[1] + off[1]], [0, 0, 1.0]])
+    return T @ H
+
+
+def marker_and_panel_points(cfg=None):
+    """Reference points that must stay in view: the SYNTHETIC markers (with border) and the panel + ROI below."""
+    pts = []
+    r = SYN_MARKER_SIDE * 0.75
+    for cx, cy in SYN_MARKERS.values():
+        pts += [(cx - r, cy - r), (cx + r, cy - r), (cx + r, cy + r), (cx - r, cy + r)]
+    if cfg is not None:
+        region = cfg["regions"]["camera"]
+        c = np.float32(region["panel_corners_px"])
+        ext = float(region.get("roi_extend_below_frac", 0.0))
+        pts += c.tolist() + [(c[3] + (c[3] - c[0]) * ext).tolist(), (c[2] + (c[2] - c[1]) * ext).tolist()]
+    return pts
+
+
+# combined camera moves: fixed sign patterns (pitch, yaw, roll, distance, offset). With the reference framing (panel
+# about 70% of the picture height) the camera can come at most 20% closer while turned / rolled and still see the 4
+# markers and the panel (measured with camera_move_h, 2026-12-13): the 'closer' direction is capped at that when all
+# factors are combined (up to 100%); a single 'closer' move uses the full 25%.
+COMBINED_SIGNS = {1: (1, 1, 1, 1, 1), 2: (-1, -1, -1, -1, -1), 3: (1, -1, -1, 1, -1)}
+COMBINED_CLOSER_LIMIT = 0.20
+
+
+def camera_move(name, level, sign=1, seed=1):
+    """One camera factor (or 'combined', sign pattern = seed 1..3) at level x the target. Returns the move dict."""
+    names = list(CAMERA_TARGETS) if name == "combined" else [name]
+    signs = dict(zip(CAMERA_TARGETS, COMBINED_SIGNS[seed])) if name == "combined" else {name: sign}
+    move = {}
+    for n in names:
+        v = signs[n] * level * CAMERA_TARGETS[n]
+        if n == "offset_px":
+            move["offset"] = (v, -0.5 * v)
+        elif n == "distance_frac" and name == "combined" and level <= 1.0 and v < -COMBINED_CLOSER_LIMIT * level:
+            move[n] = -COMBINED_CLOSER_LIMIT * level
+        else:
+            move[n] = v
+    move["_keep_inside"] = level <= 1.0
+    return move
+
+
+def camera_lighting(level, seed=1):
+    """Light changes with the camera position: brightness, contrast, gamma and a reflection at `level` x their
+    targets (render perturbation dict), signs from the combined pattern."""
+    # gamma at `level` = 1.4 ** level (perturbation() above uses level x 1.4, so its 50% gamma is 0.7, as strong as
+    # 100% in the other direction: a known quirk of the older single-factor tests, which makes them harder, not easier)
+    sg = COMBINED_SIGNS[seed][0]
+    return {"brightness": (level * TARGETS["brightness"], sg), "contrast": (level * TARGETS["contrast"], -sg),
+            "gamma": (TARGETS["gamma"] ** level, sg), "reflection": (level * TARGETS["reflection"], 1), "_seed": seed}
+
+
+def apply_camera_move(img, move, cfg=None):
+    """Warp a reference-geometry picture as the moved camera would see it (outside = black)."""
+    keep = marker_and_panel_points(cfg) if move.get("_keep_inside") else None
+    centre = (952.0, 550.0)
+    if cfg is not None:
+        centre = tuple(np.float32(cfg["regions"]["camera"]["panel_corners_px"]).mean(axis=0))
+    H = camera_move_h(move, (img.shape[1], img.shape[0]), keep_inside=keep, centre=centre)
+    return cv2.warpPerspective(img, H, (img.shape[1], img.shape[0]), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0))

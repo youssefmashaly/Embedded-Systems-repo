@@ -56,9 +56,12 @@ def test_make_synthetic_writes_labelled_files(tmp_path):
     assert "NOT real photos" in manifest["_note"]
     assert {it["expected"] for it in manifest["images"]} == {"valid", "invalid", "error", "not_valid",
                                                              "valid_or_error"}
-    assert {it["group"] for it in manifest["images"]} == {"correct", "wrong", "error", "outside"}
+    assert {it["group"] for it in manifest["images"]} == {"correct", "wrong", "error", "outside", "camera"}
     wrong = [it for it in manifest["images"] if it["expected"] == "invalid"]
-    assert len(wrong) == len(Y.WRONG_SET) + len(MS.WRONG_UNDER_50)
+    assert len(wrong) == len(Y.WRONG_SET) + len(MS.WRONG_UNDER_50) + len(MS.CAM_WRONG)
+    cam = [it for it in manifest["images"] if it["group"] == "camera"]
+    assert cam and all(it["markers"] for it in cam) and not any(it.get("markers") for it in manifest["images"]
+                                                                if it["group"] != "camera")
     assert all(it["wrong_cells"] for it in wrong)
     saved = json.loads((tmp_path / "synthetic_manifest.json").read_text(encoding="utf-8"))
     assert saved == manifest and not MS.images_missing(saved, tmp_path)

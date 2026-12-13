@@ -257,5 +257,122 @@
     "max_retries": 3,
     "time_budget_s": 8.0,
     "_timing_note": "3 frames per attempt (3-5 allowed), median per cell; up to 3 retries inside 8 s (backend bridge deadline 10 s, Pico timeout 15 s)"
+  },
+  "rectify": {
+    "_note": "Moving camera (2026-12-13): 4 ArUco markers on the front of the two outer channels (TL=0, TR=1 high; BL=3, BR=2 low). Each picture is straightened to the reference geometry by the marker homography, then the normal pipeline runs (profile camera). enabled = false until the REAL markers are on the machine and a real reference photo with them is stored: today the reference markers are SYNTHETIC (drawn). All gates are starting values, NOT VERIFIED. vision/rectify.py.",
+    "enabled": false,
+    "profile": "camera",
+    "aruco_dict": "DICT_4X4_50",
+    "hfov_deg": 70.0,
+    "_hfov_deg": "ASSUMED horizontal field of view of the laptop camera, only used to estimate the camera angles and distance (the wide gates). NOT VERIFIED: the real camera was not measured.",
+    "targets": {
+      "pitch_deg": 15.0,
+      "yaw_deg": 10.0,
+      "roll_deg": 5.0,
+      "distance_frac": 0.25,
+      "_note": "camera moves the check must tolerate (correct puzzle -> valid). The user's starting values, NOT VERIFIED; tested on SYNTHETIC pictures only."
+    },
+    "gates": {
+      "min_marker_side_px": 60.0,
+      "max_residual_px": 3.0,
+      "max_upscale": 1.7,
+      "min_sharpness": 8.0,
+      "max_pitch_deg": 30.0,
+      "max_yaw_deg": 25.0,
+      "max_roll_deg": 15.0,
+      "distance_ratio": [
+        0.6,
+        1.6
+      ],
+      "max_frame_motion_px": 3.0,
+      "panel_margin_px": 5.0,
+      "_note": "HARD gates: all 4 markers found; smallest marker side >= 60 px ('camera too far: markers too small'); residual of the 16 marker corners after the fit <= 3 px (markers on one plane); panel + ROI inside the picture; straightening enlarges at most x1.45 (resolution); sharpness of the straightened panel >= 8 (same scale as provisional_synthetic min_sharpness). WIDE gates (assumed field of view): pitch 30, yaw 25, roll 15 degrees, distance 0.6-1.6 x the reference. 3 frames: median marker corners; a corner moving > 3 px = 'camera moving' -> retry, error after the retries. All NOT VERIFIED.",
+      "_max_upscale": "2026-12-13: x1.45 -> x1.7. Inside the targets the far edge of the panel is enlarged up to x1.56 (pitch 15 + yaw 10 + roll 5 + 25% farther, SYNTHETIC). SYNTHETIC matching still gave the right answers up to x2.45 (correct valid, swap / rot180 / blank invalid with the exact cells), but a computer warp has no real sensor noise or focus loss, so x1.7 is a cautious starting value. NOT VERIFIED: re-measure with real photos.",
+      "_min_marker_side_px": "At the target corner (25% farther + 15 degrees pitch) the smallest SYNTHETIC marker (90 px at the reference) is 62 px: little margin. Real pixel size depends on the printed size (40 mm gives more margin than 30 mm). NOT VERIFIED.",
+      "_max_residual_px": "Catches a bent or misread marker (corners that do not fit one plane). It does NOT catch a marker that was moved as a whole after the reference photo: 4 markers fit a homography almost exactly. Re-run --store-reference whenever a marker is re-glued."
+    },
+    "reference": {
+      "image": "reference/synthetic_markers/machine_correct_new_01_SYNTHETIC_markers.png",
+      "image_size": [
+        1920,
+        1080
+      ],
+      "synthetic": true,
+      "marker_corners_px": {
+        "0": [
+          [
+            499.57000732421875,
+            214.57000732421875
+          ],
+          [
+            589.4299926757812,
+            214.57000732421875
+          ],
+          [
+            589.4299926757812,
+            304.42999267578125
+          ],
+          [
+            499.57000732421875,
+            304.42999267578125
+          ]
+        ],
+        "1": [
+          [
+            1314.5699462890625,
+            214.57000732421875
+          ],
+          [
+            1404.4300537109375,
+            214.57000732421875
+          ],
+          [
+            1404.4300537109375,
+            304.42999267578125
+          ],
+          [
+            1314.5699462890625,
+            304.42999267578125
+          ]
+        ],
+        "2": [
+          [
+            1314.5699462890625,
+            794.5700073242188
+          ],
+          [
+            1404.4300537109375,
+            794.5700073242188
+          ],
+          [
+            1404.4300537109375,
+            884.4299926757812
+          ],
+          [
+            1314.5699462890625,
+            884.4299926757812
+          ]
+        ],
+        "3": [
+          [
+            499.57000732421875,
+            794.5700073242188
+          ],
+          [
+            589.4299926757812,
+            794.5700073242188
+          ],
+          [
+            589.4299926757812,
+            884.4299926757812
+          ],
+          [
+            499.57000732421875,
+            884.4299926757812
+          ]
+        ]
+      },
+      "_note": "SYNTHETIC markers drawn on the reference photo (no real markers exist yet): replace by a real photo with the printed markers (docs/VISION_SUCCESS_CRITERIA.md, rebuild plan)"
+    }
   }
 }

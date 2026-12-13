@@ -18,6 +18,12 @@ Groups and expected results (the contract):
     outside     beyond the margin: one card tilted 20 degrees or shifted 40% -> not valid (invalid or error);
                 the correct puzzle with a single factor at 150% or all factors at 100% / 150% -> valid or error
                 (never invalid: the puzzle IS correct)
+    camera      MOVING CAMERA (vision/rectify.py, checked with the markers ON): SYNTHETIC markers drawn on the
+                outer channels, then the picture is warped as a moved camera would see it. Correct puzzle: each
+                camera factor (pitch, yaw, roll, distance, position) at 50% / 100% -> valid, at 150% -> valid or
+                error; all camera factors together (+ lighting at 50%) at 50% / 100% -> valid, 150% -> valid or
+                error. Wrong puzzles under the combined moves: 100% -> invalid with the exact cells, 150% -> not
+                valid. Marker covered, camera far too far / too oblique, blurry -> error.
 """
 import argparse
 import json
@@ -40,6 +46,9 @@ MANIFEST = OUT / "synthetic_manifest.json"
 TILES_DIR = VISION_DIR / "reference" / "tiles"
 PROFILE = "camera"
 UNSIGNED = {"blur_frac", "noise", "glare_area", "reflection"}
+CAM_WRONG = ("synthetic_invalid_swap-in-column_2-5", "synthetic_invalid_swap-between-columns_1-9",
+             "synthetic_invalid_rot180_9", "synthetic_invalid_blank_5", "synthetic_invalid_foreign_3",
+             "synthetic_invalid_swap-between-columns_3-7")
 WRONG_UNDER_50 = ("synthetic_invalid_swap-in-column_2-5", "synthetic_invalid_swap-between-columns_1-9",
                   "synthetic_invalid_rot180_9", "synthetic_invalid_blank_5", "synthetic_invalid_foreign_3")
 
@@ -101,6 +110,62 @@ def plan():
     return items
 
 
+def cam_plan():
+    """Moving-camera pictures: (name, group, expected, wrong cells, arrangement, camera move, lighting, post, how)."""
+    items = [("synthetic_camera_valid_markers-only", "camera", "valid", [], Y.correct(), None, None, None,
+              "correct puzzle with the SYNTHETIC markers, camera not moved")]
+    for name in Y.CAMERA_TARGETS:
+        for level in (0.5, 1.0, 1.5):
+            for sign in (1, -1):
+                tag = "%s%s_%d" % (name, "+" if sign > 0 else "-", 100 * level)
+                items.append(("synthetic_camera_%s_%s" % ("valid" if level <= 1 else "outside", tag), "camera",
+                              "valid" if level <= 1 else "valid_or_error", [], Y.correct(),
+                              (name, level, sign, 1), None, None,
+                              "correct puzzle, camera %s at %d%% of the target" % (name, 100 * level)))
+    for level in (0.5, 1.0, 1.5):
+        for mix in (1, 2, 3):
+            items.append(("synthetic_camera_%s_all-moves-%d_mix%d" % ("valid" if level <= 1 else "outside",
+                          100 * level, mix), "camera", "valid" if level <= 1 else "valid_or_error", [], Y.correct(),
+                          ("combined", level, 1, mix), 0.5, None,
+                          "correct puzzle, all camera moves at %d%% (pattern %d) + lighting at 50%%" % (100 * level, mix)))
+    wrong = {n: (a, c, h) for n, a, c, h in Y.WRONG_SET}
+    for i, name in enumerate(CAM_WRONG):
+        arr, cells, how = wrong[name]
+        mix = 1 + i % 3
+        short = name[len("synthetic_invalid_"):]
+        items.append(("synthetic_camera_invalid_%s_all-moves-100" % short, "camera", "invalid", cells, arr,
+                      ("combined", 1.0, 1, mix), 0.5, None, how + ", all camera moves at 100%% (pattern %d)" % mix))
+        items.append(("synthetic_camera_outside_%s_all-moves-150" % short, "camera", "not_valid", cells, arr,
+                      ("combined", 1.5, 1, mix), 0.5, None, how + ", all camera moves at 150%% (pattern %d)" % mix))
+    items += [
+        ("synthetic_camera_error_marker-TL-covered", "camera", "error", [], Y.correct(), None, None, "cover0",
+         "correct puzzle, marker TL covered"),
+        ("synthetic_camera_error_markers-TR-BR-covered", "camera", "error", [], Y.correct(), None, None, "cover12",
+         "correct puzzle, markers TR and BR covered"),
+        ("synthetic_camera_error_far", "camera", "error", [], Y.correct(), ("distance_frac", 4.0, 1, 1), None, None,
+         "correct puzzle, camera twice as far (markers about 45 px)"),
+        ("synthetic_camera_error_oblique", "camera", "error", [], Y.correct(), ("pitch_deg", 3.0, 1, 1), None, None,
+         "correct puzzle, camera 45 degrees from above"),
+        ("synthetic_camera_error_blurry", "camera", "error", [], Y.correct(), ("yaw_deg", 0.5, 1, 1), None, "blur",
+         "correct puzzle, camera turned 5 degrees and far out of focus"),
+    ]
+    return items
+
+
+def _cam_picture(scene, cfg, arr, move, light, post):
+    pic = Y.render(scene, arr, Y.camera_lighting(light, move[3]) if light else None, seed=move[3] if move else 0)
+    pic = Y.draw_markers(pic)
+    if post == "cover0":
+        pic = Y.cover_marker(pic, 0)
+    elif post == "cover12":
+        pic = Y.cover_marker(Y.cover_marker(pic, 1), 2)
+    if move:
+        pic = Y.apply_camera_move(pic, Y.camera_move(*move), cfg)
+    if post == "blur":
+        pic = cv2.GaussianBlur(pic, (0, 0), 0.10 * scene.piece_w)
+    return pic
+
+
 def _post(img, kind, scene):
     if kind == "dark":
         return (img.astype(np.float32) * 0.15).astype(np.uint8)
@@ -128,7 +193,8 @@ def make_all(source=SOURCE, out_dir=OUT, cfg=None):
     manifest = {"_note": "SYNTHETIC pictures made by vision/make_synthetic.py from %s on %s (profile %s). NOT real "
                          "photos; the reference tiles come from the same photo, so they are NOT evidence for the real "
                          "machine. expected: valid / invalid (exact wrong cells) / error / not_valid (invalid or "
-                         "error) / valid_or_error." % (Path(source).name, date.today().isoformat(), PROFILE),
+                         "error) / valid_or_error. markers = checked with the marker straightening ON (moving camera); "
+                         "the markers in these pictures are SYNTHETIC (drawn)." % (Path(source).name, date.today().isoformat(), PROFILE),
                 "targets_at_100": Y.TARGETS, "images": []}
     for name, group, expected, cells, arr, pert, post, how in plan():
         if post == "black":
@@ -140,8 +206,16 @@ def make_all(source=SOURCE, out_dir=OUT, cfg=None):
         cv2.imwrite(str(out_dir / (name + ".jpg")), pic, [cv2.IMWRITE_JPEG_QUALITY, 95])
         manifest["images"].append({"file": name + ".jpg", "group": group, "expected": expected,
                                    "wrong_cells": cells, "how": how})
-    (out_dir / "synthetic_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    return manifest
+    for name, group, expected, cells, arr, move, light, post, how in cam_plan():
+        pic = _cam_picture(scene, cfg, arr, move, light, post)
+        cv2.imwrite(str(out_dir / (name + ".jpg")), pic, [cv2.IMWRITE_JPEG_QUALITY, 95])
+        manifest["images"].append({"file": name + ".jpg", "group": group, "expected": expected,
+                                   "wrong_cells": cells, "how": how, "markers": True,
+                                   "camera_move": {k: v for k, v in Y.camera_move(*move).items()
+                                                   if not k.startswith("_")} if move else None})
+    text = json.dumps(manifest, indent=2) + "\n"
+    (out_dir / "synthetic_manifest.json").write_text(text, encoding="utf-8")
+    return json.loads(text)                     # exactly what is on disk (tuples become lists)
 
 
 def images_missing(manifest, out_dir=OUT):
@@ -165,7 +239,9 @@ def _evaluate_one(args):
     path, item = args
     from vision import puzzle_validator as PV
     img = cv2.imread(str(path))
-    out = PV.validate_frames([img], PV.load_config(), PROFILE) if img is not None else \
+    cfg = PV.load_config()
+    cfg.setdefault("rectify", {})["enabled"] = bool(item.get("markers"))   # moving-camera pictures: markers ON
+    out = PV.validate_frames([img], cfg, PROFILE) if img is not None else \
         {"result": "error", "reason": "file missing", "wrong_cells": []}
     return {"file": item["file"], "group": item["group"], "expected": item["expected"],
             "expected_cells": item["wrong_cells"], "got": out["result"], "got_cells": out.get("wrong_cells") or [],

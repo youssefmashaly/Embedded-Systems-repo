@@ -135,3 +135,70 @@ All results below are SYNTHETIC (computer-made from the reference photo): NOT VE
   2. `python vision\segmentation.py --image <new photo> --calibrate`
   3. `python vision\make_tiles.py --from <new photo> --overwrite`
   The repaint is then no longer needed. The user checks the new contact sheet by eye before anything else.
+
+## 9. Moving camera (2026-12-13) - NOT VERIFIED
+
+The demo laptop's camera is NOT fixed: it is put in front of the machine each time (higher, lower, closer,
+farther). 4 printed ArUco markers on the front of the two outer channels (TL = ID 0 and BL = ID 3 on the left,
+TR = ID 1 and BR = ID 2 on the right; sheets `vision/markers/aruco_markers_30mm_A4.png` / `_40mm_A4.png`) let
+`vision/rectify.py` warp every camera picture back to the reference geometry (1920x1080). Then the unchanged pipeline
+runs (profile `camera`, tiles, thresholds). Switch: `vision_config.json` -> `rectify` -> `enabled` (OFF today).
+Ahmed's exact-size rule is checked on the RAW camera picture, and his guard (`verified` must be true) is unchanged.
+
+**Camera-move targets (correct puzzle must give `valid`), starting values, NOT VERIFIED:**
+
+| Move | At 100% |
+|---|---|
+| Pitch (camera higher / lower) | +-15 degrees |
+| Yaw (to the side, turned to the machine) | +-10 degrees |
+| Roll (laptop not level) | +-5 degrees |
+| Distance | +-25% of the reference distance (25% closer only when the camera is not also turned: see below) |
+| Position | anywhere, as long as the 4 markers and the 3 channels are in the picture |
+| Light | changes with the position: tested as brightness / contrast / gamma / reflection at 50% with the combined moves |
+
+**Gates (each failure = `error` with the reason; the validator retries first):**
+
+| Gate | Value | Kind |
+|---|---|---|
+| all 4 markers found | - | hard ("markers not found: TL (ID 0)") |
+| smallest marker side | >= 60 px | hard ("camera too far: markers too small") |
+| residual of the 16 marker corners after the fit | <= 3 px | hard (bent or misread marker) |
+| panel + ROI inside the picture | 5 px margin | hard ("panel not fully in view") |
+| enlargement by the straightening | <= x1.7 | hard ("camera too far: picture too small") |
+| sharpness of the straightened panel | >= 8 | hard ("picture too blurry") |
+| pitch / yaw / roll | 30 / 25 / 15 degrees | wide (angles from an ASSUMED 70 degree field of view) |
+| distance | x0.6 - x1.6 | wide |
+| marker corners over the 3 frames | move <= 3 px | median corners used; more = "camera moving" -> retry, error after the retries |
+
+**Results (SYNTHETIC: markers DRAWN on the reference photo, camera moves = pinhole model with the ASSUMED field of
+view; run by Claude, NOT evidence for the real machine):** `tests/test_vision_acceptance.py` now also runs 57
+moving-camera pictures (group `camera`, checked with the markers ON): 146 of 146 pictures meet the contract.
+- Correct puzzle: each move at 50% and 100% in both directions -> `valid`; all moves together (+ light at 50%) at
+  50% and 100% (3 sign patterns) -> `valid`; 150% -> `valid` or `error`.
+- Wrong puzzles (swap 2-5, swap 1-9, rot180 9, blank 5, foreign 3, swap 3-7) under all moves at 100% -> `invalid`
+  with the exact cells; at 150% -> never `valid`.
+- Marker covered (TL; TR + BR), camera twice as far, 45 degrees from above, blurry -> `error`.
+- The angle estimate matches the synthetic move within 1.5 degrees (same camera model: this checks the maths only).
+
+**Findings and limits:**
+- With the reference framing (panel about 70% of the picture height) the camera can come at most about 20% closer
+  while it is also turned or rolled; 25% closer works only straight on. The combined tests cap "closer" at 20%.
+- At the target corner (25% farther + 15 degrees pitch) the far edge is enlarged x1.56 and the smallest synthetic
+  marker is 62 px (gate 60). SYNTHETIC matching still answered correctly up to x2.45, but a computer warp has no
+  real sensor noise or focus loss, so the gate stays at x1.7. Print the 40 mm markers if they fit: more margin.
+- The residual gate catches a bent or misread marker, NOT a marker moved as a whole after the reference photo (4
+  markers fit a homography almost exactly): re-run `--store-reference` whenever a marker is re-glued.
+- Same plane: the cards stand a few mm behind the acrylic front; markers glued on the front give a small shift when
+  the camera is at an angle. Glue them as close to the cards' plane as possible; check on the machine.
+- The older single-factor generator scales gamma as level x 1.4 (its 50% gamma = 0.7, as strong as 100%): those
+  tests are harder than intended, not easier. The moving-camera light uses 1.4 ^ level.
+
+**Rebuild plan when the real markers are on the machine:**
+1. Glue the markers (30 or 40 mm, whichever fits the outer channels with the white border), flat and matte.
+2. Take a new reference photo of the correct puzzle WITH the markers, laptop camera at 1920x1080, no reflection.
+3. `python vision\rectify.py --store-reference <new photo>` (stores the 4 marker positions; `synthetic` becomes false)
+4. `python vision\pick_regions.py --image <new photo> --profile camera --extend-below 0.02`
+5. `python vision\segmentation.py --image <new photo> --calibrate`
+6. `python vision\make_tiles.py --from <new photo> --overwrite` (check the contact sheet by eye)
+7. `python vision\rectify.py --live --camera 0` before each demo; then take real photos from several camera
+   positions (5 correct + 5 wrong) before anything may become `verified`.

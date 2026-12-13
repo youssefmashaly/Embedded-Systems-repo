@@ -65,7 +65,7 @@ region -> brightness/sharpness check -> 3 columns x 3 slices -> colour histogram
 the 9 reference tiles, median over the frames, up to 3 retries in 8 s. Answer: `valid`, `invalid` + wrong cells, or
 `error` (dark, blurry, panel/piece not found, still borderline). Frame + per-cell scores are saved in `logs\`.
 Options: `--camera 1` (other camera), `--warmup 30`, `--no-vision`.
-- Thresholds: `vision\vision_config.json` section `provisional_synthetic` (hist >= 0.66, layout >= +0.50, margin >= 0),
+- Thresholds: `vision\vision_config.json` section `provisional_synthetic` (hist >= 0.65, layout >= +0.55, margin >= 0),
   chosen from SYNTHETIC pictures (`docs\TOLERANCES.md`): NOT VERIFIED on real photos. Live camera requests return `error` until a threshold section is verified on real photos; file-based synthetic checks remain available for software tests.
 - Run once on a picture: `python vision\puzzle_validator.py --image <file.jpg>` (or `--camera 0`)
 - Panel region for a new camera: `python vision\pick_regions.py --camera 0` (click 4 corners + 2 dividers)
@@ -73,6 +73,24 @@ Options: `--camera 1` (other camera), `--warmup 30`, `--no-vision`.
 - SYNTHETIC test pictures (not committed, ~12 MB): `python vision\make_synthetic.py`
 - Real test photos: `python vision\take_photo.py valid_01` (names in `vision\test_images\README.md`)
 The old marker check (`vision/image_validator.py`) is no longer used by the backend.
+
+### Moving camera (4 markers) - NOT VERIFIED
+The demo laptop is put in front of the machine each time. 4 ArUco markers on the front of the two outer channels let
+`vision\rectify.py` straighten every picture back to the reference geometry before the normal check runs.
+- Marker sheets: `python vision\make_markers.py` -> `vision\markers\aruco_markers_30mm_A4.png` and `..._40mm_A4.png`.
+  Print at 100%, check the 10 cm line, keep the white border. Left channel: TL (ID 0) high, BL (ID 3) low. Right
+  channel: TR (ID 1) high, BR (ID 2) low. Flat, matte, same plane as the cards.
+- Before each demo: `python vision\rectify.py --live --camera 0` shows the markers and one status line (OK, or the
+  reason: markers missing, too oblique, too far, markers too small, blurry). Move the laptop until it says OK.
+- Switch on: `vision_config.json` -> `rectify` -> `enabled: true` (or `--markers` on `puzzle_validator.py`).
+  It is OFF today: the stored marker positions are SYNTHETIC (drawn on the reference photo).
+- Rebuild once the real markers are glued (same plan as in `docs\VISION_SUCCESS_CRITERIA.md` section 9):
+  1. take a new reference photo of the correct puzzle WITH the markers at 1920x1080
+  2. `python vision\rectify.py --store-reference <new photo>`
+  3. `python vision\pick_regions.py --image <new photo> --profile camera --extend-below 0.02`
+  4. `python vision\segmentation.py --image <new photo> --calibrate`
+  5. `python vision\make_tiles.py --from <new photo> --overwrite`
+  Re-run step 2 whenever a marker is re-glued.
 
 ## 6. Tests
 `python -m pytest`. Tests on real photos are SKIPPED until there are at least 5 correct and 5 wrong REAL photos
