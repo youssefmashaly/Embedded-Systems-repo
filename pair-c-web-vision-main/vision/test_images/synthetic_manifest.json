@@ -712,6 +712,7 @@
       "wrong_cells": [],
       "how": "correct puzzle with the SYNTHETIC markers, camera not moved",
       "markers": true,
+      "note": null,
       "camera_move": null
     },
     {
@@ -721,6 +722,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera pitch_deg at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 7.5
       }
@@ -732,6 +734,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera pitch_deg at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -7.5
       }
@@ -743,6 +746,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera pitch_deg at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 15.0
       }
@@ -754,6 +758,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera pitch_deg at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -15.0
       }
@@ -765,6 +770,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera pitch_deg at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 22.5
       }
@@ -776,6 +782,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera pitch_deg at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -22.5
       }
@@ -787,6 +794,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera yaw_deg at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "yaw_deg": 5.0
       }
@@ -798,6 +806,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera yaw_deg at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "yaw_deg": -5.0
       }
@@ -809,6 +818,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera yaw_deg at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "yaw_deg": 10.0
       }
@@ -820,6 +830,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera yaw_deg at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "yaw_deg": -10.0
       }
@@ -831,6 +842,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera yaw_deg at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "yaw_deg": 15.0
       }
@@ -842,6 +854,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera yaw_deg at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "yaw_deg": -15.0
       }
@@ -853,6 +866,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera roll_deg at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "roll_deg": 2.5
       }
@@ -864,6 +878,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera roll_deg at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "roll_deg": -2.5
       }
@@ -875,6 +890,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera roll_deg at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "roll_deg": 5.0
       }
@@ -886,6 +902,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera roll_deg at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "roll_deg": -5.0
       }
@@ -897,6 +914,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera roll_deg at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "roll_deg": 7.5
       }
@@ -908,6 +926,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera roll_deg at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "roll_deg": -7.5
       }
@@ -919,6 +938,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera distance_frac at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "distance_frac": 0.125
       }
@@ -930,6 +950,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera distance_frac at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "distance_frac": -0.125
       }
@@ -941,6 +962,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera distance_frac at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "distance_frac": 0.25
       }
@@ -952,6 +974,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera distance_frac at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "distance_frac": -0.25
       }
@@ -963,6 +986,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera distance_frac at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "distance_frac": 0.375
       }
@@ -974,6 +998,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera distance_frac at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "distance_frac": -0.375
       }
@@ -985,6 +1010,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera offset_px at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "offset": [
           60.0,
@@ -999,6 +1025,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera offset_px at 50% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "offset": [
           -60.0,
@@ -1013,6 +1040,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera offset_px at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "offset": [
           120.0,
@@ -1027,6 +1055,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera offset_px at 100% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "offset": [
           -120.0,
@@ -1041,6 +1070,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera offset_px at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "offset": [
           180.0,
@@ -1055,6 +1085,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera offset_px at 150% of the target",
       "markers": true,
+      "note": null,
       "camera_move": {
         "offset": [
           -180.0,
@@ -1069,6 +1100,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, all camera moves at 50% (pattern 1) + lighting at 50%",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 7.5,
         "yaw_deg": 5.0,
@@ -1087,6 +1119,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, all camera moves at 50% (pattern 2) + lighting at 50%",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -7.5,
         "yaw_deg": -5.0,
@@ -1105,6 +1138,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, all camera moves at 50% (pattern 3) + lighting at 50%",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 7.5,
         "yaw_deg": -5.0,
@@ -1123,6 +1157,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, all camera moves at 100% (pattern 1) + lighting at 50%",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 15.0,
         "yaw_deg": 10.0,
@@ -1141,6 +1176,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, all camera moves at 100% (pattern 2) + lighting at 50%",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -15.0,
         "yaw_deg": -10.0,
@@ -1159,6 +1195,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, all camera moves at 100% (pattern 3) + lighting at 50%",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 15.0,
         "yaw_deg": -10.0,
@@ -1177,6 +1214,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, all camera moves at 150% (pattern 1) + lighting at 50%",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 22.5,
         "yaw_deg": 15.0,
@@ -1195,6 +1233,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, all camera moves at 150% (pattern 2) + lighting at 50%",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -22.5,
         "yaw_deg": -15.0,
@@ -1213,6 +1252,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, all camera moves at 150% (pattern 3) + lighting at 50%",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 22.5,
         "yaw_deg": -15.0,
@@ -1234,6 +1274,7 @@
       ],
       "how": "cells 2 and 5 swapped (same column), all camera moves at 100% (pattern 1)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 15.0,
         "yaw_deg": 10.0,
@@ -1255,6 +1296,7 @@
       ],
       "how": "cells 2 and 5 swapped (same column), all camera moves at 150% (pattern 1)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 22.5,
         "yaw_deg": 15.0,
@@ -1276,6 +1318,7 @@
       ],
       "how": "cells 1 and 9 swapped (different columns), all camera moves at 100% (pattern 2)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -15.0,
         "yaw_deg": -10.0,
@@ -1297,6 +1340,7 @@
       ],
       "how": "cells 1 and 9 swapped (different columns), all camera moves at 150% (pattern 2)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -22.5,
         "yaw_deg": -15.0,
@@ -1317,6 +1361,7 @@
       ],
       "how": "cell 9 turned 180 degrees, all camera moves at 100% (pattern 3)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 15.0,
         "yaw_deg": -10.0,
@@ -1337,6 +1382,7 @@
       ],
       "how": "cell 9 turned 180 degrees, all camera moves at 150% (pattern 3)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 22.5,
         "yaw_deg": -15.0,
@@ -1357,6 +1403,7 @@
       ],
       "how": "cell 5 replaced by a blank grey card, all camera moves at 100% (pattern 1)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 15.0,
         "yaw_deg": 10.0,
@@ -1377,6 +1424,7 @@
       ],
       "how": "cell 5 replaced by a blank grey card, all camera moves at 150% (pattern 1)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 22.5,
         "yaw_deg": 15.0,
@@ -1397,6 +1445,7 @@
       ],
       "how": "cell 3 replaced by a foreign card (old card set, tile 5), all camera moves at 100% (pattern 2)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -15.0,
         "yaw_deg": -10.0,
@@ -1417,6 +1466,7 @@
       ],
       "how": "cell 3 replaced by a foreign card (old card set, tile 5), all camera moves at 150% (pattern 2)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": -22.5,
         "yaw_deg": -15.0,
@@ -1438,6 +1488,7 @@
       ],
       "how": "cells 3 and 7 swapped (different columns), all camera moves at 100% (pattern 3)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 15.0,
         "yaw_deg": -10.0,
@@ -1459,6 +1510,7 @@
       ],
       "how": "cells 3 and 7 swapped (different columns), all camera moves at 150% (pattern 3)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 22.5,
         "yaw_deg": -15.0,
@@ -1471,21 +1523,182 @@
       }
     },
     {
-      "file": "synthetic_camera_error_marker-TL-covered.jpg",
+      "file": "synthetic_camera_valid_hidden-TL.jpg",
       "group": "camera",
-      "expected": "error",
+      "expected": "valid",
       "wrong_cells": [],
-      "how": "correct puzzle, marker TL covered",
+      "how": "correct puzzle, marker TL missing / covered, camera not moved -> DEGRADED",
       "markers": true,
+      "note": "DEGRADED",
       "camera_move": null
     },
     {
-      "file": "synthetic_camera_error_markers-TR-BR-covered.jpg",
+      "file": "synthetic_camera_valid_hidden-TL_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker TL missing / covered, all camera moves at 100% (pattern 1) -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": 10.0,
+        "roll_deg": 5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-TR.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker TR hidden by the carriage, camera not moved -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-TR_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker TR hidden by the carriage, all camera moves at 100% (pattern 2) -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": -15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": -0.2,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-BR.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker BR hidden by the carriage, camera not moved -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-BR_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker BR hidden by the carriage, all camera moves at 100% (pattern 3) -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-BL.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker BL missing / covered, camera not moved -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-BL_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker BL missing / covered, all camera moves at 100% (pattern 1) -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": 10.0,
+        "roll_deg": 5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_swap-in-column_2-5_hidden-BR_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        2,
+        5
+      ],
+      "how": "cells 2 and 5 swapped, marker BR hidden by the carriage, all camera moves at 100% -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": 10.0,
+        "roll_deg": 5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_rot180_9_hidden-TR_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        9
+      ],
+      "how": "cell 9 turned 180 degrees, marker TR hidden by the carriage, all camera moves at 100% -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": -15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": -0.2,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_error_markers-TR-BR-hidden.jpg",
       "group": "camera",
       "expected": "error",
       "wrong_cells": [],
-      "how": "correct puzzle, markers TR and BR covered",
+      "how": "correct puzzle, markers TR and BR hidden by the carriage (2 missing)",
       "markers": true,
+      "note": null,
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_error_markers-TL-BL-covered.jpg",
+      "group": "camera",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "correct puzzle, markers TL and BL covered (2 missing)",
+      "markers": true,
+      "note": null,
       "camera_move": null
     },
     {
@@ -1495,6 +1708,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera twice as far (markers about 45 px)",
       "markers": true,
+      "note": null,
       "camera_move": {
         "distance_frac": 1.0
       }
@@ -1506,6 +1720,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera 45 degrees from above",
       "markers": true,
+      "note": null,
       "camera_move": {
         "pitch_deg": 45.0
       }
@@ -1517,6 +1732,7 @@
       "wrong_cells": [],
       "how": "correct puzzle, camera turned 5 degrees and far out of focus",
       "markers": true,
+      "note": null,
       "camera_move": {
         "yaw_deg": 5.0
       }

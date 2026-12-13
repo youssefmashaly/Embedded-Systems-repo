@@ -58,7 +58,9 @@ def test_make_synthetic_writes_labelled_files(tmp_path):
                                                              "valid_or_error"}
     assert {it["group"] for it in manifest["images"]} == {"correct", "wrong", "error", "outside", "camera"}
     wrong = [it for it in manifest["images"] if it["expected"] == "invalid"]
-    assert len(wrong) == len(Y.WRONG_SET) + len(MS.WRONG_UNDER_50) + len(MS.CAM_WRONG)
+    hidden = [it for it in wrong if "hidden" in it["file"]]               # wrong puzzles with one marker hidden
+    assert len(hidden) == 2 and all(it["note"] == "DEGRADED" for it in hidden)
+    assert len(wrong) == len(Y.WRONG_SET) + len(MS.WRONG_UNDER_50) + len(MS.CAM_WRONG) + len(hidden)
     cam = [it for it in manifest["images"] if it["group"] == "camera"]
     assert cam and all(it["markers"] for it in cam) and not any(it.get("markers") for it in manifest["images"]
                                                                 if it["group"] != "camera")

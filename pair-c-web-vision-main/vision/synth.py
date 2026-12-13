@@ -335,11 +335,14 @@ BLACK_NAME = "synthetic_error_black-frame"
 
 
 # ------------------------------------------------------------------ moving camera (SYNTHETIC markers + camera moves)
-# The real markers do not exist yet. For the tests they are DRAWN on the reference photo on the two outer channels,
-# outside the straightened canvas of the 'camera' profile (which ends about 30 px outside the panel). Positions are
-# 1920x1080 reference pixels, chosen by Claude from the photo: SYNTHETIC, not measured on the machine.
-SYN_MARKERS = {0: (545, 260), 1: (1360, 260), 2: (1360, 840), 3: (545, 840)}   # id: centre (TL, TR, BR, BL)
-SYN_MARKER_SIDE = 90            # px; the white border is one marker cell (side / 6)
+# The real markers do not exist yet. For the tests they are DRAWN on the reference photo, at the REAL size from
+# Ahmed's measurements (docs/MACHINE_MEASUREMENTS.md: sticker 4 x 4 cm = 3 cm marker + 5 mm white border, centred on
+# the 5 cm outer columns) at the photo's scale of 35 px/cm (from the cards). Centres = middle of each outer column
+# (panel edge -/+ 2.5 cm) at a height chosen by Claude: SYNTHETIC, not measured on the machine.
+SYN_PX_PER_CM = 35.0
+SYN_MARKERS = {0: (564, 260), 1: (1333, 260), 2: (1333, 840), 3: (564, 840)}   # id: centre (TL, TR, BR, BL)
+SYN_MARKER_SIDE = int(round(3.0 * SYN_PX_PER_CM))        # 105 px: the 30 mm marker
+SYN_MARKER_BORDER = int(round(0.5 * SYN_PX_PER_CM))      # 18 px: the 5 mm white border (sticker 140 px)
 SYN_MARKER_DICT = cv2.aruco.DICT_4X4_50
 # camera-move targets at 100% (the user's list 2026-12-13, starting values, NOT VERIFIED)
 CAMERA_TARGETS = {
@@ -352,14 +355,17 @@ CAMERA_TARGETS = {
 CAMERA_HFOV_DEG = 70.0          # ASSUMED laptop camera field of view (NOT VERIFIED), same as rectify's default
 
 
-def draw_markers(img, side=SYN_MARKER_SIDE, centres=None):
-    """Paste the 4 SYNTHETIC markers (white border + marker) onto a copy of a 1920x1080-geometry picture."""
+def draw_markers(img, side=SYN_MARKER_SIDE, centres=None, ids=(0, 1, 2, 3)):
+    """Paste the SYNTHETIC stickers (5 mm white border + 30 mm marker) onto a copy of a 1920x1080-geometry picture.
+    ids = which stickers are on the machine (all 4 normally)."""
     out = img.copy()
     d = cv2.aruco.getPredefinedDictionary(SYN_MARKER_DICT)
     sx, sy = img.shape[1] / 1920.0, img.shape[0] / 1080.0
     s = int(round(side * sx))
-    pad = max(2, s // 6)
+    pad = max(2, int(round(SYN_MARKER_BORDER * sx * side / SYN_MARKER_SIDE)))
     for mid, (cx, cy) in (centres or SYN_MARKERS).items():
+        if mid not in ids:
+            continue
         x0, y0 = int(round(cx * sx - s / 2)), int(round(cy * sy - s / 2))
         out[y0 - pad:y0 + s + pad, x0 - pad:x0 + s + pad] = 255
         out[y0:y0 + s, x0:x0 + s] = cv2.cvtColor(cv2.aruco.generateImageMarker(d, mid, s), cv2.COLOR_GRAY2BGR)
@@ -370,7 +376,7 @@ def cover_marker(img, mid, colour=(150, 160, 170)):
     """Cover one SYNTHETIC marker (a hand / a cable in front of it)."""
     out = img.copy()
     cx, cy = SYN_MARKERS[mid]
-    r = SYN_MARKER_SIDE
+    r = SYN_MARKER_SIDE / 2.0 + SYN_MARKER_BORDER + 4       # the whole sticker
     out[int(cy - r):int(cy + r), int(cx - r):int(cx + r)] = colour
     return out
 
@@ -415,7 +421,7 @@ def camera_move_h(move, size=(1920, 1080), keep_inside=None, hfov=CAMERA_HFOV_DE
 def marker_and_panel_points(cfg=None):
     """Reference points that must stay in view: the SYNTHETIC markers (with border) and the panel + ROI below."""
     pts = []
-    r = SYN_MARKER_SIDE * 0.75
+    r = SYN_MARKER_SIDE / 2.0 + SYN_MARKER_BORDER
     for cx, cy in SYN_MARKERS.values():
         pts += [(cx - r, cy - r), (cx + r, cy - r), (cx + r, cy + r), (cx - r, cy + r)]
     if cfg is not None:

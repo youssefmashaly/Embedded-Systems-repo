@@ -1,18 +1,17 @@
 r"""
-make_markers.py - the printable A4 sheets with the 4 ArUco markers for the moving camera (vision/rectify.py).
+make_markers.py - the printable A4 sheet with the 4 ArUco marker STICKERS for the moving camera (vision/rectify.py).
 
 Run (from pair-c-web-vision-main, venv active):
-    python vision\make_markers.py                 # BOTH sheets: 30 mm and 40 mm markers
-    python vision\make_markers.py --size-mm 40    # only one size
+    python vision\make_markers.py
 
-Output: vision\markers\aruco_markers_30mm_A4.png and aruco_markers_40mm_A4.png (A4 at 300 dpi).
+Output: vision\markers\aruco_markers_A4.png (A4 at 300 dpi).
+Sticker = 40 x 40 mm: a 30 mm marker + a 5 mm white border (Ahmed, 2026-12-13: 4 x 4 cm stickers fit in each
+5 cm outer column; docs/MACHINE_MEASUREMENTS.md). The dashed cut line IS the sticker edge: cut exactly on it.
 Print at 100% / "Actual size" (NOT "Fit to page"), then measure the 10 cm line on the paper.
-Choose the size on the machine: the marker + its white border must fit on the front of the outer channel.
 
-Where the markers go (as the CAMERA sees the machine; matte paper, flat, same plane as the cards):
-    left outer channel:  TL = ID 0 (high)   BL = ID 3 (low)
-    right outer channel: TR = ID 1 (high)   BR = ID 2 (low)
-Cut along the dashed line: the white border (one marker cell wide) MUST stay on the marker.
+Where the stickers go (as the CAMERA sees the machine; matte paper, flat, same plane as the cards):
+    left outer column:  TL = ID 0 (top)    BL = ID 3 (bottom)
+    right outer column: TR = ID 1 (top)    BR = ID 2 (bottom)   (the carriage may hide these near HOME)
 """
 import argparse
 import struct
@@ -26,9 +25,10 @@ import numpy as np
 ARUCO_DICT = cv2.aruco.DICT_4X4_50          # small 4x4 markers: big black cells, easy to see
 CORNER_IDS = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
 SHORT = {"top-left": "TL", "top-right": "TR", "bottom-right": "BR", "bottom-left": "BL"}
-WHERE = {"top-left": "left channel, high", "top-right": "right channel, high",
-         "bottom-right": "right channel, low", "bottom-left": "left channel, low"}
-SIZES_MM = (30, 40)
+WHERE = {"top-left": "left column, top", "top-right": "right column, top",
+         "bottom-right": "right column, bottom", "bottom-left": "left column, bottom"}
+MARKER_MM = 30.0           # black marker
+BORDER_MM = 5.0            # white border around it: sticker = 40 x 40 mm
 DPI = 300
 A4_MM = (210, 297)
 OUT_DIR = Path(__file__).resolve().parent / "markers"
@@ -44,23 +44,24 @@ def marker_image(marker_id, side_px):
     return cv2.aruco.generateImageMarker(d, marker_id, side_px)
 
 
-def sheet_path(size_mm):
-    return OUT_DIR / ("aruco_markers_%dmm_A4.png" % round(size_mm))
+SHEET = OUT_DIR / "aruco_markers_A4.png"
 
 
-def make_sheet(size_mm=40.0):
-    """Return the A4 sheet as a grayscale numpy image: 4 markers (2 x 2, as on the machine), big labels."""
+def make_sheet(marker_mm=MARKER_MM, border_mm=BORDER_MM):
+    """Return the A4 sheet as a grayscale numpy image: 4 stickers (2 x 2, as on the machine), big labels.
+    Each sticker = marker_mm marker + border_mm white border; the dashed cut line is the sticker edge."""
     W, H = mm(A4_MM[0]), mm(A4_MM[1])
     page = np.full((H, W), 255, np.uint8)
-    side = mm(size_mm)
-    pad = max(mm(4), side // 6)                 # white border = one marker cell (6 cells across with the border)
+    side = mm(marker_mm)
+    pad = mm(border_mm)
+    size_mm = marker_mm + 2 * border_mm
     font = cv2.FONT_HERSHEY_SIMPLEX
 
-    cv2.putText(page, "Pair C - ArUco markers for the moving camera (DICT_4X4_50), %g mm" % size_mm,
-                (mm(12), mm(14)), font, 1.25, 0, 3)
-    cv2.putText(page, "Print at 100% / Actual size. Cut on the dashed line: keep the white border.",
+    cv2.putText(page, "Pair C - ArUco stickers (DICT_4X4_50): %g x %g mm = %g mm marker + %g mm white border"
+                % (size_mm, size_mm, marker_mm, border_mm), (mm(12), mm(14)), font, 1.1, 0, 3)
+    cv2.putText(page, "Print at 100% / Actual size. Cut EXACTLY on the dashed line (it is the sticker edge).",
                 (mm(12), mm(22)), font, 0.9, 0, 2)
-    cv2.putText(page, "Glue flat, same plane as the cards, on the FRONT of the two outer channels.",
+    cv2.putText(page, "Glue flat, same plane as the cards, on the FRONT of the two outer (unused) columns.",
                 (mm(12), mm(29)), font, 0.9, 0, 2)
 
     order = [("top-left", 0, 0), ("top-right", 1, 0), ("bottom-left", 0, 1), ("bottom-right", 1, 1)]
@@ -109,26 +110,18 @@ def png_with_dpi(img, dpi):
     return data[:end_ihdr] + chunk + data[end_ihdr:]
 
 
-def write_sheet(size_mm):
+def write_sheet():
     OUT_DIR.mkdir(exist_ok=True)
-    out = sheet_path(size_mm)
-    out.write_bytes(png_with_dpi(make_sheet(size_mm), DPI))
-    return out
+    SHEET.write_bytes(png_with_dpi(make_sheet(), DPI))
+    return SHEET
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Make the printable ArUco marker sheets (30 mm and 40 mm).")
-    ap.add_argument("--size-mm", type=float, default=None, help="only this size (10-45 mm); default: 30 and 40")
-    args = ap.parse_args(argv)
-    sizes = SIZES_MM if args.size_mm is None else (args.size_mm,)
-    for s in sizes:
-        if not 10 <= s <= 45:
-            print("ERROR: choose a size between 10 and 45 mm.")
-            return 1
-    for s in sizes:
-        print("Saved %s" % write_sheet(s))
-    print("Print at 100% / Actual size, check the 10 cm line, cut on the dashed line (keep the white border).")
-    print("Left outer channel: TL (ID 0) high, BL (ID 3) low. Right outer channel: TR (ID 1) high, BR (ID 2) low.")
+    argparse.ArgumentParser(description="Make the printable ArUco sticker sheet (40 mm stickers, 30 mm markers)."
+                            ).parse_args(argv)
+    print("Saved %s" % write_sheet())
+    print("Print at 100% / Actual size, check the 10 cm line, cut exactly on the dashed line (40 x 40 mm).")
+    print("Left outer column: TL (ID 0) top, BL (ID 3) bottom. Right outer column: TR (ID 1) top, BR (ID 2) bottom.")
     return 0
 
 

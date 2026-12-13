@@ -167,6 +167,10 @@ def _plain(obj):
 def decide_attempt(frames, cfg, ref, th, label, profile=None):
     """One attempt on a list of pictures. Returns (result dict, retry?)."""
     out, retry = _decide_attempt(frames, cfg, ref, th, label, profile)
+    deg = ((out.get("analysis") or {}).get("rectify") or {}).get("degraded")
+    if deg:   # one marker missing (e.g. hidden by the carriage): the answer says so
+        out["degraded"] = deg
+        out["reason"] = "%s [DEGRADED: %s]" % (out["reason"], deg)
     return _plain(out), retry
 
 

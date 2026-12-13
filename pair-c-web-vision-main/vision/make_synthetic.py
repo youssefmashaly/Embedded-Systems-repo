@@ -23,7 +23,9 @@ Groups and expected results (the contract):
                 camera factor (pitch, yaw, roll, distance, position) at 50% / 100% -> valid, at 150% -> valid or
                 error; all camera factors together (+ lighting at 50%) at 50% / 100% -> valid, 150% -> valid or
                 error. Wrong puzzles under the combined moves: 100% -> invalid with the exact cells, 150% -> not
-                valid. Marker covered, camera far too far / too oblique, blurry -> error.
+                valid. ONE marker hidden (each of the 4; TR / BR as if the carriage covers them): valid / invalid as
+                usual and the answer says DEGRADED. Two markers hidden, camera far too far / too oblique, blurry ->
+                error.
 """
 import argparse
 import json
@@ -137,11 +139,25 @@ def cam_plan():
                       ("combined", 1.0, 1, mix), 0.5, None, how + ", all camera moves at 100%% (pattern %d)" % mix))
         items.append(("synthetic_camera_outside_%s_all-moves-150" % short, "camera", "not_valid", cells, arr,
                       ("combined", 1.5, 1, mix), 0.5, None, how + ", all camera moves at 150%% (pattern %d)" % mix))
+    for mid, name in ((0, "TL"), (1, "TR"), (2, "BR"), (3, "BL")):
+        by = "hidden by the carriage" if mid in (1, 2) else "missing / covered"
+        items.append(("synthetic_camera_valid_hidden-%s" % name, "camera", "valid", [], Y.correct(), None, None,
+                      "hide%d" % mid, "correct puzzle, marker %s %s, camera not moved -> DEGRADED" % (name, by)))
+        items.append(("synthetic_camera_valid_hidden-%s_all-moves-100" % name, "camera", "valid", [], Y.correct(),
+                      ("combined", 1.0, 1, 1 + mid % 3), None, "hide%d" % mid,
+                      "correct puzzle, marker %s %s, all camera moves at 100%% (pattern %d) -> DEGRADED"
+                      % (name, by, 1 + mid % 3)))
     items += [
-        ("synthetic_camera_error_marker-TL-covered", "camera", "error", [], Y.correct(), None, None, "cover0",
-         "correct puzzle, marker TL covered"),
-        ("synthetic_camera_error_markers-TR-BR-covered", "camera", "error", [], Y.correct(), None, None, "cover12",
-         "correct puzzle, markers TR and BR covered"),
+        ("synthetic_camera_invalid_swap-in-column_2-5_hidden-BR_all-moves-100", "camera", "invalid", [2, 5],
+         Y.swap(2, 5), ("combined", 1.0, 1, 1), None, "hide2",
+         "cells 2 and 5 swapped, marker BR hidden by the carriage, all camera moves at 100% -> DEGRADED"),
+        ("synthetic_camera_invalid_rot180_9_hidden-TR_all-moves-100", "camera", "invalid", [9],
+         Y.turned(9, 180), ("combined", 1.0, 1, 2), None, "hide1",
+         "cell 9 turned 180 degrees, marker TR hidden by the carriage, all camera moves at 100% -> DEGRADED"),
+        ("synthetic_camera_error_markers-TR-BR-hidden", "camera", "error", [], Y.correct(), None, None, "hide12",
+         "correct puzzle, markers TR and BR hidden by the carriage (2 missing)"),
+        ("synthetic_camera_error_markers-TL-BL-covered", "camera", "error", [], Y.correct(), None, None, "hide03",
+         "correct puzzle, markers TL and BL covered (2 missing)"),
         ("synthetic_camera_error_far", "camera", "error", [], Y.correct(), ("distance_frac", 4.0, 1, 1), None, None,
          "correct puzzle, camera twice as far (markers about 45 px)"),
         ("synthetic_camera_error_oblique", "camera", "error", [], Y.correct(), ("pitch_deg", 3.0, 1, 1), None, None,
@@ -155,10 +171,11 @@ def cam_plan():
 def _cam_picture(scene, cfg, arr, move, light, post):
     pic = Y.render(scene, arr, Y.camera_lighting(light, move[3]) if light else None, seed=move[3] if move else 0)
     pic = Y.draw_markers(pic)
-    if post == "cover0":
-        pic = Y.cover_marker(pic, 0)
-    elif post == "cover12":
-        pic = Y.cover_marker(Y.cover_marker(pic, 1), 2)
+    if post and post.startswith("hide"):
+        for ch in post[4:]:
+            mid = int(ch)
+            # TR / BR: the carriage (dark) parked over the right column; TL / BL: sticker covered (plywood colour)
+            pic = Y.cover_marker(pic, mid, (45, 45, 50) if mid in (1, 2) else (150, 160, 170))
     if move:
         pic = Y.apply_camera_move(pic, Y.camera_move(*move), cfg)
     if post == "blur":
@@ -211,6 +228,7 @@ def make_all(source=SOURCE, out_dir=OUT, cfg=None):
         cv2.imwrite(str(out_dir / (name + ".jpg")), pic, [cv2.IMWRITE_JPEG_QUALITY, 95])
         manifest["images"].append({"file": name + ".jpg", "group": group, "expected": expected,
                                    "wrong_cells": cells, "how": how, "markers": True,
+                                   "note": "DEGRADED" if "DEGRADED" in how else None,
                                    "camera_move": {k: v for k, v in Y.camera_move(*move).items()
                                                    if not k.startswith("_")} if move else None})
     text = json.dumps(manifest, indent=2) + "\n"
@@ -226,6 +244,8 @@ def judge(item, out):
     """PASS if the validator answer meets the contract for this picture."""
     got = out["result"]
     exp = item["expected"]
+    if item.get("note") and item["note"] not in (out.get("reason") or ""):
+        return False                            # e.g. a hidden marker must be reported as DEGRADED
     if exp == "invalid":
         return got == "invalid" and sorted(out.get("wrong_cells") or []) == sorted(item["wrong_cells"])
     if exp == "not_valid":
@@ -260,7 +280,8 @@ def table(rows):
     lines = ["| image | expected | got | wrong cells (expected -> got) | result |", "|---|---|---|---|---|"]
     for r in rows:
         lines.append("| %s | %s | %s | %s -> %s | %s |" % (
-            r["file"][len("synthetic_"):-4], r["expected"], r["got"],
+            r["file"][len("synthetic_"):-4], r["expected"],
+            r["got"] + (" (degraded)" if "DEGRADED" in (r.get("reason") or "") else ""),
             ",".join(map(str, r["expected_cells"])) or "-", ",".join(map(str, r["got_cells"])) or "-",
             "PASS" if r["pass"] else "**FAIL** (%s)" % r["reason"][:90]))
     n = sum(r["pass"] for r in rows)

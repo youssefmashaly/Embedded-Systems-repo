@@ -9,8 +9,10 @@ warp the picture to the reference size (1920x1080) -> the EXISTING pipeline runs
 tiles, thresholds) exactly as on the reference.
 
 Gates (vision_config.json -> rectify -> gates; starting values, NOT VERIFIED). Each failure is an error with a reason:
-    hard:  all 4 markers found | markers big enough (camera too far) | small residual after the fit (markers on one
-           plane) | panel fully in view | warp does not enlarge too much (resolution) | picture sharp enough (blur)
+    hard:  at least 3 of the 4 markers found (exactly 3 = DEGRADED: the fit uses those 3 and the answer says which
+           one was missing, e.g. TR / BR hidden by the carriage near HOME; 2 or fewer = error naming them) |
+           markers big enough in the raw picture (>= 60 px: camera too far) | small residual after the fit (markers
+           on one plane) | panel fully in view | warp does not enlarge too much (resolution) | sharp enough (blur)
     wide:  camera angle (pitch / yaw / roll) and distance, estimated from the homography with an ASSUMED 70 degree
            horizontal field of view (NOT VERIFIED: the real laptop camera was not measured)
     3 frames: the median marker corners are used; if a corner moves more than max_frame_motion_px between the
@@ -87,9 +89,16 @@ def marker_side(quad):
     return float(np.mean([np.linalg.norm(quad[i] - quad[(i + 1) % 4]) for i in range(4)]))
 
 
+def missing_names(found):
+    return ["%s (ID %d)" % (NAMES[i], i) for i in range(4) if i not in found]
+
+
 def missing_reason(found):
-    miss = ["%s (ID %d)" % (NAMES[i], i) for i in range(4) if i not in found]
-    return "markers not found: %s" % ", ".join(miss) if miss else None
+    """Error text if too few markers for a fit (2 or fewer), else None (4 = normal, 3 = degraded)."""
+    miss = missing_names(found)
+    if len([i for i in range(4) if i in found]) >= 3:
+        return None
+    return "markers not found: %s (at least 3 of the 4 are needed)" % ", ".join(miss)
 
 
 # ------------------------------------------------------------------ geometry
@@ -155,17 +164,20 @@ def homography(found, cfg, frame_size):
     """Check the gates that need only the marker corners. Returns (H frame->reference, info) or raises."""
     rc, g = settings(cfg)
     ref, ref_size = reference_corners(rc)
-    info = {"markers": sorted(found)}
+    use = [i for i in range(4) if i in found]
+    info = {"markers": use}
     why = missing_reason(found)
     if why:
         raise RectifyError(why, info)
-    sides = {NAMES[i]: round(marker_side(found[i]), 1) for i in range(4)}
+    if len(use) == 3:
+        info["degraded"] = "%s missing: straightened from the other 3 markers" % missing_names(found)[0]
+    sides = {NAMES[i]: round(marker_side(found[i]), 1) for i in use}
     info["marker_side_px"] = sides
     if min(sides.values()) < g["min_marker_side_px"]:
         raise RectifyError("camera too far: markers too small (smallest %.0f px < %.0f px)"
                            % (min(sides.values()), g["min_marker_side_px"]), info)
-    src = np.concatenate([found[i] for i in range(4)])
-    dst = np.concatenate([ref[i] for i in range(4)])
+    src = np.concatenate([found[i] for i in use])
+    dst = np.concatenate([ref[i] for i in use])
     H, _ = cv2.findHomography(src, dst, 0)
     if H is None:
         raise RectifyError("markers do not give a usable straightening (homography failed)", info)
@@ -264,8 +276,12 @@ def rectify_frames(frames, cfg, profile=None, need=1):
     sizes = {(f.shape[1], f.shape[0]) for f, _ in good}
     if len(sizes) > 1:
         raise RectifyError("pictures of different sizes in one attempt", info)
-    med = {i: np.median(np.stack([fd[i] for _, fd in good]), axis=0).astype(np.float32) for i in range(4)}
-    motion = max(float(np.max(np.linalg.norm(fd[i] - med[i], axis=1))) for _, fd in good for i in range(4))
+    common = [i for i in range(4) if all(i in fd for _, fd in good)]      # markers seen in EVERY picture
+    if len(common) < 3:
+        raise RectifyError("markers not found: %s (not seen in every picture; at least 3 of the 4 are needed)"
+                           % ", ".join(missing_names({i: None for i in common})), info)
+    med = {i: np.median(np.stack([fd[i] for _, fd in good]), axis=0).astype(np.float32) for i in common}
+    motion = max(float(np.max(np.linalg.norm(fd[i] - med[i], axis=1))) for _, fd in good for i in common)
     info["corner_motion_px"] = round(motion, 2)
     if motion > g["max_frame_motion_px"]:
         raise RectifyError("camera moving: marker corners moved %.1f px between pictures (> %.1f)"
@@ -288,6 +304,23 @@ def rectify_frames(frames, cfg, profile=None, need=1):
 
 
 # ------------------------------------------------------------------ reference
+def marker_size_check(found, cfg):
+    """Sanity check with Ahmed's measurements (docs/MACHINE_MEASUREMENTS.md): on the reference photo a 30 mm marker
+    must be about marker_cm x reference_px_per_cm pixels (+-20%). Returns an error text or None."""
+    m = cfg.get("machine") or {}
+    ppc, cm = m.get("reference_px_per_cm"), m.get("marker_cm")
+    if not ppc or not cm:
+        return None
+    want = ppc * cm
+    sides = [marker_side(q) for q in found.values()]
+    bad = [s for s in sides if abs(s / want - 1.0) > 0.20]
+    if bad:
+        return ("markers measure %s px on the reference photo, expected about %.0f px (%.1f cm x %.1f px/cm, +-20%%): "
+                "printed at the wrong size (print at 100%%) or wrong photo?" % (
+                    ", ".join("%.0f" % s for s in sides), want, cm, ppc))
+    return None
+
+
 def store_reference(image_path, config_path=CONFIG_PATH, synthetic=False):
     img = cv2.imread(str(image_path))
     if img is None:
@@ -295,9 +328,12 @@ def store_reference(image_path, config_path=CONFIG_PATH, synthetic=False):
     cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))
     rc = cfg.setdefault("rectify", {})
     found = detect(img, rc)
-    why = missing_reason(found)
-    if why:
-        raise SystemExit("ERROR: %s in %s" % (why, image_path))
+    miss = missing_names(found)
+    if miss:
+        raise SystemExit("ERROR: the reference photo must show all 4 markers; not found: %s" % ", ".join(miss))
+    sanity = marker_size_check(found, cfg)
+    if sanity:
+        raise SystemExit("ERROR: %s" % sanity)
     try:
         rel = str(Path(image_path).resolve().relative_to(VISION_DIR)).replace("\\", "/")
     except ValueError:
@@ -318,7 +354,8 @@ def status_text(img, cfg):
     try:
         out, info = check_one(img, cfg)
         p = info.get("pose", {})
-        return True, ("OK  pitch %+.0f yaw %+.0f roll %+.0f  distance x%.2f  smallest marker %.0f px  residual %.1f px"
+        head = "OK (DEGRADED: %s)" % info["degraded"] if info.get("degraded") else "OK"
+        return True, (head + "  pitch %+.0f yaw %+.0f roll %+.0f  distance x%.2f  smallest marker %.0f px  residual %.1f px"
                       % (p.get("pitch_deg", 0), p.get("yaw_deg", 0), p.get("roll_deg", 0), p.get("distance_ratio", 0),
                          min(info["marker_side_px"].values()), info["residual_px"])), out, info
     except RectifyError as e:

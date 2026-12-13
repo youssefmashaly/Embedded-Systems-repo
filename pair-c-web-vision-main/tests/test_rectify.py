@@ -43,13 +43,30 @@ def moved(img, **move):
 
 
 # ------------------------------------------------------------------ marker sheets
-def test_both_marker_sheets_have_the_four_markers():
-    for size in (30, 40):
-        sheet = MM.make_sheet(size)
-        found = R.detect(cv2.resize(sheet, None, fx=0.4, fy=0.4))
-        assert sorted(found) == [0, 1, 2, 3]
-    assert MM.sheet_path(30).name == "aruco_markers_30mm_A4.png"
-    assert MM.sheet_path(40).name == "aruco_markers_40mm_A4.png"
+def test_sticker_sheet_is_30mm_markers_with_5mm_border():
+    """Ahmed 2026-12-13: 4 x 4 cm stickers = 30 mm marker + 5 mm white border."""
+    sheet = MM.make_sheet()
+    found = R.detect(sheet)
+    assert sorted(found) == [0, 1, 2, 3]
+    for q in found.values():
+        assert abs(R.marker_side(q) / 300 * 25.4 - 30.0) < 0.5            # 300 dpi -> mm
+    assert MM.MARKER_MM + 2 * MM.BORDER_MM == 40.0
+    assert MM.SHEET.name == "aruco_markers_A4.png"
+
+
+def test_machine_measurements_are_stored_and_fit_the_reference():
+    """Ahmed's numbers (not measured by Pair C) vs the reference photo: the card size in cm at 35 px/cm is within 10%."""
+    cfg = S.load_config()
+    m = cfg["machine"]
+    assert m["card_cm"] == [4.0, 7.0] and m["sticker_cm"] == 4.0 and m["marker_cm"] == 3.0
+    assert "Ahmed" in m["_note"] and "not measured" in m["_note"]
+    reg = cfg["regions"]["camera"]
+    c = np.float32(reg["panel_corners_px"])
+    wr = (np.linalg.norm(c[1] - c[0]) + np.linalg.norm(c[2] - c[3])) / 2
+    hr = (np.linalg.norm(c[3] - c[0]) + np.linalg.norm(c[2] - c[1])) / 2
+    w_cm = reg["piece_width_u"] * wr / m["reference_px_per_cm"]
+    h_cm = reg["card_h_u"] * hr / m["reference_px_per_cm"]
+    assert abs(w_cm / 4.0 - 1) < 0.10 and abs(h_cm / 7.0 - 1) < 0.10
 
 
 def test_flag_is_off_and_reference_is_labelled_synthetic():
@@ -79,10 +96,36 @@ def test_pose_is_estimated_from_the_markers(marked):
 
 
 @needs_inputs
-def test_missing_marker_is_named(marked):
+@pytest.mark.parametrize("mid,name", [(0, "TL"), (1, "TR"), (2, "BR"), (3, "BL")])
+def test_one_hidden_marker_is_degraded_and_named(marked, mid, name):
     img, _ = marked
-    with pytest.raises(R.RectifyError, match=r"markers not found: TL \(ID 0\)"):
-        R.check_one(Y.cover_marker(img, 0), cfg_on())
+    _, info = R.check_one(Y.cover_marker(img, mid, (45, 45, 50)), cfg_on())
+    assert info["degraded"].startswith("%s (ID %d) missing" % (name, mid))
+    assert info["residual_px"] < 1.0 and len(info["markers"]) == 3
+
+
+@needs_inputs
+def test_two_hidden_markers_are_an_error_naming_them(marked):
+    img, _ = marked
+    with pytest.raises(R.RectifyError, match=r"markers not found: TR \(ID 1\), BR \(ID 2\)"):
+        R.check_one(Y.cover_marker(Y.cover_marker(img, 1), 2), cfg_on())
+
+
+@needs_inputs
+def test_hidden_marker_answer_says_degraded(marked):
+    img, _ = marked
+    out = PV.validate_frames([Y.cover_marker(img, 2, (45, 45, 50))], cfg_on(), "camera")
+    assert out["result"] == "valid" and "DEGRADED: BR (ID 2) missing" in out["reason"] and out["degraded"]
+
+
+def test_store_reference_refuses_markers_of_the_wrong_size(tmp_path):
+    cfg_path = tmp_path / "cfg.json"
+    cfg_path.write_text(json.dumps({"rectify": {}, "machine": {"reference_px_per_cm": 35.0, "marker_cm": 3.0}}),
+                        encoding="utf-8")
+    pic = tmp_path / "ref.png"
+    cv2.imwrite(str(pic), Y.draw_markers(np.full((1080, 1920, 3), 160, np.uint8), side=70))   # 2 cm, not 3 cm
+    with pytest.raises(SystemExit, match="wrong size"):
+        R.store_reference(pic, cfg_path)
 
 
 @needs_inputs
@@ -103,14 +146,20 @@ def test_bent_or_misread_marker_gives_residual_error(marked):
 
 
 @needs_inputs
-def test_marker_moved_as_a_whole_is_NOT_caught_by_the_residual(marked):
-    """Known limit (documented): 4 markers fit a homography almost exactly, so a marker re-glued elsewhere after the
-    reference photo passes the residual gate. Fix on the machine: re-run --store-reference after re-gluing."""
-    img, _ = marked
-    centres = dict(Y.SYN_MARKERS)
-    centres[2] = (centres[2][0] + 25, centres[2][1] - 20)
-    _, info = R.check_one(Y.draw_markers(cv2.imread(str(PHOTO)), centres=centres), cfg_on())
-    assert info["residual_px"] < 3.0
+def test_marker_moved_as_a_whole_is_caught_only_when_far(marked):
+    """Known limit (documented): a sticker re-glued up to about 25 px (0.7 cm) away from its reference place still
+    fits the homography (residual < 3 px); about 32 px (0.9 cm) or more is caught. Re-run --store-reference after
+    re-gluing any sticker."""
+    photo = cv2.imread(str(PHOTO))
+
+    def moved_marker(d):
+        centres = dict(Y.SYN_MARKERS)
+        centres[2] = (centres[2][0] + 0.8 * d, centres[2][1] - 0.6 * d)
+        return R.detect(Y.draw_markers(photo, centres=centres))
+    _, info = R.homography(moved_marker(20), cfg_on(), (1920, 1080))
+    assert info["residual_px"] < 3.0                                       # NOT caught
+    with pytest.raises(R.RectifyError, match="one flat plane"):
+        R.homography(moved_marker(35), cfg_on(), (1920, 1080))             # caught
 
 
 @needs_inputs
@@ -171,8 +220,11 @@ def test_moved_wrong_puzzle_stays_invalid(marked):
 
 @needs_inputs
 def test_flag_off_uses_the_clicked_region_and_markers_do_not_disturb_it(marked):
+    """The 4 cm stickers reach about 12 px into the straightened canvas (0.5 cm gap to the panel, 30 px margin)."""
     img, _ = marked
     cfg = S.load_config()
+    s = S.segment(img, cfg, "camera")
+    assert all(abs(c["piece_count_estimate"] - 3.0) <= 0.05 for c in s["columns"])
     assert PV.validate_frames([img], cfg, "camera")["result"] == "valid"
 
 

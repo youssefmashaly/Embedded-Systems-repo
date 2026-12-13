@@ -139,8 +139,9 @@ All results below are SYNTHETIC (computer-made from the reference photo): NOT VE
 ## 9. Moving camera (2026-12-13) - NOT VERIFIED
 
 The demo laptop's camera is NOT fixed: it is put in front of the machine each time (higher, lower, closer,
-farther). 4 printed ArUco markers on the front of the two outer channels (TL = ID 0 and BL = ID 3 on the left,
-TR = ID 1 and BR = ID 2 on the right; sheets `vision/markers/aruco_markers_30mm_A4.png` / `_40mm_A4.png`) let
+farther). 4 printed ArUco stickers on the front of the two outer columns (TL = ID 0 and BL = ID 3 on the left,
+TR = ID 1 and BR = ID 2 on the right; each sticker 40 x 40 mm = 30 mm marker + 5 mm white border, sheet
+`vision/markers/aruco_markers_A4.png`; sizes from Ahmed, see `docs/MACHINE_MEASUREMENTS.md`) let
 `vision/rectify.py` warp every camera picture back to the reference geometry (1920x1080). Then the unchanged pipeline
 runs (profile `camera`, tiles, thresholds). Switch: `vision_config.json` -> `rectify` -> `enabled` (OFF today).
 Ahmed's exact-size rule is checked on the RAW camera picture, and his guard (`verified` must be true) is unchanged.
@@ -160,8 +161,8 @@ Ahmed's exact-size rule is checked on the RAW camera picture, and his guard (`ve
 
 | Gate | Value | Kind |
 |---|---|---|
-| all 4 markers found | - | hard ("markers not found: TL (ID 0)") |
-| smallest marker side | >= 60 px | hard ("camera too far: markers too small") |
+| at least 3 of the 4 markers found | 4 = normal; exactly 3 = DEGRADED (fit from those 3, the answer names the missing one, e.g. TR / BR hidden by the carriage near HOME) | hard (2 or fewer: "markers not found: TR (ID 1), BR (ID 2)") |
+| smallest marker side in the RAW picture | >= 60 px (a 30 mm marker is about 105 px on the reference at 35 px/cm) | hard ("camera too far: markers too small") |
 | residual of the 16 marker corners after the fit | <= 3 px | hard (bent or misread marker) |
 | panel + ROI inside the picture | 5 px margin | hard ("panel not fully in view") |
 | enlargement by the straightening | <= x1.7 | hard ("camera too far: picture too small") |
@@ -170,31 +171,41 @@ Ahmed's exact-size rule is checked on the RAW camera picture, and his guard (`ve
 | distance | x0.6 - x1.6 | wide |
 | marker corners over the 3 frames | move <= 3 px | median corners used; more = "camera moving" -> retry, error after the retries |
 
-**Results (SYNTHETIC: markers DRAWN on the reference photo, camera moves = pinhole model with the ASSUMED field of
-view; run by Claude, NOT evidence for the real machine):** `tests/test_vision_acceptance.py` now also runs 57
-moving-camera pictures (group `camera`, checked with the markers ON): 146 of 146 pictures meet the contract.
+**Results (SYNTHETIC: stickers DRAWN on the reference photo at the real size from Ahmed's measurements, camera
+moves = pinhole model with the ASSUMED field of view; run by Claude, NOT evidence for the real machine):**
+`tests/test_vision_acceptance.py` also runs the moving-camera pictures (group `camera`, checked with the markers ON);
+the totals are in docs/PROMPT_LOG.md row 42.
 - Correct puzzle: each move at 50% and 100% in both directions -> `valid`; all moves together (+ light at 50%) at
   50% and 100% (3 sign patterns) -> `valid`; 150% -> `valid` or `error`.
 - Wrong puzzles (swap 2-5, swap 1-9, rot180 9, blank 5, foreign 3, swap 3-7) under all moves at 100% -> `invalid`
   with the exact cells; at 150% -> never `valid`.
-- Marker covered (TL; TR + BR), camera twice as far, 45 degrees from above, blurry -> `error`.
+- ONE marker hidden (each of TL, TR, BR, BL; TR / BR as if the carriage covers them), camera still or all moves at
+  100% -> `valid` and the answer says DEGRADED; a wrong puzzle with TR or BR hidden -> `invalid` with the exact cells,
+  DEGRADED. Two markers hidden (TR + BR, TL + BL) -> `error` naming them.
+- Camera twice as far, 45 degrees from above, blurry -> `error`.
 - The angle estimate matches the synthetic move within 1.5 degrees (same camera model: this checks the maths only).
 
 **Findings and limits:**
 - With the reference framing (panel about 70% of the picture height) the camera can come at most about 20% closer
   while it is also turned or rolled; 25% closer works only straight on. The combined tests cap "closer" at 20%.
-- At the target corner (25% farther + 15 degrees pitch) the far edge is enlarged x1.56 and the smallest synthetic
-  marker is 62 px (gate 60). SYNTHETIC matching still answered correctly up to x2.45, but a computer warp has no
-  real sensor noise or focus loss, so the gate stays at x1.7. Print the 40 mm markers if they fit: more margin.
-- The residual gate catches a bent or misread marker, NOT a marker moved as a whole after the reference photo (4
-  markers fit a homography almost exactly): re-run `--store-reference` whenever a marker is re-glued.
+- At the target corner (25% farther + 15 degrees pitch) the far edge is enlarged x1.56. SYNTHETIC matching still
+  answered correctly up to x2.45, but a computer warp has no real sensor noise or focus loss, so the gate stays at
+  x1.7. With the real 30 mm marker (about 105 px on the reference) the smallest marker there is about 72 px (gate 60).
+- A 4 cm sticker centred on a 5 cm column leaves about 0.5 cm (17 px) to the cards, and the straightened canvas
+  reaches 30 px past the panel: the white border enters the canvas by about 12 px. Checked: counts and answer
+  unchanged (3.00 / 2.99 / 2.98, `valid`). Do not glue the stickers closer to the cards than that.
+- The carriage may hide TR / BR near HOME: the check then runs DEGRADED from 3 markers (the left column is safer).
+- The residual gate catches a bent or misread marker. A sticker re-glued elsewhere after the reference photo is
+  caught only if it moved about 0.9 cm (32 px) or more; up to about 0.7 cm (25 px) it is NOT caught and the picture
+  is straightened slightly wrong. Re-run `--store-reference` whenever a sticker is re-glued.
 - Same plane: the cards stand a few mm behind the acrylic front; markers glued on the front give a small shift when
   the camera is at an angle. Glue them as close to the cards' plane as possible; check on the machine.
 - The older single-factor generator scales gamma as level x 1.4 (its 50% gamma = 0.7, as strong as 100%): those
   tests are harder than intended, not easier. The moving-camera light uses 1.4 ^ level.
 
 **Rebuild plan when the real markers are on the machine:**
-1. Glue the markers (30 or 40 mm, whichever fits the outer channels with the white border), flat and matte.
+1. Print `vision/markers/aruco_markers_A4.png` at 100%, cut the 40 x 40 mm stickers on the dashed line, glue them
+   flat (one top, one bottom of each 5 cm outer column; matte).
 2. Take a new reference photo of the correct puzzle WITH the markers, laptop camera at 1920x1080, no reflection.
 3. `python vision\rectify.py --store-reference <new photo>` (stores the 4 marker positions; `synthetic` becomes false)
 4. `python vision\pick_regions.py --image <new photo> --profile camera --extend-below 0.02`

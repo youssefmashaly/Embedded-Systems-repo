@@ -77,11 +77,14 @@ The old marker check (`vision/image_validator.py`) is no longer used by the back
 ### Moving camera (4 markers) - NOT VERIFIED
 The demo laptop is put in front of the machine each time. 4 ArUco markers on the front of the two outer channels let
 `vision\rectify.py` straighten every picture back to the reference geometry before the normal check runs.
-- Marker sheets: `python vision\make_markers.py` -> `vision\markers\aruco_markers_30mm_A4.png` and `..._40mm_A4.png`.
-  Print at 100%, check the 10 cm line, keep the white border. Left channel: TL (ID 0) high, BL (ID 3) low. Right
-  channel: TR (ID 1) high, BR (ID 2) low. Flat, matte, same plane as the cards.
+- Sticker sheet: `python vision\make_markers.py` -> `vision\markers\aruco_markers_A4.png`: 40 x 40 mm stickers =
+  30 mm marker + 5 mm white border (sizes from Ahmed: `docs\MACHINE_MEASUREMENTS.md`). Print at 100%, check the 10 cm
+  line, cut exactly on the dashed line. Left outer column: TL (ID 0) top, BL (ID 3) bottom. Right outer column:
+  TR (ID 1) top, BR (ID 2) bottom. Flat, matte, same plane as the cards. If ONE marker is hidden (e.g. the carriage
+  over the right column) the check still runs from 3 markers and says DEGRADED; 2 hidden = error.
 - Before each demo: `python vision\rectify.py --live --camera 0` shows the markers and one status line (OK, or the
-  reason: markers missing, too oblique, too far, markers too small, blurry). Move the laptop until it says OK.
+  reason: markers missing + which, too oblique, too far, markers too small, blurry, or DEGRADED). Move the laptop
+  until it says OK.
 - Switch on: `vision_config.json` -> `rectify` -> `enabled: true` (or `--markers` on `puzzle_validator.py`).
   It is OFF today: the stored marker positions are SYNTHETIC (drawn on the reference photo).
 - Rebuild once the real markers are glued (same plan as in `docs\VISION_SUCCESS_CRITERIA.md` section 9):
