@@ -1,5 +1,19 @@
 # MG996R reset-gate servo on GP14
 
+**Current correction:** The entire procedure below is historical and must not be followed
+on the glued reset gate. GP14 boots with PWM OFF/SIO LOW; an explicit first pulse may
+still move the attached servo abruptly. Use
+[RESET_SERVO_ATTACHED_SAFETY.md](RESET_SERVO_ATTACHED_SAFETY.md). The direct
+`rservo closed/open <us>` commands are refused; automatic Reset remains disabled.
+
+**Measured update:** 1150 us is CLOSED on the attached gate. Decreasing pulse width
+opens DOWN; 1000 us produced only about 20 degrees. The OPEN endpoint and servo variant's
+sub-1000 us support remain unverified. The current **explicit experimental bench build**
+permits RESET-only, manually stepped 600..999 us pulses outside verified servo
+specifications; automatic Reset remains disabled. Follow the attached safety runbook.
+
+**Current evidence:** The team reports that both gate servos physically moved in B15, including the reset gate's successful opening direction. Their final loaded CLOSED/OPEN pulse widths and travel limits still need calibration. See [CURRENT_HARDWARE_RUNBOOK.md](CURRENT_HARDWARE_RUNBOOK.md).
+
 **Confirmed hardware (Ahmed, 2026-12-10):** the MG996R replaces only the SG90 **reset-gate** servo on **GP14**. The SG90
 **drop** servo stays on **GP15**, unchanged. The carriage stays the DC motor on the MD10C (GP16 PWM / GP17 DIR).
 

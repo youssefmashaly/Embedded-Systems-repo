@@ -1,8 +1,16 @@
 /* selftest.c - R4 self-test verdicts (pure; see selftest.h). Reads an input snapshot, writes rows. */
 #include "selftest.h"
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+
+bool st_heap_initialized(size_t free_bytes, size_t successful_allocations)
+{
+    /* heap_4 leaves both at zero until its first pvPortMalloc call. Once it
+     * initializes, free is positive or a successful allocation was recorded. */
+    return free_bytes != 0 || successful_allocations != 0;
+}
 
 const char *st_verdict_name(int v)
 {
@@ -65,7 +73,10 @@ void st_evaluate(const st_input_t *in, st_report_t *out)
         row(out, item, within_budget(f, t) ? ST_PASS : ST_FAIL, "min free %lu of %lu words (%u %%, need >= %u %%)",
             (unsigned long)f, (unsigned long)t, pct, ST_BUDGET_PERCENT);
     }
-    {
+    if (!in->heap_initialized) {
+        row(out, "heap", ST_NOT_VERIFIED, "heap_4 not initialized; no dynamic allocation yet (%lu B reserved)",
+            (unsigned long)in->heap_total);
+    } else {
         unsigned pct = in->heap_total ? (unsigned)((uint64_t)in->heap_min_ever_free * 100u / in->heap_total) : 0u;
         row(out, "heap", within_budget(in->heap_min_ever_free, in->heap_total) ? ST_PASS : ST_FAIL,
             "free %lu, min ever free %lu of %lu B (%u %%, need >= %u %%)", (unsigned long)in->heap_free,
@@ -73,7 +84,6 @@ void st_evaluate(const st_input_t *in, st_report_t *out)
     }
 
     limit_row(out, in, "limit GP18 (right)", in->limit_right_high);
-    limit_row(out, in, "limit GP20 (left)", in->limit_left_high);
 
     if (!in->have_sonar) row(out, "sonar", ST_FAIL, "no sample yet (echo wiring, 5 V supply, divider)");
     else if (in->sonar_age_ms > in->sonar_stale_ms)

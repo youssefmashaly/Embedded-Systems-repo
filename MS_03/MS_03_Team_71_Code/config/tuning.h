@@ -11,27 +11,100 @@
 /* ======================= Buttons ======================= */
 #define BUTTON_DEBOUNCE_MS        50u    /* raw level must be stable this long (MS2, bench-tested) */
 
-/* ======================= Servos (SG90, slice 7, 50 Hz) ======================= */
+/* ======================= Gate servos (SG90 drop + MG996R reset, slice 7, 50 Hz) ======================= */
 #define SERVO_PWM_PERIOD_US    20000u    /* 50 Hz */
-#define DROP_SERVO_CLOSED_US    1100u    /* MS2 bench: drop servo moved OK (user report 2026-11-19) */
-#define DROP_SERVO_OPEN_US      1900u
+#define SERVO_CAL_CENTER_US     1500u    /* uncoupled identification start; not an angle claim */
+#define SERVO_CAL_STEP_US         50u    /* maximum change per operator step */
+#define DROP_SERVO_CLOSED_US    2000u /* GP15 SG90: physically observed closed */
+#define DROP_SERVO_OPEN_US      1000u /* physically observed opening LEFT */
+#define DROP_SERVO_ENDPOINTS_VERIFIED 1u /* observed on the attached drop mechanism */
+#define DROP_SERVO_MIN_SAFE_US  1000u
+#define DROP_SERVO_MAX_SAFE_US  2000u
 #define DROP_SERVO_TRAVEL_MS     700u    /* ESTIMATE; no position feedback exists */
 #define DROP_HOLD_MS            5000u    /* project brief */
-#define RESET_SERVO_CLOSED_US   1100u    /* UNVERIFIED (reset servo never bench-tested loaded) */
-#define RESET_SERVO_OPEN_US     1900u
+#define RESET_SERVO_CLOSED_US   1150u /* GP14 attached gate: physically observed CLOSED; never sent at boot */
+#define RESET_SERVO_OPEN_US     RESET_SERVO_CLOSED_US /* OPEN remains UNVERIFIED; no automatic reset */
+#define RESET_SERVO_ENDPOINTS_VERIFIED 0u
+#define RESET_SERVO_FINE_STEP_US 25u /* standard-mode reset probe step; experimental mode uses 50 us */
+/* Attached MG996R: keep both disabled until the servo type and DOWN travel are verified.
+ * PROBE permits only explicit guarded rservo cal start <us>/25-or-50-us steps. AUTO permits
+ * game reset/test after measured endpoints are compiled in. Neither flag is a physical sensor. */
+#define RESET_SERVO_ATTACHED_PROBE_ENABLED 1u
+#ifndef RESET_SERVO_POSITIONAL_VERIFIED
+#define RESET_SERVO_POSITIONAL_VERIFIED 0u
+#endif
+#ifndef RESET_SERVO_DOWN_TRAVEL_VERIFIED
+#define RESET_SERVO_DOWN_TRAVEL_VERIFIED 0u
+#endif
+#define RESET_SERVO_AUTOMATIC_ENABLED 0u
+/* EXPLICIT BENCH-ONLY RANGE. 600..999 us is outside the documented servo range.
+ * The operator observed 600 us moving the attached gate DOWN; the automatic return
+ * cycle remains physically unverified. GP14 still boots OFF. */
+#define RESET_SERVO_EXPERIMENTAL_600US_ENABLED 1u
+#define RESET_SERVO_EXPERIMENTAL_STEP_US 50u
+#define RESET_SERVO_EXPERIMENTAL_STEP_DWELL_MS 500u /* reject rapidly queued steps */
+/* Records whether the complete attached cycle was physically witnessed; this is
+ * diagnostic only. A confirmed, guarded bench request may run while this is 0. */
+#ifndef RESET_SERVO_TEST_CYCLE_VERIFIED
+#define RESET_SERVO_TEST_CYCLE_VERIFIED 0u
+#endif
+#define RESET_SERVO_TEST_OPEN_US 600u
+#define RESET_SERVO_TEST_HOLD_MS 5000u
+#define RESET_SERVO_TEST_PHASE_REPORT_MS 300u /* >= 250 ms diagnostics poll so STARTED/OPEN are visible */
 #define RESET_SERVO_TRAVEL_MS    700u    /* ESTIMATE */
 #define RESET_HOLD_MS           3000u    /* UNVERIFIED */
 #define SERVO_MOVE_TIMEOUT_MS   2000u    /* gate "reached" must be reported within this, else FAULT */
-/* MG996R RESET servo on GP14 (replaces the reset SG90; the drop SG90 on GP15 is unchanged). Variant (positional or
- * continuous rotation) UNKNOWN, no datasheet: every figure below is ASSUMED or POLICY. RESET_SERVO_CLOSED/OPEN_US
- * above stay the compile-time defaults; `rservo closed|open <us>` trims them in RAM only (lost at reboot, never
- * written to flash) and prints the #define lines to paste here once measured (docs/RESET_SERVO_MG996R.md). */
-#define RESET_SERVO_MIN_SAFE_US 1000u    /* ASSUMED: usual hobby-servo command range; trims outside are refused */
-#define RESET_SERVO_MAX_SAFE_US 2000u    /* ASSUMED */
-#define RSERVO_TEST_HOLD_MS     1000u    /* POLICY: `rservo test` holds OPEN this long, then closes */
+/* MG996R RESET GP14 boots PWM OFF / SIO LOW; DROP GP15 boots at verified 2000 us CLOSED.
+ * The exact attached MG996R variant's sub-1000 us capability is NOT documented/verified.
+ * RESET_SERVO_MIN_SAFE_US is a legacy macro name: in the experimental build it means
+ * minimum ALLOWED command, not a claim of servo or mechanism safety. */
+#define RESET_SERVO_STANDARD_MIN_US 1000u
+#define RESET_SERVO_EXPERIMENTAL_MIN_US 600u
+#define RESET_SERVO_EXPERIMENTAL_MAX_US RESET_SERVO_CLOSED_US /* never command UP of CLOSED */
+#if RESET_SERVO_EXPERIMENTAL_600US_ENABLED
+#define RESET_SERVO_MIN_SAFE_US RESET_SERVO_EXPERIMENTAL_MIN_US
+#define RESET_SERVO_PROBE_MAX_US RESET_SERVO_EXPERIMENTAL_MAX_US
+#else
+#define RESET_SERVO_MIN_SAFE_US RESET_SERVO_STANDARD_MIN_US
+#define RESET_SERVO_PROBE_MAX_US RESET_SERVO_MAX_SAFE_US
+#endif
+#define RESET_SERVO_MAX_SAFE_US 2000u
+#define RESET_SERVO_KNOWN_UP_STALL_US 1500u /* observed on the ATTACHED gate; never probe this pulse */
+#define RSERVO_TEST_HOLD_MS     RESET_HOLD_MS /* bench test exercises the full 3 s reset hold */
 _Static_assert(RESET_SERVO_MIN_SAFE_US <= RESET_SERVO_CLOSED_US && RESET_SERVO_CLOSED_US <= RESET_SERVO_MAX_SAFE_US &&
                RESET_SERVO_MIN_SAFE_US <= RESET_SERVO_OPEN_US && RESET_SERVO_OPEN_US <= RESET_SERVO_MAX_SAFE_US,
                "reset servo defaults inside the safe window");
+_Static_assert(DROP_SERVO_MIN_SAFE_US <= DROP_SERVO_CLOSED_US && DROP_SERVO_CLOSED_US <= DROP_SERVO_MAX_SAFE_US &&
+               DROP_SERVO_MIN_SAFE_US <= DROP_SERVO_OPEN_US && DROP_SERVO_OPEN_US <= DROP_SERVO_MAX_SAFE_US &&
+               SERVO_CAL_STEP_US == 50u, "drop servo center and step inside safe limits");
+_Static_assert(!DROP_SERVO_ENDPOINTS_VERIFIED || DROP_SERVO_CLOSED_US != DROP_SERVO_OPEN_US,
+               "verified drop endpoints must differ");
+_Static_assert(!RESET_SERVO_ENDPOINTS_VERIFIED || RESET_SERVO_CLOSED_US != RESET_SERVO_OPEN_US,
+               "verified reset endpoints must differ");
+_Static_assert(RESET_SERVO_FINE_STEP_US == 25u, "reset fine probe step must be 25 us");
+_Static_assert(RESET_SERVO_EXPERIMENTAL_600US_ENABLED == 0u ||
+               RESET_SERVO_EXPERIMENTAL_600US_ENABLED == 1u,
+               "experimental reset flag must be 0 or 1");
+_Static_assert(!RESET_SERVO_EXPERIMENTAL_600US_ENABLED ||
+               (RESET_SERVO_ATTACHED_PROBE_ENABLED && !RESET_SERVO_AUTOMATIC_ENABLED &&
+                !RESET_SERVO_ENDPOINTS_VERIFIED && RESET_SERVO_CLOSED_US == 1150u &&
+                RESET_SERVO_EXPERIMENTAL_STEP_US == 50u &&
+                RESET_SERVO_EXPERIMENTAL_MIN_US == 600u &&
+                RESET_SERVO_PROBE_MAX_US == RESET_SERVO_CLOSED_US),
+               "600 us bench probe requires 1150 us CLOSED start, 50 us steps, and automatic Reset OFF");
+_Static_assert(!RESET_SERVO_AUTOMATIC_ENABLED || RESET_SERVO_OPEN_US < RESET_SERVO_CLOSED_US,
+               "automatic reset must open DOWN by decreasing pulse width");
+_Static_assert(!RESET_SERVO_AUTOMATIC_ENABLED ||
+               (RESET_SERVO_ENDPOINTS_VERIFIED && RESET_SERVO_POSITIONAL_VERIFIED &&
+                RESET_SERVO_DOWN_TRAVEL_VERIFIED),
+               "automatic reset requires positional type, DOWN travel, and endpoint verification");
+_Static_assert(!RESET_SERVO_TEST_CYCLE_VERIFIED ||
+               (RESET_SERVO_POSITIONAL_VERIFIED && RESET_SERVO_DOWN_TRAVEL_VERIFIED &&
+                RESET_SERVO_EXPERIMENTAL_600US_ENABLED && !RESET_SERVO_AUTOMATIC_ENABLED &&
+                RESET_SERVO_TEST_OPEN_US == RESET_SERVO_EXPERIMENTAL_MIN_US &&
+                RESET_SERVO_CLOSED_US == 1150u && RESET_SERVO_EXPERIMENTAL_STEP_US == 50u &&
+                RESET_SERVO_EXPERIMENTAL_STEP_DWELL_MS >= 500u),
+               "reset bench cycle needs witnessed positional DOWN and return travel; automatic game Reset remains OFF");
 
 /* ======================= Calibration (ultrasonic -> carriage position) =======================
  * Logical position x (cm) = US_DISTANCE_SIGN * (raw_cm - US_HOME_RAW_CM).
@@ -42,25 +115,69 @@ _Static_assert(RESET_SERVO_MIN_SAFE_US <= RESET_SERVO_CLOSED_US && RESET_SERVO_C
 #ifndef TEAM71_CALIBRATION_MEASURED
 #define TEAM71_CALIBRATION_MEASURED 0
 #endif
-#define US_HOME_RAW_CM          8.0f     /* PLACEHOLDER: raw HC-SR04 reading at home */
-#define US_DISTANCE_SIGN        1.0f     /* PLACEHOLDER: +1 or -1 */
+#ifndef HOME_SONAR_CM
+#define HOME_SONAR_CM           2.30f    /* measured nominal ABSOLUTE echo; physical HOME still re-referenced */
+#endif
+#ifndef COLUMN1_SONAR_CM
+#define COLUMN1_SONAR_CM        2.90f    /* measured nominal ABSOLUTE echo, NOT HOME + 2.90 */
+#endif
+#ifndef COLUMN2_SONAR_CM
+#define COLUMN2_SONAR_CM        9.90f
+#endif
+#ifndef COLUMN3_SONAR_CM
+#define COLUMN3_SONAR_CM       16.20f /* observed reachable manual nominal; powered stop UNVERIFIED */
+#endif
+#define US_HOME_RAW_CM          HOME_SONAR_CM /* legacy optional-driver fallback */
+#define US_DISTANCE_SIGN        1.0f     /* LEGACY optional-driver fallback; MD10C verifies sign via USB */
 #define X_GROWS_TO_RIGHT        1        /* PLACEHOLDER: 1 = moving RIGHT increases x */
-#define COLUMN_1_CM            10.0f     /* PLACEHOLDER (example from the brief, not measured) */
-#define COLUMN_2_CM            20.0f     /* PLACEHOLDER */
-#define COLUMN_3_CM            30.0f     /* PLACEHOLDER */
+#define COLUMN_1_CM            (COLUMN1_SONAR_CM - HOME_SONAR_CM) /* legacy relative fallback only */
+#define COLUMN_2_CM            (COLUMN2_SONAR_CM - HOME_SONAR_CM)
+#define COLUMN_3_CM            (COLUMN3_SONAR_CM - HOME_SONAR_CM)
 #define HOME_CM                 0.0f
 #define RAIL_MIN_X_CM          -3.0f     /* PLACEHOLDER: plausible x range; outside = sensor fault */
 #define RAIL_MAX_X_CM          40.0f     /* PLACEHOLDER */
 
 /* ======================= Motor (MD10C) ======================= */
 #define MOTOR_PWM_FREQ_HZ      20000u    /* MD10C accepts up to 20 kHz */
-#define MOTOR_DIR_LEVEL_RIGHT      0     /* PLACEHOLDER: DIR level that moves the carriage RIGHT */
+#define MOTOR_DIR_LEVEL_RIGHT      0     /* PROVISIONAL: unloaded DIR=0 looked RIGHT; verify actual carriage + rising sonar before flag=1 */
 #define MOTOR_MAX_DUTY_PCT        60     /* hard cap (MS2 safety cap) */
 #define MOTOR_CRUISE_DUTY_PCT     25     /* MS2 B14 shuttle used 25 % (uncoupled motor only) */
 #define MOTOR_APPROACH_DUTY_PCT   15     /* slow phase near the target, UNVERIFIED */
 #define MOTOR_BACKOFF_DUTY_PCT    15     /* moving away from a pressed limit */
 #define MOTOR_RAMP_PCT_PER_TICK    1     /* +1 % per 5 ms tick = 0->25 % in 125 ms */
 #define MOTOR_REVERSE_DEADTIME_MS 350u   /* PWM 0, stopped, before DIR may change (MS2 B14 value) */
+/* MD10C feedback motion. Geometry and stopping remain unverified until rail tests. */
+#define MOTOR_SOFTWARE_MAX_CM   18.0f
+#define MOTOR_SONAR_STOP_BAND_CM 0.10f  /* provisional; measured coast may exceed this */
+#define MOTOR_SONAR_ALIGN_TOLERANCE_CM 0.20f /* less than half the 0.60 cm HOME-C1 gap; NOT proven achievable */
+/* Manual bench position witness only. Powered C3 stopping remains unverified. */
+#define MANUAL_DEMO_TOLERANCE_CM 0.15f
+#define MANUAL_DEMO_SPREAD_CM    0.15f
+#define MANUAL_DEMO_FRESH_ECHOES 3u
+#define MANUAL_DEMO_C1_TOLERANCE_CM 0.10f /* narrower than the 0.60 cm HOME/C1 gap */
+#define MANUAL_DEMO_C1_SPREAD_CM    0.10f
+#define MANUAL_DEMO_C3_MIN_CM      16.00f /* inclusive filtered AND raw echo band */
+#define MANUAL_DEMO_C3_MAX_CM      16.30f /* GP18 LOW and no fault still required */
+#define MOTOR_SONAR_MARK_MIN_X_CM 0.40f /* permit recording C1=0.60 cm, reject near-HOME alias */
+#define MOTOR_SONAR_CONFIG_MATCH_CM 0.25f /* survey must agree with persisted nominal echoes before motion */
+#ifndef MOTOR_SONAR_TARGETS_VERIFIED
+#define MOTOR_SONAR_TARGETS_VERIFIED 0u /* all targets remain provisional until repeatability and stopping tests */
+#endif
+#ifndef MOTOR_SONAR_NEAR_TARGETS_VERIFIED
+#define MOTOR_SONAR_NEAR_TARGETS_VERIFIED 0u /* HOME and C1 automatic travel forbidden until real repeatability/coast checks */
+#endif
+#define MOTOR_MAX_ON_MS        9000u    /* watchdog only: never position estimation */
+#define MOTOR_TRAVEL_MARGIN_CM   1.0f   /* fault outside -1..19 cm measured position */
+#define HOME_CAL_SPREAD_CM       0.5f   /* three fresh HOME readings must agree this closely */
+#define SONAR_WITNESS_MIN_CM     2.0f   /* manually move carriage about 4 cm, motor power OFF */
+#define SONAR_WITNESS_MAX_CM     6.0f
+#define MOTOR_COAST_CM           0.0f   /* measured stopping distance at approach duty; fill after bench test */
+#ifndef MOTOR_DIRECTION_VERIFIED
+#define MOTOR_DIRECTION_VERIFIED  0     /* set to 1 only after uncoupled direction check */
+#endif
+#ifndef MOTOR_END_PROTECTION_VERIFIED
+#define MOTOR_END_PROTECTION_VERIFIED 0 /* set to 1 only after independent rail end protection and cutoff check */
+#endif
 
 /* ======================= Carriage motor driver: COMPILE-TIME choice only =======================
  * Never a runtime switch: the wrong driver on the hardware must not be one console typo away.
@@ -120,7 +237,7 @@ _Static_assert(SERVO_DEADBAND_MAX_US < SERVO_MAX_SPAN_US, "deadband must be smal
 #define MOTION_SETTLE_MS            150u /* wait after PWM 0 before verifying */
 #define MOTION_MAX_CORRECTIONS        2u /* re-approaches after an overshoot before FAULT */
 #define MOTION_MOVE_TIMEOUT_MS    10000u /* motor-level move timeout (MS2 value) */
-#define FSM_MOVE_TIMEOUT_MS       (MOTION_MOVE_TIMEOUT_MS + 1000u) /* supervisor backstop, after motor's */
+#define FSM_MOVE_TIMEOUT_MS       (MOTION_MOVE_TIMEOUT_MS + 1000u) /* supervisor backstop */
 #define HOMING_TIMEOUT_MS          5000u /* time to get a plausible absolute position at boot */
 
 /* ======================= Runtime calibration (console "cal ...", stored in flash) =======================
@@ -178,7 +295,7 @@ _Static_assert(SERVO_DEADBAND_MAX_US < SERVO_MAX_SPAN_US, "deadband must be smal
 
 /* ======================= Buzzer (GP19, passive, UNVERIFIED) ======================= */
 #ifndef TEAM71_BUZZER_ENABLED
-#define TEAM71_BUZZER_ENABLED 0          /* 0 = GP19 never touched; tones only simulated in the log */
+#define TEAM71_BUZZER_ENABLED 1          /* B18: passive HW-508, GP19 via 330 ohm resistor */
 #endif
 #define TONE_WIN_F1_HZ   2000u
 #define TONE_WIN_T1_MS    150u
@@ -192,7 +309,10 @@ _Static_assert(SERVO_DEADBAND_MAX_US < SERVO_MAX_SPAN_US, "deadband must be smal
 #define TONE_LOSE_T2_MS   400u
 #define TONE_FAULT_HZ     400u
 #define TONE_FAULT_MS     600u
-#define TONE_TEST_HZ     1000u
+#define TONE_CAMERA_HZ    1000u
+#define TONE_CAMERA_MS    120u
+#define TONE_CAMERA_GAP_MS 120u
+#define TONE_TEST_HZ     2000u
 #define TONE_TEST_MS      200u
 
 /* ======================= Game rules (check against the Project 4 PDF, not provided) ======================= */

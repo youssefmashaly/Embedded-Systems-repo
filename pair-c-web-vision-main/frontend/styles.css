@@ -390,6 +390,20 @@ main { max-width: 1240px; margin: 0 auto; padding: clamp(14px, 2.4vw, 28px); out
 .result.invalid { background: var(--warn-soft); border-color: var(--warn); }
 .result.invalid .result-icon { color: var(--warn-text); }
 
+.flag.game-control { cursor: pointer; font: inherit; min-height: 52px; justify-content: center;
+  border-radius: 12px; text-align: center; transition: transform .15s ease, background .15s ease; }
+.game-control:not(:disabled):hover { transform: translateY(-2px); background: var(--brand-soft); }
+.game-control:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.game-control:disabled { opacity: .48; cursor: not-allowed; }
+.game-control[data-action="drop"] { border-color: var(--ok); }
+.game-control[data-action="start_over"] { border-color: var(--warn); }
+.hardware-test-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin: 12px 0; }
+.hardware-test-actions .game-control { background: var(--brand-soft); border: 1px solid var(--brand); color: var(--text); font-weight: 800; padding: 10px; }
+.hardware-motor-bench { margin-top: 18px; padding: 14px; border: 2px solid var(--warn); border-radius: 12px; }
+.hardware-motor-bench h4 { margin: 0 0 8px; }
+.hardware-motor-bench label { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; }
+#motor-stop { border-color: var(--err); background: var(--err-soft); }
+
 /* ---------------------------------------------------------------- board */
 .rail { --i: 0; position: relative; height: 46px; margin-bottom: 6px; }
 .rail::after { /* the rail the carriage runs on */
@@ -427,6 +441,7 @@ main { max-width: 1240px; margin: 0 auto; padding: clamp(14px, 2.4vw, 28px); out
 .slot-n { position: absolute; left: 8px; top: 5px; font-family: var(--mono); font-size: .7rem; font-weight: 600; color: var(--muted); }
 .slot-x { position: absolute; right: 7px; top: 50%; width: 18px; height: 18px; margin-top: -9px; display: none; stroke-width: 3; }
 .slot.filled { border: 2px solid transparent; background: linear-gradient(135deg, var(--piece-a), var(--piece-b)); }
+.board-card.is-manual .slot.filled { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok-soft); }
 .slot.filled .slot-n { color: var(--piece-fg); opacity: .85; }
 .slot.wrong { box-shadow: 0 0 0 3px var(--err); }
 .slot.wrong .slot-x { display: block; color: var(--piece-fg); }
@@ -436,7 +451,7 @@ main { max-width: 1240px; margin: 0 auto; padding: clamp(14px, 2.4vw, 28px); out
 .legend { color: var(--muted); font-size: .8rem; margin-left: auto; }
 
 /* ---------------------------------------------------------------- flags / tiles */
-.flags { display: flex; flex-wrap: wrap; gap: 8px; }
+.flags { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .flag {
   display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
   font-size: .88rem; font-weight: 600; color: var(--muted);
@@ -445,6 +460,8 @@ main { max-width: 1240px; margin: 0 auto; padding: clamp(14px, 2.4vw, 28px); out
 }
 .flag .icon { width: 15px; height: 15px; }
 .flag.on { color: var(--ok-text); background: var(--ok-soft); border-color: transparent; }
+.flag.game-control.manual-selected { outline: 3px solid var(--brand); outline-offset: 2px; background: var(--brand-soft); }
+@media (max-width: 540px) { .flags { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

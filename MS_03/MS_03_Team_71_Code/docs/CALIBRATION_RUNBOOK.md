@@ -1,5 +1,7 @@
 # Calibration runbook (Zeyad, Adam)
 
+> HISTORICAL: This procedure assumes two limits and sonar aimed at the carriage. Do not run `cal findends` on the current single-switch rail. Use [CURRENT_HARDWARE_RUNBOOK.md](CURRENT_HARDWARE_RUNBOOK.md).
+
 Status: IMPLEMENTED + HOST TESTED (test_calib, test_cal_ctl, test_console, test_servo_cr, test_servo_motion).
 PENDING-HARDWARE: nothing in this file has been run on the real rail yet. Write down what you actually see.
 

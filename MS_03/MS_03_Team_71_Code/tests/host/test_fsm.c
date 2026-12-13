@@ -71,6 +71,7 @@ static void h_init(H *h, uint32_t t0)
     memset(h, 0, sizeof *h);
     h->in.now_ms = t0;
     h->in.drop_gate_closed = h->in.reset_gate_closed = true;
+    h->in.drop_servo_ready = h->in.reset_servo_ready = true;
     h->in.motion_homed = true;   /* MS3: boot state is HOMING; homed -> IDLE on first step */
     fsm_init(&h->f, t0);
     step(h);

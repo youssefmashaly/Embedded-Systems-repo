@@ -27,11 +27,13 @@
 #include "fsm.h"
 #include "calib.h"
 #include "cal_ctl.h"
+#include "motor_bench.h"
 
 extern QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qActuatorEvt,
                      qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
                      qCalCmd, qCalReply, qCalStatus, qStoreReq, qStoreRes, qCamCtl, qWifiTest,
                      qUsbTx, qUsbRx, qRservoCmd, qRservoStatus;
+extern QueueHandle_t qWebCmd, qWebAck, qMotorBenchReply;
 extern EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 extern TaskHandle_t g_task[TASK_COUNT];
 extern uint32_t g_boot_id;   /* written once before the scheduler */
@@ -79,13 +81,25 @@ typedef struct {
     uint8_t  raw_left, raw_right, cond_left, cond_right;
     uint8_t  homed, aligned_column, moving, calibrated;
     float    x_cm, target_cm;
+    float    sonar_raw_cm, sonar_filtered_cm, home_distance_cm, error_cm;
+    float    survey_column_cm[3]; /* measured manual marks, NAN until recorded */
+    uint8_t  survey_marks_mask;
+    uint8_t  survey_matches_nominals;
+    uint32_t sonar_age_ms;
+    uint32_t sonar_seq;
+    uint8_t  sonar_valid, selected_column, sonar_sign_known;
+    int8_t   sonar_sign;
     uint8_t  x_valid;
+    uint8_t  position_estimated; /* 1 = sonar measurement with uncalibrated physical uncertainty */
+    uint8_t  home_estimated;     /* 1 = sonar HOME; no independent HOME-end switch */
     uint32_t fault_bits;
     uint32_t left_raw_triggers, right_raw_triggers;   /* raw HIGH edges seen (diagnostics) */
     uint32_t stop_latency_last_us, stop_latency_worst_us;
     const char *driver_name;  /* string literal from the HAL ("SERVO_CR (MG996R)" / "MD10C") */
     uint16_t pulse_us;        /* servo: pulse now on GP16 (us); MD10C: 0 */
     uint16_t servo_neutral_us, servo_deadband_us;   /* live servo trim (ASSUMED until trimmed on the bench) */
+    uint8_t bench_armed, bench_running, bench_dir, bench_level, bench_completed_level, bench_last_result, bench_guard_bits;
+    uint32_t bench_result_seq;
 } motor_status_t;
 
 /* Reset-servo snapshot (Actuators -> xQueueOverwrite into qRservoStatus, len 1). RAM trims only, never in flash. */
@@ -94,8 +108,23 @@ typedef struct {
     uint8_t  last_cmd, last_result;   /* rsv_cmd_kind_t / rsv_result_t */
     uint16_t last_us;                 /* argument of the last closed/open command */
     uint16_t closed_us, open_us;      /* live RESET gate trims (start at RESET_SERVO_CLOSED/OPEN_US) */
-    uint16_t gp14_us;                 /* last pulse written to GP14 */
+    uint16_t gp14_us;                 /* 0 when GP14 PWM OFF */
+    uint8_t reset_pwm_active;         /* GP14 mux is PWM, versus driven SIO LOW */
     uint8_t  phase, gate_pos;         /* rsv_phase_t / gate_pos_t of the RESET gate (travel estimate) */
+    uint8_t  last_gate, drop_cal_active, reset_cal_active, drop_ready, reset_ready;
+    uint8_t  drop_marked_closed, drop_marked_open, reset_marked_closed, reset_marked_open;
+    uint16_t gp15_us, drop_closed_us, drop_open_us;
+    uint16_t drop_draft_closed_us, drop_draft_open_us, reset_draft_closed_us, reset_draft_open_us;
+    uint8_t demo_active, demo_column, demo_aligned, demo_stable, demo_running;
+    uint8_t demo_counts[3];
+    uint8_t demo_last_cmd, demo_last_ok;
+    const char *demo_reason;
+    uint32_t demo_seq;
+    uint8_t reset_test_phase, reset_test_ready, reset_test_verified;
+    uint8_t reset_test_last_cmd, reset_test_last_ok;
+    const char *reset_test_reason;
+    uint32_t reset_test_seq;
+    uint8_t demo_witness_status, demo_drop_phase;
 } rservo_status_t;
 
 /* Calibration status (MotorSafetyMotion -> xQueueOverwrite into qCalStatus, len 1). */

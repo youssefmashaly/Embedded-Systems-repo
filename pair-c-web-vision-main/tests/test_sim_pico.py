@@ -35,6 +35,17 @@ def test_hello_first_with_boot_id():
     assert msg["type"] == "hello" and isinstance(msg["boot_id"], int)
 
 
+def test_interactive_column_targets_match_configured_home_offsets():
+    for column, target in ((1, 0.60), (2, 7.60), (3, 13.90)):
+        sim = SimPico(speed=SPEED, seed=column, interactive=True)
+        sim.write_line(json.dumps({"type": "control", "boot_id": sim.boot_id,
+                                   "command_id": 1, "action": f"column_{column}"}))
+        state, _ = read_until(sim, lambda m: m["type"] == "state" and
+                             m["phase"] == "MOVING")
+        assert state["motion"]["target_cm"] == target
+        assert state["motion"]["distance_cm"] is None
+
+
 def test_full_game_of_nine_then_win_on_valid():
     sim = SimPico(speed=SPEED, seed=1)
     req, seen = read_until(sim, is_request)
@@ -62,7 +73,9 @@ def test_stale_result_is_blocked_and_timeout_gives_camera_error():
 
 
 def test_heartbeat_while_waiting():
-    sim = SimPico(speed=SPEED, seed=3)
+    # At 200x, one 5 ms read poll can advance a full simulated second and
+    # coalesce heartbeats. Use a slower clock to measure their cadence.
+    sim = SimPico(speed=40.0, seed=3)
     read_until(sim, is_request)
     # while VALIDATING nothing changes, but heartbeat states must keep coming
     t0 = sim.now()

@@ -1,5 +1,7 @@
 # Hardware day: one ordered runbook
 
+> HISTORICAL: GP20 and carriage-position sonar steps below no longer match the hardware. Use [CURRENT_HARDWARE_RUNBOOK.md](CURRENT_HARDWARE_RUNBOOK.md).
+
 Status: written before any hardware run. **Nothing below has been run on a Pico yet.** Every step is
 PENDING-HARDWARE until its output is pasted back (step 7). A PASS printed by `selftest` is a reading taken by the
 firmware, not HARDWARE VERIFIED: that needs the witness and the pasted evidence.
@@ -50,7 +52,9 @@ Full details: docs/MOTOR_MG996R.md and docs/PIN_MAP.md. Every figure here is ASS
    [BOOT] calibration: INVALID(...) source=...
    [BOOT] wifi: NOT CONFIGURED (...) link_mode=both ...
    ```
-   followed by `[S] ...` status lines every 250 ms. `INVALID` and `NOT CONFIGURED` are correct on a fresh board.
+   The boot console is now quiet: periodic `[S]` and JSON `state` lines are suppressed
+   until `console verbose` or a USB telemetry subscription, respectively. `INVALID` and
+   `NOT CONFIGURED` are correct on a fresh board.
 
 ## 2. Run the self-test (moves nothing)
 
