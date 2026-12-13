@@ -329,6 +329,7 @@ class PicoBridge:
             pending = self._control_pending
             if not pending[3].done():
                 pending[3].set_result({"accepted": False, "reason": "DISCONNECTED"})
+        was_wifi = getattr(self.transport, "is_wifi", False)   # read before the transport is cleared
         if self.transport is not None:
             try:
                 self.transport.close()
@@ -343,8 +344,9 @@ class PicoBridge:
         self.store.pico_ip = None
         self.store.control_ready = False
         self._open_failing = True          # retries stay quiet until something new happens
-        self._set_link("%s disconnected: %s - retrying every %.0f s"
-                       % (self.link_name, why, REOPEN_EVERY_S))
+        # USB keeps the beginner hint (README table); a Wi-Fi session has no cable to check.
+        self._set_link("%s disconnected%s: %s - retrying every %.0f s"
+                       % (self.link_name, "" if was_wifi else " (USB unplugged?)", why, REOPEN_EVERY_S))
         self.on_change()
 
     def stop(self):
