@@ -4,6 +4,35 @@
 #include <math.h>
 #include <string.h>
 
+const char *ms_refuse_name(uint8_t code)
+{
+    switch ((ms_refuse_t)code) {
+    case MS_REFUSE_NOT_CALIBRATED: return "manual HOME/columns or physical motor interlocks missing";
+    case MS_REFUSE_NOT_HOMED: return "HOME not referenced";
+    case MS_REFUSE_FAULT: return "fault latched";
+    case MS_REFUSE_BUSY: return "motion/calibration busy or wrong state";
+    case MS_REFUSE_GATES_OPEN: return "gate not closed";
+    case MS_REFUSE_SONAR: return "sonar invalid or stale";
+    case MS_REFUSE_INTO_LIMIT: return "GP18 HIGH (pressed or disconnected)";
+    case MS_REFUSE_BAD_COLUMN: return "invalid column or target";
+    case MS_REFUSE_CLEAR_UNSAFE: return "fault-clear guards not satisfied";
+    case MS_REFUSE_CALIBRATING: return "calibration mode active";
+    case MS_REFUSE_WITNESS_REQUIRED: return "run motion observe at HOME first";
+    case MS_REFUSE_WITNESS_RANGE: return "manual outward echo change must be 2..6 cm in selected direction";
+    case MS_REFUSE_SIGN_REQUIRED: return "sonar direction unset; complete motion observe and motion sign first";
+    case MS_REFUSE_NO_NEW_SONAR: return "no fresh echo since witness";
+    case MS_REFUSE_REFERENCE_REQUIRED: return "record HOME with motion reference first";
+    case MS_REFUSE_MARK_RANGE: return "measured column outside 0.40..18 cm manual survey range";
+    case MS_REFUSE_MARK_ORDER: return "column readings must increase outward and stay separated";
+    case MS_REFUSE_UNSAFE: return "manual survey requires stopped HOMING/IDLE and GP18 LOW";
+    case MS_REFUSE_UNSTABLE: return "three fresh echoes did not stabilize before timeout";
+    case MS_REFUSE_UNRELIABLE_TARGET: return "HOME/C1 automatic target disabled: near sensor minimum and unverified stop distance";
+    case MS_REFUSE_CONFIG_MISMATCH: return "manual survey differs from configured absolute sonar targets";
+    default: return "unknown refusal";
+    }
+}
+#include "sonar_motion.h"
+
 /* ---------------- helpers ---------------- */
 
 float ms_raw_to_x(float raw_cm) { return US_DISTANCE_SIGN * (raw_cm - US_HOME_RAW_CM); }
@@ -157,7 +186,16 @@ void ms_init_cal(motion_safety_t *m, uint32_t now_ms, const ms_cal_t *cal)
     m->cal = *cal;
     m->calibrated = cal->valid;
     m->x = NAN;
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C
+    /* MD10C uses an actual HOME echo and verified sensor orientation, never flash sonar placeholders. */
+    cal_ms_invalid(&m->cal);
+    m->calibrated = false;
+    m->cal.sign = 0.0f;
+    m->motor_last_ms = now_ms;
+    go(m, MS_HOMING, now_ms);
+#else
     go(m, cal->valid ? MS_HOMING : MS_CAL_REQUIRED, now_ms);
+#endif
 }
 
 void ms_init(motion_safety_t *m, uint32_t now_ms, bool calibrated)
@@ -185,8 +223,13 @@ bool ms_set_cal(motion_safety_t *m, uint32_t now_ms, const ms_cal_t *cal)
 
 bool ms_can_enter_calibrating(const motion_safety_t *m)
 {
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C
+    (void)m;
+    return false; /* legacy two-end sonar calibration must never drive this rail */
+#else
     return m->faults == 0 && parked(m) &&
            (m->st == MS_IDLE || m->st == MS_HOMING || m->st == MS_CAL_REQUIRED);
+#endif
 }
 
 bool ms_enter_calibrating(motion_safety_t *m, uint32_t now_ms)
@@ -208,6 +251,10 @@ void ms_exit_calibrating(motion_safety_t *m, uint32_t now_ms)
 
 void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
 {
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C
+    sonar_motion_step(m, in, out);
+    return;
+#endif
     const uint32_t now = in->now_ms;
     memset(out, 0, sizeof *out);
 

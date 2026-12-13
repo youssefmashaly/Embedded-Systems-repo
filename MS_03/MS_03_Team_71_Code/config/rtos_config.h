@@ -50,12 +50,14 @@ typedef enum {
 #define STACK_BUTTONS      512
 #define STACK_ACTUATORS    768
 #define STACK_CAMERA      2048   /* lwIP sockets + JSON line buffers */
-#define STACK_DIAG         512   /* printf of the status line; watch this one first */
+#define STACK_DIAG        2048   /* 8 KiB: GCC measured task frame 1536 B before nested printf/USB calls */
 #define STACK_APP_TOTAL_WORDS (STACK_MOTOR + STACK_SONAR + STACK_SUPERVISOR + STACK_BUTTONS + \
-                               STACK_ACTUATORS + STACK_CAMERA + STACK_DIAG)   /* 6656 words = 26 624 B */
+                               STACK_ACTUATORS + STACK_CAMERA + STACK_DIAG)   /* 8192 words = 32 768 B */
 
 /* ---------------- queue lengths ---------------- */
 #define QLEN_BUTTONS       16
+#define QLEN_WEB_CMD        4
+#define QLEN_WEB_ACK        4
 #define QLEN_MOTION_CMD     4
 #define QLEN_MOTION_EVT     8
 #define QLEN_SONAR_LATEST   1    /* xQueueOverwrite: latest sample only */

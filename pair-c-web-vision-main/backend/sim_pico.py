@@ -13,7 +13,8 @@ It speaks the protocol of docs/COMMUNICATION_PROTOCOL.md v0.1:
 IMPORTANT - what is a GUESS here (not Pair B's real firmware, not checked against the Project 4 PDF):
   - the order of columns, all timings, and when Confirm / Start Over become enabled
   - what happens after "invalid" (we go back to FULL with Start Over enabled)
-  - distance_cm / target_cm are always null: real values come from Pair A's sensor, we do not invent them
+  - distance_cm is null; interactive target_cm is an illustrative configured offset,
+    not a simulated measurement or proof that the hardware moved
 
 It is used in two ways:
   1. by the backend as a "transport" (read_line / write_line), like a serial port
@@ -32,11 +33,14 @@ WAIT_RESULT = "wait_result"     # special value the game script yields
 
 
 class SimPico:
-    def __init__(self, speed=1.0, plan=None, loop=True, garbage_every=0, seed=None):
+    def __init__(self, speed=1.0, plan=None, loop=True, garbage_every=0, seed=None, interactive=False):
         """speed: 1.0 = real time, 50 = fifty times faster (used by tests).
         loop: start a new game after the reset. garbage_every: N>0 = every N-th line is a broken
         JSON line (to test that the backend survives it)."""
         self.speed = float(speed)
+        self.interactive = interactive
+        self.last_command_id = 0
+        self.transition_at = None
         self.plan = list(plan or DEFAULT_PLAN)
         self.loop = loop
         self.garbage_every = garbage_every
@@ -54,10 +58,13 @@ class SimPico:
         self.waiting_result = False
         self.last_state_sent = -1e9
         self.s = self._fresh_state()
-        self.script = self._game()
+        self.script = None if interactive else self._game()
         self._send({"type": "hello", "proto": 1, "board": "pico2", "boot_id": self.boot_id,
                     "fw": "SIMULATOR"})
-        self._advance(None)             # run the script up to its first wait
+        if interactive:
+            self._send_state()
+        else:
+            self._advance(None)         # run the script up to its first wait
 
     # ---------------------------------------------------------------- clock
     def now(self):
@@ -184,6 +191,45 @@ class SimPico:
     def _poll(self):
         """Move the simulation forward to 'now'."""
         now = self.now()
+        if self.interactive:
+            if self.transition_at is not None and now >= self.transition_at:
+                self.transition_at = None
+                phase = self.s["phase"]
+                if phase == "MOVING":
+                    self.s["motion"].update(moving=False, aligned=True)
+                    self._set(phase="READY")
+                elif phase == "DROP_OPENING":
+                    self._set(phase="DROP_HOLDING")
+                    self.transition_at = now + 0.5
+                elif phase == "DROP_HOLDING":
+                    self._set(phase="DROP_CLOSING", drop_gate_open=False)
+                    self.transition_at = now + 0.3
+                elif phase == "DROP_CLOSING":
+                    counts = list(self.s["counts"])
+                    counts[self.s["selected_column"] - 1] += 1
+                    self._set(phase="FULL" if sum(counts) == 9 else "READY", counts=counts, total=sum(counts))
+                elif phase == "RESET_OPENING":
+                    self._set(phase="RESET_HOLDING")
+                    self.transition_at = now + 0.6
+                elif phase == "RESET_HOLDING":
+                    self._set(phase="RESET_CLOSING", reset_gate_open=False)
+                    self.transition_at = now + 0.3
+                elif phase == "RESET_CLOSING":
+                    self.s["motion"].update(aligned=False)
+                    self._set(phase="IDLE", selected_column=0, counts=[0, 0, 0], total=0)
+            if self.waiting_result:
+                if self.result is not None:
+                    result, self.result = self.result, None
+                    self.waiting_result = False
+                    self._set(phase="WIN" if result == "valid" else "RESET_OPENING" if result == "invalid" else "CAMERA_ERROR",
+                              pending_request_id=None, reset_gate_open=result == "invalid")
+                    if result == "invalid": self.transition_at = now + 0.3
+                elif now >= self.wait_until:
+                    self.waiting_result = False
+                    self._set(phase="CAMERA_ERROR", pending_request_id=None)
+            period = 0.2 if self.s["motion"]["moving"] else 1.0
+            if now - self.last_state_sent >= period: self._send_state()
+            return
         if self.waiting_result:
             if self.result is not None:
                 r, self.result = self.result, None
@@ -228,6 +274,9 @@ class SimPico:
             self._debug("ignored non-JSON input")
             return
         if not isinstance(msg, dict) or msg.get("type") != "validation_result":
+            if self.interactive and isinstance(msg, dict) and msg.get("type") == "control":
+                self._control(msg)
+                return
             self._debug("ignored unknown command")
             return
         result = msg.get("result")
@@ -238,6 +287,43 @@ class SimPico:
         else:
             self._set(blocked="STALE_RESULT")
             self.s["blocked"] = None
+
+    def _control(self, msg):
+        action = msg.get("action")
+        command_id = msg.get("command_id")
+        reason = "NONE"
+        if msg.get("boot_id") != self.boot_id: reason = "STALE_BOOT"
+        elif not isinstance(command_id, int) or command_id <= self.last_command_id: reason = "DUPLICATE"
+        else:
+            self.last_command_id = command_id
+            flags = self.s["col_enabled"] + [self.s["drop_enabled"], self.s["confirm_enabled"], self.s["start_over_enabled"]]
+            names = ("column_1", "column_2", "column_3", "drop", "confirm", "start_over")
+            if action not in names: reason = "INVALID"
+            elif not flags[names.index(action)]: reason = "BUSY"
+            elif action.startswith("column_"):
+                col = int(action[-1])
+                if col != self.s["selected_column"] or not self.s["motion"]["aligned"]:
+                    # Protocol target_cm is relative to HOME; these mirror the
+                    # firmware's persisted absolute echoes 2.90/9.90/16.20 cm.
+                    self.s["motion"].update(moving=True, aligned=False, target_cm={1: 0.60, 2: 7.60, 3: 13.90}[col])
+                    self._set(phase="MOVING", selected_column=col)
+                    self.transition_at = self.now() + 0.3
+            elif action == "drop":
+                self._set(phase="DROP_OPENING", drop_gate_open=True)
+                self.transition_at = self.now() + 0.3
+            elif action == "confirm":
+                rid = self.next_request_id; self.next_request_id += 1
+                self._set(phase="VALIDATING", pending_request_id=rid)
+                self.waiting_result = True; self.wait_until = self.now() + VALIDATION_TIMEOUT_S
+                self._send({"type": "event", "name": "validation_requested", "boot_id": self.boot_id, "request_id": rid})
+            elif action == "start_over":
+                self._set(phase="RESET_OPENING", reset_gate_open=True)
+                self.transition_at = self.now() + 0.3
+        self._send({"type": "control_ack", "proto": 1, "boot_id": self.boot_id,
+                    "command_id": command_id, "action": action, "accepted": reason == "NONE",
+                    "reason": reason, "phase": self.s["phase"],
+                    "selected_column": self.s["selected_column"], "counts": list(self.s["counts"]),
+                    "total": self.s["total"]})
 
     def close(self):
         self.closed = True

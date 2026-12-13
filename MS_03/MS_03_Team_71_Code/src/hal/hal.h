@@ -50,6 +50,9 @@ uint8_t  hal_buttons_raw_pressed(void);          /* bit i = button i pressed (bt
 typedef enum { HAL_GATE_RESET = 0, HAL_GATE_DROP = 1 } hal_gate_t;
 void hal_servo_init(void);                       /* configures slice 7 ONCE; later calls do nothing */
 void hal_servo_set_us(hal_gate_t gate, uint16_t pulse_us);
+void hal_servo_reset_off(void);                  /* GP14 SIO output LOW; slice 7 B/GP15 remains active */
+bool hal_servo_reset_arm_us(uint16_t pulse_us); /* explicit first pulse; never called during startup */
+bool hal_servo_reset_pwm_active(void);
 uint32_t hal_servo_init_count(void);             /* diagnostics: how many times slice 7 was configured */
 
 /* ---------- Buzzer (GP19, compile-time gated by TEAM71_BUZZER_ENABLED) ---------- */

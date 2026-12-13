@@ -38,7 +38,7 @@ void mc_step(motor_ctl_t *mc, const mc_inputs_t *in, mc_outputs_t *out)
     ci.gates_closed = in->ms.gates_closed;
     ci.faults = in->ms.ext_faults | mc->ms.faults;
     ci.stored = in->stored;
-    ci.has_cmd = in->has_cal;
+    ci.has_cmd = in->has_cal; /* MD10C: ms_can_enter_calibrating refuses legacy rail calibration */
     if (in->has_cal) ci.cmd = in->cal;
 
     cc_step(&mc->cc, &ci, &out->cc);

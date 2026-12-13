@@ -9,9 +9,25 @@ int main(int argc, char **argv)
     act_logic_t a; act_pulse_t p; act_events_t ev;
     act_logic_init(&a, 0);
     CHECK(act_logic_both_closed(&a), "boot: both closed");
+    CHECK(act_logic_gate_calibrated(&a, ACT_GATE_DROP) &&
+          act_logic_drop_closed_us(&a) == 2000 && act_logic_drop_open_us(&a) == 1000 &&
+          !act_logic_gate_calibrated(&a, ACT_GATE_RESET),
+          "boot: measured drop endpoints persist, reset remains disabled");
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 10, &p) == ACT_ACCEPTED &&
+          p.gate == ACT_GATE_DROP && p.pulse_us == 1000,
+          "normal drop opens LEFT at the persisted endpoint");
+    act_logic_update(&a, 10 + DROP_SERVO_TRAVEL_MS, &ev);
+    CHECK(ev.opened[ACT_GATE_DROP] && DROP_HOLD_MS == 5000u,
+          "drop reaches open state and the configured hold is five seconds");
+    CHECK(act_logic_command(&a, ACT_OP_CLOSE_DROP, 10 + DROP_SERVO_TRAVEL_MS + DROP_HOLD_MS, &p) ==
+          ACT_ACCEPTED && p.gate == ACT_GATE_DROP && p.pulse_us == 2000,
+          "normal drop returns to the persisted closed endpoint");
+    act_logic_init(&a, 0); /* custom interlock tests below use an independent fixture */
+    CHECK(act_logic_calibrate_gate(&a, ACT_GATE_DROP, 1500, 1550) &&
+          act_logic_calibrate_gate(&a, ACT_GATE_RESET, 1500, 1450), "operator-marked test endpoints");
 
     CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 100, &p) == ACT_ACCEPTED && p.set &&
-          p.gate == ACT_GATE_DROP && p.pulse_us == DROP_SERVO_OPEN_US, "open drop -> drop pulse OPEN");
+          p.gate == ACT_GATE_DROP && p.pulse_us == 1550, "open drop -> drop pulse OPEN");
     CHECK(!act_logic_both_closed(&a), "drop opening: not both closed");
     CHECK(act_logic_command(&a, ACT_OP_OPEN_RESET, 110, &p) == ACT_REFUSED_INTERLOCK && !p.set,
           "open reset while drop not closed -> REFUSED (never both open)");
@@ -22,13 +38,13 @@ int main(int argc, char **argv)
     act_logic_update(&a, 2000, &ev);
     CHECK(!ev.opened[ACT_GATE_DROP], "opened event is reported once");
     CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 2000, &p) == ACT_NOOP, "open while open -> NOOP");
-    CHECK(act_logic_command(&a, ACT_OP_CLOSE_DROP, 6000, &p) == ACT_ACCEPTED && p.pulse_us == DROP_SERVO_CLOSED_US,
+    CHECK(act_logic_command(&a, ACT_OP_CLOSE_DROP, 6000, &p) == ACT_ACCEPTED && p.pulse_us == 1500,
           "close drop -> CLOSED pulse");
     CHECK(act_logic_command(&a, ACT_OP_OPEN_RESET, 6100, &p) == ACT_REFUSED_INTERLOCK, "reset still refused while drop CLOSING");
     act_logic_update(&a, 6000 + DROP_SERVO_TRAVEL_MS, &ev);
     CHECK(ev.closed[ACT_GATE_DROP] && act_logic_both_closed(&a), "drop closed -> both closed");
     CHECK(act_logic_command(&a, ACT_OP_OPEN_RESET, 7000, &p) == ACT_ACCEPTED && p.gate == ACT_GATE_RESET &&
-          p.pulse_us == RESET_SERVO_OPEN_US, "reset may open once drop is closed");
+          p.pulse_us == 1450, "reset may open once drop is closed");
     CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 7001, &p) == ACT_REFUSED_INTERLOCK, "drop refused while reset open");
     CHECK(act_logic_command(&a, ACT_OP_CLOSE_RESET, 7200, &p) == ACT_ACCEPTED, "close during OPENING is allowed (safe direction)");
     act_logic_update(&a, 7200 + RESET_SERVO_TRAVEL_MS, &ev);
@@ -39,18 +55,34 @@ int main(int argc, char **argv)
     act_logic_init(&a, 0);
     CHECK(act_logic_reset_closed_us(&a) == RESET_SERVO_CLOSED_US && act_logic_reset_open_us(&a) == RESET_SERVO_OPEN_US,
           "boot: reset trims = tuning.h defaults");
+    CHECK(act_logic_reset_closed_us(&a) == 1150u && act_logic_reset_open_us(&a) == 1150u &&
+          !act_logic_gate_calibrated(&a, ACT_GATE_RESET),
+          "observed reset CLOSED is stored; OPEN remains a disabled placeholder");
     CHECK(!act_logic_set_reset_pulses(&a, RESET_SERVO_MIN_SAFE_US - 1, RESET_SERVO_OPEN_US) &&
           !act_logic_set_reset_pulses(&a, RESET_SERVO_CLOSED_US, RESET_SERVO_MAX_SAFE_US + 1) &&
           act_logic_reset_closed_us(&a) == RESET_SERVO_CLOSED_US && act_logic_reset_open_us(&a) == RESET_SERVO_OPEN_US,
           "trims outside the safe window are refused and change nothing");
+    CHECK(act_logic_calibrate_gate(&a, ACT_GATE_DROP, 1500, 1550) &&
+          act_logic_calibrate_gate(&a, ACT_GATE_RESET, 1500, 1450), "recalibrate after fresh boot");
     CHECK(act_logic_set_reset_pulses(&a, 1234, 1777), "trims inside the window are accepted");
     CHECK(act_logic_command(&a, ACT_OP_OPEN_RESET, 10, &p) == ACT_ACCEPTED && p.pulse_us == 1777, "open uses the open trim");
     CHECK(act_logic_command(&a, ACT_OP_CLOSE_RESET, 20, &p) == ACT_ACCEPTED && p.pulse_us == 1234, "close uses the closed trim");
     act_logic_update(&a, 20 + RESET_SERVO_TRAVEL_MS, &ev);
-    CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 2000, &p) == ACT_ACCEPTED && p.pulse_us == DROP_SERVO_OPEN_US &&
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_DROP, 2000, &p) == ACT_ACCEPTED && p.pulse_us == 1550 &&
           p.gate == ACT_GATE_DROP, "drop open pulse unchanged by reset trims");
-    CHECK(act_logic_command(&a, ACT_OP_CLOSE_DROP, 2100, &p) == ACT_ACCEPTED && p.pulse_us == DROP_SERVO_CLOSED_US,
+    CHECK(act_logic_command(&a, ACT_OP_CLOSE_DROP, 2100, &p) == ACT_ACCEPTED && p.pulse_us == 1500,
           "drop closed pulse unchanged by reset trims");
+
+    /* Pure-logic endpoint mapping: does not enable GP14 or claim a measured OPEN angle. */
+    act_logic_init(&a, 0);
+    CHECK(act_logic_calibrate_gate(&a, ACT_GATE_RESET, 1150, 1000),
+          "operator endpoint mapping can be represented independently in logic");
+    CHECK(act_logic_command(&a, ACT_OP_OPEN_RESET, 10, &p) == ACT_ACCEPTED &&
+          p.gate == ACT_GATE_RESET && p.pulse_us == 1000,
+          "decreasing reset pulse maps to logical DOWN opening");
+    CHECK(act_logic_command(&a, ACT_OP_CLOSE_RESET, 20, &p) == ACT_ACCEPTED &&
+          p.gate == ACT_GATE_RESET && p.pulse_us == 1150,
+          "logical reset closure returns to measured 1150 us reference");
 
     /* tone sequencer: WIN = f1 150 ms, gap 100 ms, f2 250 ms, then silence */
     tone_seq_t t; uint32_t hz = 99;
@@ -67,6 +99,11 @@ int main(int argc, char **argv)
     CHECK(tone_seq_update(&t, 5000, &hz) && hz == TONE_LOSE_F1_HZ, "lose differs from win (step 1)");
     tone_seq_start(&t, TONE_FAULT, 5100);
     CHECK(tone_seq_update(&t, 5100, &hz) && hz == TONE_FAULT_HZ, "a new tone replaces the running one");
+    tone_seq_start(&t, TONE_CAMERA, 6000);
+    CHECK(tone_seq_update(&t, 6000, &hz) && hz == TONE_CAMERA_HZ, "camera error uses its own pattern");
+    CHECK(tone_seq_update(&t, 6000 + TONE_CAMERA_MS, &hz) && hz == 0, "camera error has a silent gap");
+    CHECK(tone_seq_update(&t, 6000 + TONE_CAMERA_MS + TONE_CAMERA_GAP_MS, &hz) && hz == TONE_CAMERA_HZ,
+          "camera error second pulse");
     CHECK(TONE_WIN_F1_HZ != TONE_LOSE_F1_HZ && TONE_WIN_F2_HZ != TONE_LOSE_F2_HZ, "win and lose are distinct");
     TT_END("test_actuators");
 }

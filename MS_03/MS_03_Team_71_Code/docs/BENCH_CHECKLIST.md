@@ -1,5 +1,7 @@
 # Team 71 MS3: bench checklist A–J (+ S1–S8 for the MG996R) for `team71_final`
 
+> HISTORICAL: GP20 and carriage-position sonar steps below no longer match the hardware. Use [CURRENT_HARDWARE_RUNBOOK.md](CURRENT_HARDWARE_RUNBOOK.md).
+
 Every test is **PENDING-HARDWARE** until someone runs it on the real machine and pastes the evidence into the
 *Result* column (serial log excerpt, scope screenshot file name, photo). Only then may a status become
 HARDWARE VERIFIED. Nothing in this file has been run yet.

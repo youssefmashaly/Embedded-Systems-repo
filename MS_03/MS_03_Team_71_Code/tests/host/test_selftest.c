@@ -13,6 +13,7 @@ static void healthy(st_input_t *in)
         in->hb_age_ms[i] = 10; in->hb_max_age_ms[i] = 100;
         in->stack_words[i] = 1000; in->stack_free_words[i] = 500;
     }
+    in->heap_initialized = true;
     in->heap_total = 65536; in->heap_free = 40000; in->heap_min_ever_free = 30000;
     in->have_motor = true;
     in->have_sonar = true; in->sonar_age_ms = 50; in->sonar_stale_ms = 250; in->sonar_valid = true;
@@ -40,12 +41,12 @@ int main(int argc, char **argv)
 
     healthy(&in);
     st_evaluate(&in, &r);
-    CHECK(r.n == 33 && r.n <= ST_MAX_ROWS, "33 rows, fits the table");
+    CHECK(r.n == 32 && r.n <= ST_MAX_ROWS, "32 rows, fits the table");
     CHECK(r.fail == 0, "healthy snapshot: no FAIL");
     CHECK(r.not_verified == 6, "healthy snapshot: only the 6 buttons are NOT VERIFIED (need a press)");
     CHECK(r.pass + r.fail + r.not_verified == r.n, "counts add up");
     CHECK(v(&r, "task Motor") == ST_PASS && v(&r, "stack Diag") == ST_PASS && v(&r, "heap") == ST_PASS, "tasks/stack/heap pass");
-    CHECK(v(&r, "limit GP18 (right)") == ST_PASS && v(&r, "limit GP20 (left)") == ST_PASS, "limits LOW = healthy");
+    CHECK(v(&r, "limit GP18 (right)") == ST_PASS, "single far limit LOW = healthy");
     CHECK(v(&r, "sonar") == ST_PASS && strstr(find(&r, "sonar")->detail, "12.5 cm"), "sonar value shown");
     CHECK(v(&r, "faults") == ST_PASS && v(&r, "watchdog") == ST_PASS && v(&r, "gates") == ST_PASS, "faults/wd/gates");
     CHECK(v(&r, "buzzer gate") == ST_PASS && strstr(find(&r, "buzzer gate")->detail, "GATED OFF"), "buzzer gate state shown");
@@ -69,13 +70,20 @@ int main(int argc, char **argv)
     CHECK(v(&r, "heap") == ST_FAIL, "heap min-ever-free below 25 % -> FAIL");
     healthy(&in); in.heap_min_ever_free = 16384; st_evaluate(&in, &r);
     CHECK(v(&r, "heap") == ST_PASS, "heap exactly 25 % -> PASS");
+    healthy(&in); in.heap_initialized = false; in.heap_free = in.heap_min_ever_free = 0; st_evaluate(&in, &r);
+    CHECK(v(&r, "heap") == ST_NOT_VERIFIED && strstr(find(&r, "heap")->detail, "not initialized"),
+          "lazy heap_4 zero counters are NOT VERIFIED, not exhaustion");
+    healthy(&in); in.heap_free = in.heap_min_ever_free = 0; st_evaluate(&in, &r);
+    CHECK(v(&r, "heap") == ST_FAIL, "initialized but exhausted heap remains FAIL");
+    CHECK(!st_heap_initialized(0, 0) && st_heap_initialized(65520, 0) && st_heap_initialized(0, 1),
+          "heap_4 lazy state differs from true exhaustion");
 
     /* limits */
     healthy(&in); in.limit_right_high = true; st_evaluate(&in, &r);
-    CHECK(v(&r, "limit GP18 (right)") == ST_FAIL && v(&r, "limit GP20 (left)") == ST_PASS, "GP18 HIGH -> FAIL (open/pressed)");
+    CHECK(v(&r, "limit GP18 (right)") == ST_FAIL, "GP18 HIGH -> FAIL (open/pressed/disconnected)");
     CHECK(strstr(find(&r, "limit GP18 (right)")->detail, "open") != NULL, "HIGH explains open/disconnected");
     healthy(&in); in.limit_left_high = in.limit_right_high = true; st_evaluate(&in, &r);
-    CHECK(v(&r, "limit GP18 (right)") == ST_FAIL && v(&r, "limit GP20 (left)") == ST_FAIL, "both HIGH -> both FAIL");
+    CHECK(v(&r, "limit GP18 (right)") == ST_FAIL, "legacy GP20 field cannot create a second limit result");
     healthy(&in); in.have_motor = false; in.limit_right_high = true; st_evaluate(&in, &r);
     CHECK(v(&r, "limit GP18 (right)") == ST_NOT_VERIFIED, "no motor snapshot -> NOT VERIFIED, not PASS");
 

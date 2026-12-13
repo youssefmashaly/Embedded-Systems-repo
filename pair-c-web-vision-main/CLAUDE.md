@@ -1,5 +1,7 @@
 # CLAUDE.md — CSEN701 Team 71, Pair C: web dashboard + camera validation (read this first)
 
+**MS3 current integration (2026-12-12):** The final firmware target is `team71_final` on Pico W. The six website buttons now send authenticated USB logical game requests to the Pico FSM; physical buttons remain backup. The Pico returns command acknowledgments and authoritative state. This web-control path is host-tested but not yet tested with the real Pico. USB camera reply routing exists in firmware alongside Wi-Fi TCP port 5005; real camera validation returns `error` until calibrated real photos are available. Historical read-only and Pico 2 notes below describe earlier work and are superseded by this paragraph.
+
 ## Who/what
 Pair C (Mohamed = web/backend, Nour = computer vision; Youssef did Phase 1; Mohamed continues from Phase 2, see docs/HANDOFF_PROMPT.md;
 since 2026-11-21 Mohamed also does Nour's computer-vision part; from 2026-11-21 Youssef continues from Mohamed's

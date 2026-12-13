@@ -2,15 +2,10 @@
  * rservo_logic.h - PURE logic for the `rservo ...` console commands (MG996R RESET servo on GP14).
  * Host-tested (tests/host/test_rservo.c). Runs inside the Actuators task, the only owner of GP14/GP15.
  *
- * The MG996R variant (positional / continuous rotation) is UNKNOWN: nothing here assumes an angle.
- *   rservo closed <us>  store the RESET gate CLOSED pulse (RAM only) and, if the gate is CLOSED, send it to GP14
- *                       at once: with the servo UNCOUPLED from the gate this is the identification sweep.
- *   rservo open <us>    store the RESET gate OPEN pulse (RAM only); nothing moves until `rservo test`.
- *   rservo test         OPEN (act_logic travel estimate) -> hold RSERVO_TEST_HOLD_MS -> CLOSE.
- * All three are refused during a game (FSM not IDLE/HOMING, or a piece placed), with any fault latched, while the motor is
- * busy, outside RESET_SERVO_MIN/MAX_SAFE_US, or while a test runs. The DROP gate (GP15) is never touched.
- * While a test owns the reset gate its gate events are NOT forwarded to the Supervisor (it never commanded them);
- * a Supervisor gate command or a lost precondition aborts the test and closes the gate (closing is always safe).
+ * The MG996R variant (positional / continuous rotation) is UNKNOWN. Legacy direct
+ * endpoint commands are refused in task_actuators. This pure test sequencer can only
+ * reach GP14 after compiled positional/type/travel verification and runtime guards.
+ * GP15 is independent. Gate events are travel-time estimates, not position feedback.
  */
 #ifndef RSERVO_LOGIC_H
 #define RSERVO_LOGIC_H
@@ -34,6 +29,9 @@ typedef enum {
     RSV_R_REFUSED_BUSY,
     RSV_R_REFUSED_GATES,     /* a gate is not CLOSED (interlock: never both open) */
     RSV_R_BAD_CMD,
+    RSV_R_REFUSED_UNCALIBRATED,
+    RSV_R_REFUSED_LEGACY,
+    RSV_R_REFUSED_DISABLED,
     RSV_R_COUNT
 } rsv_result_t;
 

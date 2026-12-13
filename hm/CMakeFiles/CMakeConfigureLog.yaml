@@ -1,0 +1,2064 @@
+
+---
+events:
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineSystem.cmake:212 (message)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      The system is: Windows - 10.0.26300 - AMD64
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags:  
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: -c 
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: -Aa 
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: -D__CLASSIC_C__ 
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: --target=arm-arm-none-eabi;-mcpu=cortex-m3 
+      
+      The output was:
+      1
+      gcc.exe: warning: '-mcpu=' is deprecated; use '-mtune=' or '-march=' instead
+      gcc.exe: error: unrecognized command-line option '--target=arm-arm-none-eabi'
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: -c;-I__does_not_exist__ 
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags:  
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: -c 
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: -Aa 
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: -D__CLASSIC_C__ 
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: --target=arm-arm-none-eabi;-mcpu=cortex-m3 
+      
+      The output was:
+      1
+      gcc.exe: warning: '-mcpu=' is deprecated; use '-mtune=' or '-march=' instead
+      gcc.exe: error: unrecognized command-line option '--target=arm-arm-none-eabi'
+      
+      
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:468 (find_file)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:506 (CMAKE_DETERMINE_COMPILER_ID_WRITE)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:8 (CMAKE_DETERMINE_COMPILER_ID_BUILD)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "file"
+    variable: "src_in"
+    description: "Path to a file."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: true
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "CMakeCCompilerId.c.in"
+    candidate_directories:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/"
+    found: "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeCCompilerId.c.in"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" failed.
+      Compiler: C:/msys64/ucrt64/bin/gcc.exe 
+      Build flags: 
+      Id flags: -c;-I__does_not_exist__ 
+      
+      The output was:
+      1
+      
+      
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:1309 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:86 (CMAKE_DETERMINE_COMPILER_ID_VENDOR)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Checking whether the C compiler is IAR using "" did not match "IAR .+ Compiler":
+      gcc.exe: fatal error: no input files
+      compilation terminated.
+  -
+    kind: "message-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:1309 (message)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerId.cmake:86 (CMAKE_DETERMINE_COMPILER_ID_VENDOR)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:122 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:6 (project)"
+    message: |
+      Checking whether the C compiler is IAR using "" did not match "IAR .+ Compiler":
+      gcc.exe: fatal error: no input files
+      compilation terminated.
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_AR"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "ar"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/ar.com"
+    found: "C:/msys64/ucrt64/bin/ar.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_RANLIB"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "ranlib"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/ranlib.com"
+    found: "C:/msys64/ucrt64/bin/ranlib.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_STRIP"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "strip"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/strip.com"
+    found: "C:/msys64/ucrt64/bin/strip.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_LINKER"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "ld"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/ld.com"
+    found: "C:/msys64/ucrt64/bin/ld.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_NM"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "nm"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/nm.com"
+    found: "C:/msys64/ucrt64/bin/nm.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_OBJDUMP"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "objdump"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/objdump.com"
+    found: "C:/msys64/ucrt64/bin/objdump.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_OBJCOPY"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "objcopy"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/objcopy.com"
+    found: "C:/msys64/ucrt64/bin/objcopy.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_READELF"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "readelf"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/readelf.com"
+    found: "C:/msys64/ucrt64/bin/readelf.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_DLLTOOL"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "dlltool"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/dlltool.com"
+    found: "C:/msys64/ucrt64/bin/dlltool.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_ADDR2LINE"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "addr2line"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/addr2line.com"
+    found: "C:/msys64/ucrt64/bin/addr2line.exe"
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "find-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeFindBinUtils.cmake:243 (find_program)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCCompiler.cmake:200 (include)"
+      - "CMakeLists.txt:6 (project)"
+    mode: "program"
+    variable: "CMAKE_TAPI"
+    description: "Path to a program."
+    settings:
+      SearchFramework: "NEVER"
+      SearchAppBundle: "NEVER"
+      CMAKE_FIND_USE_CMAKE_PATH: false
+      CMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH: false
+      CMAKE_FIND_USE_SYSTEM_ENVIRONMENT_PATH: true
+      CMAKE_FIND_USE_CMAKE_SYSTEM_PATH: true
+      CMAKE_FIND_USE_INSTALL_PREFIX: true
+    names:
+      - "tapi"
+    candidate_directories:
+      - "C:/msys64/ucrt64/bin/"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/"
+      - "C:/Windows/System32/"
+      - "C:/Windows/"
+      - "C:/Windows/System32/wbem/"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/"
+      - "C:/Windows/System32/OpenSSH/"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/"
+      - "C:/Program Files/Git/cmd/"
+      - "C:/flutter/bin/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/"
+      - "C:/Program Files/GitHub CLI/"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/"
+      - "C:/Users/ASUS/.dotnet/tools/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/"
+      - "C:/Users/ASUS/AppData/Roaming/npm/"
+      - "C:/gifting-app/cursor/resources/app/bin/"
+      - "C:/Users/ASUS/.local/bin/"
+      - "C:/Users/ASUS/AppData/Local/nvm/"
+      - "C:/nvm4w/nodejs/"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/"
+    searched_directories:
+      - "C:/msys64/ucrt64/bin/tapi.com"
+      - "C:/msys64/ucrt64/bin/tapi.exe"
+      - "C:/msys64/ucrt64/bin/tapi"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/tapi.com"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/tapi.exe"
+      - "C:/Users/ASUS/.codex/tmp/arg0-windows/codex-arg0FiEQPR/tapi"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/tapi.com"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/tapi.exe"
+      - "C:/Program Files/Microsoft/jdk-21.0.13.103-hotspot/bin/tapi"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/tapi.com"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/tapi.exe"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/java8path/tapi"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/tapi.com"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/tapi.exe"
+      - "C:/Program Files (x86)/Common Files/Oracle/Java/javapath/tapi"
+      - "C:/Windows/System32/tapi.com"
+      - "C:/Windows/System32/tapi.exe"
+      - "C:/Windows/System32/tapi"
+      - "C:/Windows/tapi.com"
+      - "C:/Windows/tapi.exe"
+      - "C:/Windows/tapi"
+      - "C:/Windows/System32/wbem/tapi.com"
+      - "C:/Windows/System32/wbem/tapi.exe"
+      - "C:/Windows/System32/wbem/tapi"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/tapi.com"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/tapi.exe"
+      - "C:/Windows/System32/WindowsPowerShell/v1.0/tapi"
+      - "C:/Windows/System32/OpenSSH/tapi.com"
+      - "C:/Windows/System32/OpenSSH/tapi.exe"
+      - "C:/Windows/System32/OpenSSH/tapi"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/tapi.com"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/tapi.exe"
+      - "C:/Program Files/Microsoft SQL Server/170/Tools/Binn/tapi"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/tapi.com"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/tapi.exe"
+      - "C:/Users/ASUS/AppData/Local/Muse Hub/lib/tapi"
+      - "C:/Program Files/Git/cmd/tapi.com"
+      - "C:/Program Files/Git/cmd/tapi.exe"
+      - "C:/Program Files/Git/cmd/tapi"
+      - "C:/flutter/bin/tapi.com"
+      - "C:/flutter/bin/tapi.exe"
+      - "C:/flutter/bin/tapi"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/tapi.com"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/tapi.exe"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_HOME%/tapi"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/tapi.com"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/tapi.exe"
+      - "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/%NVM_SYMLINK%/tapi"
+      - "C:/Program Files/GitHub CLI/tapi.com"
+      - "C:/Program Files/GitHub CLI/tapi.exe"
+      - "C:/Program Files/GitHub CLI/tapi"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/tapi.com"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/tapi.exe"
+      - "C:/Program Files (x86)/Windows Kits/10/Windows Performance Toolkit/tapi"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/tapi.com"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/tapi.exe"
+      - "C:/Users/ASUS/AppData/Local/Programs/OpenAI/Codex/bin/tapi"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/tapi.com"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/tapi.exe"
+      - "C:/Users/ASUS/AppData/Local/Microsoft/WindowsApps/tapi"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/tapi.com"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/tapi.exe"
+      - "C:/intelFPGA/18.1/modelsim_ase/win32aloem/tapi"
+      - "C:/Users/ASUS/.dotnet/tools/tapi.com"
+      - "C:/Users/ASUS/.dotnet/tools/tapi.exe"
+      - "C:/Users/ASUS/.dotnet/tools/tapi"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/tapi.com"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/tapi.exe"
+      - "C:/Users/ASUS/AppData/Local/Programs/Microsoft VS Code/bin/tapi"
+      - "C:/Users/ASUS/AppData/Roaming/npm/tapi.com"
+      - "C:/Users/ASUS/AppData/Roaming/npm/tapi.exe"
+      - "C:/Users/ASUS/AppData/Roaming/npm/tapi"
+      - "C:/gifting-app/cursor/resources/app/bin/tapi.com"
+      - "C:/gifting-app/cursor/resources/app/bin/tapi.exe"
+      - "C:/gifting-app/cursor/resources/app/bin/tapi"
+      - "C:/Users/ASUS/.local/bin/tapi.com"
+      - "C:/Users/ASUS/.local/bin/tapi.exe"
+      - "C:/Users/ASUS/.local/bin/tapi"
+      - "C:/Users/ASUS/AppData/Local/nvm/tapi.com"
+      - "C:/Users/ASUS/AppData/Local/nvm/tapi.exe"
+      - "C:/Users/ASUS/AppData/Local/nvm/tapi"
+      - "C:/nvm4w/nodejs/tapi.com"
+      - "C:/nvm4w/nodejs/tapi.exe"
+      - "C:/nvm4w/nodejs/tapi"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/tapi.com"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/tapi.exe"
+      - "C:/Users/ASUS/AppData/Local/Programs/Ollama/tapi"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/tapi.com"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/tapi.exe"
+      - "C:/Users/ASUS/AppData/Local/cursor-agent/tapi"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/tapi.com"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/tapi.exe"
+      - "C:/Users/ASUS/.cursor/extensions/openai.chatgpt-26.1209.21055-win32-x64/bin/windows-x86_64/tapi"
+    found: false
+    search_context:
+      ENV{PATH}:
+        - "C:\\Users\\ASUS\\.codex\\tmp\\arg0-windows\\codex-arg0FiEQPR"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path"
+        - "C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath"
+        - "C:\\WINDOWS\\system32"
+        - "C:\\WINDOWS"
+        - "C:\\WINDOWS\\System32\\Wbem"
+        - "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\"
+        - "C:\\WINDOWS\\System32\\OpenSSH\\"
+        - "C:\\Program Files\\Microsoft SQL Server\\170\\Tools\\Binn\\"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\Program Files\\Git\\cmd"
+        - "C:\\flutter\\bin"
+        - "%NVM_HOME%"
+        - "%NVM_SYMLINK%"
+        - "C:\\Program Files\\GitHub CLI\\"
+        - "C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\"
+        - "C:\\Program Files\\Microsoft\\jdk-21.0.13.103-hotspot\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Microsoft\\WindowsApps"
+        - "C:\\intelFPGA\\18.1\\modelsim_ase\\win32aloem"
+        - "C:\\Users\\ASUS\\.dotnet\\tools"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Microsoft VS Code\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Roaming\\npm"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Muse Hub\\lib"
+        - "C:\\gifting-app\\cursor\\resources\\app\\bin"
+        - "C:\\Users\\ASUS\\.local\\bin"
+        - "C:\\Users\\ASUS\\AppData\\Local\\nvm"
+        - "C:\\nvm4w\\nodejs"
+        - "C:\\Users\\ASUS\\AppData\\Local\\Programs\\Ollama"
+        - "C:\\Users\\ASUS\\AppData\\Local\\cursor-agent"
+        - "c:\\Users\\ASUS\\.cursor\\extensions\\openai.chatgpt-26.1209.21055-win32-x64\\bin\\windows-x86_64"
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeDetermineCompilerABI.cmake:83 (try_compile)"
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeTestCCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:6 (project)"
+    checks:
+      - "Detecting C compiler ABI info"
+    directories:
+      source: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/hm/CMakeFiles/CMakeScratch/TryCompile-nn2m5m"
+      binary: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/hm/CMakeFiles/CMakeScratch/TryCompile-nn2m5m"
+    cmakeVariables:
+      CMAKE_C_FLAGS: ""
+      CMAKE_C_FLAGS_DEBUG: ""
+      CMAKE_EXE_LINKER_FLAGS: ""
+    buildResult:
+      variable: "CMAKE_C_ABI_COMPILED"
+      cached: true
+      stdout: |
+        Change Dir: 'C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/hm/CMakeFiles/CMakeScratch/TryCompile-nn2m5m'
+        
+        Run Build Command(s): C:\\Users\\ASUS\\.pico-sdk\\ninja\\v1.13.2\\ninja.exe -v cmTC_0f370
+        [1/2] C:\\msys64\\ucrt64\\bin\\gcc.exe    -o CMakeFiles\\cmTC_0f370.dir\\CMakeCCompilerABI.c.obj -c C:\\Users\\ASUS\\.pico-sdk\\cmake\\v4.3.4\\share\\cmake-4.3\\Modules\\CMakeCCompilerABI.c
+        FAILED: [code=1] CMakeFiles/cmTC_0f370.dir/CMakeCCompilerABI.c.obj 
+        C:\\msys64\\ucrt64\\bin\\gcc.exe    -o CMakeFiles\\cmTC_0f370.dir\\CMakeCCompilerABI.c.obj -c C:\\Users\\ASUS\\.pico-sdk\\cmake\\v4.3.4\\share\\cmake-4.3\\Modules\\CMakeCCompilerABI.c
+        ninja: build stopped: subcommand failed.
+        
+      exitCode: 1
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "C:/Users/ASUS/.pico-sdk/cmake/v4.3.4/share/cmake-4.3/Modules/CMakeTestCCompiler.cmake:56 (try_compile)"
+      - "CMakeLists.txt:6 (project)"
+    checks:
+      - "Check for working C compiler: C:/msys64/ucrt64/bin/gcc.exe"
+    directories:
+      source: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/hm/CMakeFiles/CMakeScratch/TryCompile-m51faz"
+      binary: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/hm/CMakeFiles/CMakeScratch/TryCompile-m51faz"
+    cmakeVariables:
+      CMAKE_C_FLAGS: ""
+      CMAKE_C_FLAGS_DEBUG: ""
+      CMAKE_EXE_LINKER_FLAGS: ""
+    buildResult:
+      variable: "CMAKE_C_COMPILER_WORKS"
+      cached: true
+      stdout: |
+        Change Dir: 'C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/hm/CMakeFiles/CMakeScratch/TryCompile-m51faz'
+        
+        Run Build Command(s): C:\\Users\\ASUS\\.pico-sdk\\ninja\\v1.13.2\\ninja.exe -v cmTC_78644
+        [1/2] C:\\msys64\\ucrt64\\bin\\gcc.exe    -o CMakeFiles\\cmTC_78644.dir\\testCCompiler.c.obj -c C:\\Users\\ASUS\\Desktop\\Emb-MS3\\Embedded-Systems-repo\\hm\\CMakeFiles\\CMakeScratch\\TryCompile-m51faz\\testCCompiler.c
+        FAILED: [code=1] CMakeFiles/cmTC_78644.dir/testCCompiler.c.obj 
+        C:\\msys64\\ucrt64\\bin\\gcc.exe    -o CMakeFiles\\cmTC_78644.dir\\testCCompiler.c.obj -c C:\\Users\\ASUS\\Desktop\\Emb-MS3\\Embedded-Systems-repo\\hm\\CMakeFiles\\CMakeScratch\\TryCompile-m51faz\\testCCompiler.c
+        ninja: build stopped: subcommand failed.
+        
+      exitCode: 1
+...

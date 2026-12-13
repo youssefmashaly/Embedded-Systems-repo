@@ -1,6 +1,7 @@
 /* Host test: console line assembler and command parser (console.c). */
 #include "tiny_test.h"
 #include "console.h"
+#include "rtos_msgs.h"
 
 static con_cmd_t P(const char *s) { con_cmd_t c; console_parse(s, &c); return c; }
 
@@ -11,6 +12,32 @@ int main(int argc, char **argv)
     CHECK(P("").kind == CON_EMPTY && P("   ").kind == CON_EMPTY, "empty line");
     CHECK(P("rtos").kind == CON_RTOS && P("RTOS").kind == CON_RTOS && P("  rtos  ").kind == CON_RTOS, "rtos (any case)");
     CHECK(P("b").kind == CON_BUZZER && P("help").kind == CON_HELP, "b / help");
+    CHECK(P("console quiet").kind == CON_CONSOLE_QUIET &&
+          P("CONSOLE VERBOSE").kind == CON_CONSOLE_VERBOSE &&
+          P("console status").kind == CON_CONSOLE_STATUS, "human console modes");
+    CHECK(P("telemetry on").kind == CON_TELEMETRY_ON &&
+          P("telemetry off").kind == CON_TELEMETRY_OFF &&
+          P("telemetry status").kind == CON_TELEMETRY_STATUS, "machine telemetry subscription");
+    CHECK(P("console quiet now").kind == CON_BAD_ARGS &&
+          P("console").kind == CON_BAD_ARGS && P("telemetry bogus").kind == CON_BAD_ARGS,
+          "invalid output-mode commands refused");
+    c = P("demo on"); CHECK(c.kind == CON_MANUAL_DEMO && c.num == SERVO_CMD_DEMO_ON, "manual sonar demo on");
+    CHECK(SERVO_CMD_DEMO_ON == 108 && SERVO_CMD_DEMO_OFF == 109 &&
+          SERVO_CMD_DEMO_SELECT == 110 && SERVO_CMD_DEMO_DROP == 111 &&
+          SERVO_CMD_DEMO_STATUS == 112, "USB bench command result IDs stable");
+    c = P("rservo demo start"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_RESET_TEST_START,
+                                       "guarded reset bench start parsed");
+    c = P("rservo demo stop"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_RESET_TEST_STOP,
+                                      "reset bench STOP parsed");
+    CHECK(P("rservo demo now").kind == CON_BAD_ARGS && P("rservo demo start 600").kind == CON_BAD_ARGS,
+          "no arbitrary reset bench pulse argument");
+    c = P("demo column 2"); CHECK(c.kind == CON_MANUAL_DEMO && c.num == SERVO_CMD_DEMO_SELECT && c.us == 2, "manual C2");
+    c = P("demo column 3"); CHECK(c.kind == CON_MANUAL_DEMO && c.num == SERVO_CMD_DEMO_SELECT && c.us == 3, "manual C3");
+    c = P("demo drop"); CHECK(c.kind == CON_MANUAL_DEMO && c.num == SERVO_CMD_DEMO_DROP, "manual drop");
+    c = P("demo off"); CHECK(c.kind == CON_MANUAL_DEMO && c.num == SERVO_CMD_DEMO_OFF, "manual demo off");
+    c = P("demo column 1"); CHECK(c.kind == CON_MANUAL_DEMO && c.num == SERVO_CMD_DEMO_SELECT && c.us == 1, "manual C1");
+    CHECK(P("demo column 4").kind == CON_BAD_ARGS && P("demo drop now").kind == CON_BAD_ARGS,
+          "manual demo only allows fixed C1/C2/C3 and no extra args");
     c = P("launch missiles"); CHECK(c.kind == CON_UNKNOWN && strstr(c.err, "launch"), "unknown command echoed");
     CHECK(P("cal").kind == CON_CAL_HELP && P("cal help").kind == CON_CAL_HELP, "cal help");
     CHECK(P("cal status").kind == CON_CAL_STATUS, "cal status");
@@ -75,6 +102,58 @@ int main(int argc, char **argv)
     CHECK(P("rservo test now").kind == CON_BAD_ARGS && P("rservo spin").kind == CON_BAD_ARGS &&
           P("rservo status x").kind == CON_BAD_ARGS, "rservo: junk refused");
     /* buzzer test: "buzz test" = "b" (same DCMD_TONE_TEST path) */
+    console_parse("dservo test", &c);
+    CHECK(c.kind == CON_RSERVO_CMD && c.num == 100, "drop servo bench command is separate from the reset servo");
+    CHECK(P("dservo status").kind == CON_DSERVO_STATUS && P("dservo help").kind == CON_DSERVO_HELP,
+          "drop status and help");
+    c = P("dservo cal start"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_CAL_START && c.gate == ACT_GATE_DROP,
+                                   "drop calibration start");
+    c = P("dservo step -50"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_STEP && c.step == -50,
+                                   "drop negative step");
+    c = P("dservo step +50"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_STEP && c.step == 50,
+                                   "drop positive step");
+    c = P("rservo mark open"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_MARK_OPEN && c.gate == ACT_GATE_RESET,
+                                    "reset mark open");
+    c = P("rservo cal start 1475"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_CAL_START && c.us == 1475,
+                                          "reset first pulse must be explicit");
+    c = P("rservo cal start 1150"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_CAL_START && c.us == 1150,
+                                          "verified closed reference can be an explicit first pulse");
+    c = P("rservo step -50"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_STEP && c.step == -50 &&
+                                       c.gate == ACT_GATE_RESET, "reset 50 us DOWN step parsed");
+    c = P("rservo step +50"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_STEP && c.step == 50 &&
+                                       c.gate == ACT_GATE_RESET, "reset 50 us UP step parsed");
+    CHECK(P("dservo step -25").kind == CON_BAD_ARGS && P("dservo step +25").kind == CON_BAD_ARGS,
+          "fine steps are RESET-only; DROP command set unchanged");
+    CHECK(P("rservo step -25").kind == CON_BAD_ARGS && P("rservo step +25").kind == CON_BAD_ARGS,
+          "experimental RESET command path refuses 25 us steps");
+    CHECK(P("rservo cal start").kind == CON_BAD_ARGS && P("rservo cal start 1500 junk").kind == CON_BAD_ARGS,
+          "reset calibration cannot default to 1500 us or accept trailing words");
+    c = P("rservo off"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_RESET_OFF,
+                                  "reset PWM off command");
+    c = P("rservo cal finish"); CHECK(c.kind == CON_RSERVO_CMD && c.num == SERVO_CMD_CAL_FINISH,
+                                     "reset calibration finish");
+    CHECK(P("dservo step +500").kind == CON_BAD_ARGS && P("rservo step -500").kind == CON_BAD_ARGS &&
+          P("dservo mark left").kind == CON_BAD_ARGS, "unsafe or unknown calibration requests refused");
+    CHECK(P("motion aligned").kind == CON_BAD_ARGS, "no console alignment bypass");
+    CHECK(P("motion status").kind == CON_MOTION_STATUS, "read-only motion status");
+    c = P("motion observe"); CHECK(c.kind == CON_MOTION_CMD && c.num == MCMD_SENSOR_OBSERVE, "sensor witness start");
+    c = P("motion mark 1"); CHECK(c.kind == CON_MOTION_CMD && c.num == MCMD_MARK_COLUMN && c.us == 1, "manual C1 mark");
+    c = P("motion mark 2"); CHECK(c.kind == CON_MOTION_CMD && c.num == MCMD_MARK_COLUMN && c.us == 2, "manual C2 mark");
+    c = P("motion mark 3"); CHECK(c.kind == CON_MOTION_CMD && c.num == MCMD_MARK_COLUMN && c.us == 3, "manual C3 mark");
+    CHECK(P("motion mark 4").kind == CON_BAD_ARGS, "invalid manual column refused");
+    c = P("motion sign +"); CHECK(c.kind == CON_MOTION_CMD && c.num == MCMD_SET_SONAR_SIGN && c.us == 1, "positive sonar sign");
+    c = P("motion sign -"); CHECK(c.kind == CON_MOTION_CMD && c.num == MCMD_SET_SONAR_SIGN && c.us == 2, "negative sonar sign");
+    c = P("motor bench arm unloaded"); CHECK(c.kind == CON_MOTOR_BENCH && c.num == 1, "explicit unloaded arm");
+    CHECK(c.us == 1, "default bench level 1");
+    c = P("motor bench arm unloaded 2"); CHECK(c.kind == CON_MOTOR_BENCH && c.num == 1 && c.us == 2, "bench level 2");
+    c = P("motor bench arm unloaded 3"); CHECK(c.kind == CON_MOTOR_BENCH && c.num == 1 && c.us == 3, "bench level 3");
+    c = P("motor bench arm unloaded 4"); CHECK(c.kind == CON_BAD_ARGS, "reject bench level 4");
+    c = P("motor bench a"); CHECK(c.kind == CON_MOTOR_BENCH && c.num == 2, "DIR0 test");
+    c = P("motor bench b"); CHECK(c.kind == CON_MOTOR_BENCH && c.num == 3, "DIR1 test");
+    c = P("motor bench stop"); CHECK(c.kind == CON_MOTOR_BENCH && c.num == 4, "motor stop");
+    c = P("motor bench status"); CHECK(c.kind == CON_MOTOR_BENCH && c.num == 5, "motor bench status");
+    c = P("motor bench arm"); CHECK(c.kind == CON_BAD_ARGS, "arm requires unloaded declaration");
+    CHECK(P("motion sign x").kind == CON_BAD_ARGS, "invalid sonar sign refused");
     CHECK(P("buzz test").kind == CON_BUZZER && P("BUZZ TEST").kind == CON_BUZZER, "buzz test");
     CHECK(P("buzz").kind == CON_BAD_ARGS && P("buzz loud").kind == CON_BAD_ARGS && P("buzz test 5").kind == CON_BAD_ARGS,
           "buzz: only 'buzz test'");

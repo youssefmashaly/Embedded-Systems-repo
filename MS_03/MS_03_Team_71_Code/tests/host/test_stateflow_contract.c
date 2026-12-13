@@ -65,6 +65,7 @@ static void boot(H *h, bool homed)
     memset(h, 0, sizeof *h);
     h->now = 1000;
     sup_init(&h->s, h->now, SESSION);
+    h->s.in.drop_servo_ready = h->s.in.reset_servo_ready = true;
     step(h, 10);
     if (homed) { mevt(h, MEVT_HOMED, 0); step(h, 10); }
 }
@@ -116,16 +117,19 @@ int main(int argc, char **argv)
 
     id = to_validating(&h);
     cam(&h, SESSION, id, CAM_ERROR); step(&h, 10);
-    CHECK(st(&h) == FSM_CAMERA_ERROR && !h.open_reset && h.tone == 0 && h.s.out.total == 9, "a: ERROR -> CAMERA_ERROR, no reset, no tone, counts kept");
+    CHECK(st(&h) == FSM_CAMERA_ERROR && !h.open_reset && h.tone == TONE_CAMERA && h.s.out.total == 9,
+          "a: ERROR -> CAMERA_ERROR tone, no reset, counts kept");
     press(&h, BTN_CONFIRM); step(&h, 10);
     uint32_t id2 = h.cam_id;
     CHECK(id2 != 0 && id2 != id && st(&h) == FSM_VALIDATING, "a: Confirm in CAMERA_ERROR retries with a NEW id");
     cam(&h, SESSION, id2, CAM_TIMEOUT); step(&h, 10);
-    CHECK(st(&h) == FSM_CAMERA_ERROR && !h.open_reset && h.tone == 0, "a: link TIMEOUT -> CAMERA_ERROR, no reset, no tone");
+    CHECK(st(&h) == FSM_CAMERA_ERROR && !h.open_reset && h.tone == TONE_CAMERA,
+          "a: link TIMEOUT -> CAMERA_ERROR tone, no reset");
 
     id = to_validating(&h);
     step(&h, VALIDATION_TIMEOUT_MS);
-    CHECK(st(&h) == FSM_CAMERA_ERROR && !h.open_reset && h.tone == 0, "a: FSM's own 15 s timeout -> CAMERA_ERROR, no reset, no tone");
+    CHECK(st(&h) == FSM_CAMERA_ERROR && !h.open_reset && h.tone == TONE_CAMERA,
+          "a: FSM's own 15 s timeout -> CAMERA_ERROR tone, no reset");
     cam(&h, SESSION, id, CAM_INVALID); step(&h, 10);
     CHECK(st(&h) == FSM_CAMERA_ERROR && !h.open_reset && h.tone == 0, "a: late INVALID after the timeout ignored (no reset, no lose)");
 

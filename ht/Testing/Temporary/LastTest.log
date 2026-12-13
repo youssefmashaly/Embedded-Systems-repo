@@ -1,0 +1,705 @@
+Start testing: Dec 13 04:14 Egypt Standard Time
+----------------------------------------------------------
+1/38 Testing: test_debounce
+1/38 Test: test_debounce
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_debounce.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_debounce" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+ok:   held button gives exactly one press
+ok:   release gives exactly one release
+ok:   button re-arms after release
+ok:   bounce on press -> one press
+ok:   10 ms glitch ignored
+ok:   held at boot -> no press event
+ok:   press detected across millisecond-counter wrap
+
+ALL HOST TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_debounce" end time: Dec 13 04:14 Egypt Standard Time
+"test_debounce" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/38 Testing: test_pinout
+2/38 Test: test_pinout
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_pinout.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_pinout" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+24 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_pinout" end time: Dec 13 04:14 Egypt Standard Time
+"test_pinout" time elapsed: 00:00:00
+----------------------------------------------------------
+
+3/38 Testing: test_counters
+3/38 Test: test_counters
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_counters.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_counters" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+ok:   reset -> [0,0,0]
+ok:   reset -> total 0
+ok:   [0,0,0] is not complete
+ok:   column accepts 3 pieces
+ok:   full column: can_add is false
+ok:   4th piece -> ERR_FULL
+ok:   4th piece leaves count at 3
+ok:   other columns untouched
+ok:   column accepts 3 pieces
+ok:   full column: can_add is false
+ok:   4th piece -> ERR_FULL
+ok:   4th piece leaves count at 3
+ok:   other columns untouched
+ok:   column accepts 3 pieces
+ok:   full column: can_add is false
+ok:   4th piece -> ERR_FULL
+ok:   4th piece leaves count at 3
+ok:   other columns untouched
+ok:   bad column -> ERR_BAD_COLUMN
+ok:   bad column: can_add is false
+ok:   bad column: get returns 0
+ok:   bad column -> ERR_BAD_COLUMN
+ok:   bad column: can_add is false
+ok:   bad column: get returns 0
+ok:   bad column -> ERR_BAD_COLUMN
+ok:   bad column: can_add is false
+ok:   bad column: get returns 0
+ok:   bad column -> ERR_BAD_COLUMN
+ok:   bad column: can_add is false
+ok:   bad column: get returns 0
+ok:   bad columns changed nothing
+ok:   [3,3,2] -> total 8, not complete
+ok:   9th piece accepted
+ok:   [3,3,3] -> total 9, complete
+ok:   at [3,3,3] every column refuses
+ok:   reset after complete -> [0,0,0]
+ok:   accepts again after reset
+ok:   all 64 states: total, complete, can_add correct
+
+ALL TESTS PASSED (0 failures)
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_counters" end time: Dec 13 04:14 Egypt Standard Time
+"test_counters" time elapsed: 00:00:00
+----------------------------------------------------------
+
+4/38 Testing: test_fsm
+4/38 Test: test_fsm
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_fsm.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_fsm" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+
+90 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_fsm" end time: Dec 13 04:14 Egypt Standard Time
+"test_fsm" time elapsed: 00:00:00
+----------------------------------------------------------
+
+5/38 Testing: test_fsm_startover_anytime
+5/38 Test: test_fsm_startover_anytime
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_fsm_startover_anytime.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_fsm_startover_anytime" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+
+89 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"test_fsm_startover_anytime" end time: Dec 13 04:14 Egypt Standard Time
+"test_fsm_startover_anytime" time elapsed: 00:00:00
+----------------------------------------------------------
+
+6/38 Testing: test_fsm_ms3
+6/38 Test: test_fsm_ms3
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_fsm_ms3.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_fsm_ms3" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_fsm_ms3: 53 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_fsm_ms3" end time: Dec 13 04:14 Egypt Standard Time
+"test_fsm_ms3" time elapsed: 00:00:00
+----------------------------------------------------------
+
+7/38 Testing: test_rtos_config
+7/38 Test: test_rtos_config
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_rtos_config.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_rtos_config" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_rtos_config: 30 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_rtos_config" end time: Dec 13 04:14 Egypt Standard Time
+"test_rtos_config" time elapsed: 00:00:00
+----------------------------------------------------------
+
+8/38 Testing: test_actuators
+8/38 Test: test_actuators
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_actuators.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_actuators" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_actuators: 45 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"test_actuators" end time: Dec 13 04:14 Egypt Standard Time
+"test_actuators" time elapsed: 00:00:00
+----------------------------------------------------------
+
+9/38 Testing: test_servo_cal
+9/38 Test: test_servo_cal
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_servo_cal.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_servo_cal" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+servo_cal: 55 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"test_servo_cal" end time: Dec 13 04:14 Egypt Standard Time
+"test_servo_cal" time elapsed: 00:00:00
+----------------------------------------------------------
+
+10/38 Testing: test_reset_hal
+10/38 Test: test_reset_hal
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_reset_hal.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_reset_hal" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+reset HAL startup: PASS
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_reset_hal" end time: Dec 13 04:14 Egypt Standard Time
+"test_reset_hal" time elapsed: 00:00:00
+----------------------------------------------------------
+
+11/38 Testing: test_rservo
+11/38 Test: test_rservo
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_rservo.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_rservo" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_rservo: 37 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"test_rservo" end time: Dec 13 04:14 Egypt Standard Time
+"test_rservo" time elapsed: 00:00:00
+----------------------------------------------------------
+
+12/38 Testing: test_sonar
+12/38 Test: test_sonar
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_sonar.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_sonar" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_sonar: 15 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_sonar" end time: Dec 13 04:14 Egypt Standard Time
+"test_sonar" time elapsed: 00:00:00
+----------------------------------------------------------
+
+13/38 Testing: test_motion_safety
+13/38 Test: test_motion_safety
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_motion_safety.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_motion_safety" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_motion_safety: 56 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_motion_safety" end time: Dec 13 04:14 Egypt Standard Time
+"test_motion_safety" time elapsed: 00:00:00
+----------------------------------------------------------
+
+14/38 Testing: test_motion_safety_servocr
+14/38 Test: test_motion_safety_servocr
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_motion_safety_servocr.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_motion_safety_servocr" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_motion_safety: 56 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"test_motion_safety_servocr" end time: Dec 13 04:14 Egypt Standard Time
+"test_motion_safety_servocr" time elapsed: 00:00:00
+----------------------------------------------------------
+
+15/38 Testing: test_sonar_motion
+15/38 Test: test_sonar_motion
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_sonar_motion.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_sonar_motion" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+PASS sign=+1 0->1 delta=+0.60 cm
+PASS sign=+1 0->2 delta=+7.60 cm
+PASS sign=+1 0->3 delta=+13.90 cm
+PASS sign=+1 1->1 delta=+0.00 cm
+PASS sign=+1 1->2 delta=+7.00 cm
+PASS sign=+1 1->3 delta=+13.30 cm
+PASS sign=+1 2->1 delta=-7.00 cm
+PASS sign=+1 2->2 delta=+0.00 cm
+PASS sign=+1 2->3 delta=+6.30 cm
+PASS sign=+1 3->1 delta=-13.30 cm
+PASS sign=+1 3->2 delta=-6.30 cm
+PASS sign=+1 3->3 delta=+0.00 cm
+PASS sign=+1 1->HOME delta=-0.60 cm
+PASS sign=+1 2->HOME delta=-7.60 cm
+PASS sign=+1 3->HOME delta=-13.90 cm
+PASS safety cases
+PASS manual survey measured targets and motor interlock
+PASS manual survey with gate movement interlock open; powered movement refused
+test_sonar_motion PASS
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_sonar_motion" end time: Dec 13 04:14 Egypt Standard Time
+"test_sonar_motion" time elapsed: 00:00:00
+----------------------------------------------------------
+
+16/38 Testing: test_sonar_motion_reverse_sensor
+16/38 Test: test_sonar_motion_reverse_sensor
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_sonar_motion_reverse_sensor.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_sonar_motion_reverse_sensor" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+PASS sign=-1 0->1 delta=+0.60 cm
+PASS sign=-1 0->2 delta=+7.60 cm
+PASS sign=-1 0->3 delta=+14.60 cm
+PASS sign=-1 1->1 delta=+0.00 cm
+PASS sign=-1 1->2 delta=+7.00 cm
+PASS sign=-1 1->3 delta=+14.00 cm
+PASS sign=-1 2->1 delta=-7.00 cm
+PASS sign=-1 2->2 delta=+0.00 cm
+PASS sign=-1 2->3 delta=+7.00 cm
+PASS sign=-1 3->1 delta=-14.00 cm
+PASS sign=-1 3->2 delta=-7.00 cm
+PASS sign=-1 3->3 delta=+0.00 cm
+PASS sign=-1 1->HOME delta=-0.60 cm
+PASS sign=-1 2->HOME delta=-7.60 cm
+PASS sign=-1 3->HOME delta=-14.60 cm
+PASS safety cases
+PASS manual survey measured targets and motor interlock
+PASS manual survey with gate movement interlock open; powered movement refused
+test_sonar_motion PASS
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"test_sonar_motion_reverse_sensor" end time: Dec 13 04:14 Egypt Standard Time
+"test_sonar_motion_reverse_sensor" time elapsed: 00:00:00
+----------------------------------------------------------
+
+17/38 Testing: test_sonar_motion_unconfigured
+17/38 Test: test_sonar_motion_unconfigured
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_sonar_motion_unconfigured.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_sonar_motion_unconfigured" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+PASS safety cases
+PASS manual survey measured targets and motor interlock
+PASS manual survey with gate movement interlock open; powered movement refused
+test_sonar_motion PASS
+<end of output>
+Test time =   0.06 sec
+----------------------------------------------------------
+Test Passed.
+"test_sonar_motion_unconfigured" end time: Dec 13 04:14 Egypt Standard Time
+"test_sonar_motion_unconfigured" time elapsed: 00:00:00
+----------------------------------------------------------
+
+18/38 Testing: test_sonar_motion_missing_end
+18/38 Test: test_sonar_motion_missing_end
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_sonar_motion_missing_end.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_sonar_motion_missing_end" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+PASS safety cases
+PASS manual survey measured targets and motor interlock
+PASS manual survey with gate movement interlock open; powered movement refused
+test_sonar_motion PASS
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"test_sonar_motion_missing_end" end time: Dec 13 04:14 Egypt Standard Time
+"test_sonar_motion_missing_end" time elapsed: 00:00:00
+----------------------------------------------------------
+
+19/38 Testing: test_sonar_motion_targets_unverified
+19/38 Test: test_sonar_motion_targets_unverified
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_sonar_motion_targets_unverified.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_sonar_motion_targets_unverified" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+PASS safety cases
+PASS manual survey measured targets and motor interlock
+PASS manual survey with gate movement interlock open; powered movement refused
+test_sonar_motion PASS
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"test_sonar_motion_targets_unverified" end time: Dec 13 04:14 Egypt Standard Time
+"test_sonar_motion_targets_unverified" time elapsed: 00:00:00
+----------------------------------------------------------
+
+20/38 Testing: test_sonar_targets
+20/38 Test: test_sonar_targets
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_sonar_targets.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_sonar_targets" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_sonar_targets PASS
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_sonar_targets" end time: Dec 13 04:14 Egypt Standard Time
+"test_sonar_targets" time elapsed: 00:00:00
+----------------------------------------------------------
+
+21/38 Testing: test_e2e
+21/38 Test: test_e2e
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_e2e.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_e2e" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_e2e: 64 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_e2e" end time: Dec 13 04:14 Egypt Standard Time
+"test_e2e" time elapsed: 00:00:00
+----------------------------------------------------------
+
+22/38 Testing: test_calib
+22/38 Test: test_calib
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_calib.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_calib" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_calib: 85 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_calib" end time: Dec 13 04:14 Egypt Standard Time
+"test_calib" time elapsed: 00:00:00
+----------------------------------------------------------
+
+23/38 Testing: test_cal_ctl
+23/38 Test: test_cal_ctl
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_cal_ctl.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_cal_ctl" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_cal_ctl: 143 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.04 sec
+----------------------------------------------------------
+Test Passed.
+"test_cal_ctl" end time: Dec 13 04:14 Egypt Standard Time
+"test_cal_ctl" time elapsed: 00:00:00
+----------------------------------------------------------
+
+24/38 Testing: test_console
+24/38 Test: test_console
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_console.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_console" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_console: 113 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_console" end time: Dec 13 04:14 Egypt Standard Time
+"test_console" time elapsed: 00:00:00
+----------------------------------------------------------
+
+25/38 Testing: test_motor_bench
+25/38 Test: test_motor_bench
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_motor_bench.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_motor_bench" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+motor bench PASS: startup off, A/B levels, arm, watchdog, deadtime, stop, fault, expiry
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_motor_bench" end time: Dec 13 04:14 Egypt Standard Time
+"test_motor_bench" time elapsed: 00:00:00
+----------------------------------------------------------
+
+26/38 Testing: test_manual_demo
+26/38 Test: test_manual_demo
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_manual_demo.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_manual_demo" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+manual sonar C1/C2/C3 selection, GP18, C3 band, three-drop cap and bench counts PASS
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"test_manual_demo" end time: Dec 13 04:14 Egypt Standard Time
+"test_manual_demo" time elapsed: 00:00:00
+----------------------------------------------------------
+
+27/38 Testing: test_reset_test
+27/38 Test: test_reset_test
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_reset_test.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_reset_test" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+supervised first CLOSED pulse, 50us bounded steps, 5s hold, return, abort, GP15 regression PASS
+<end of output>
+Test time =   0.08 sec
+----------------------------------------------------------
+Test Passed.
+"test_reset_test" end time: Dec 13 04:14 Egypt Standard Time
+"test_reset_test" time elapsed: 00:00:00
+----------------------------------------------------------
+
+28/38 Testing: test_reset_test_verified
+28/38 Test: test_reset_test_verified
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_reset_test_verified.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_reset_test_verified" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+supervised first CLOSED pulse, 50us bounded steps, 5s hold, return, abort, GP15 regression PASS
+<end of output>
+Test time =   0.06 sec
+----------------------------------------------------------
+Test Passed.
+"test_reset_test_verified" end time: Dec 13 04:14 Egypt Standard Time
+"test_reset_test_verified" time elapsed: 00:00:00
+----------------------------------------------------------
+
+29/38 Testing: test_diag_output
+29/38 Test: test_diag_output
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_diag_output.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_diag_output" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+diag_output: 11 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_diag_output" end time: Dec 13 04:14 Egypt Standard Time
+"test_diag_output" time elapsed: 00:00:00
+----------------------------------------------------------
+
+30/38 Testing: test_web_control
+30/38 Test: test_web_control
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_web_control.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_web_control" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+web_control: 40 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_web_control" end time: Dec 13 04:14 Egypt Standard Time
+"test_web_control" time elapsed: 00:00:00
+----------------------------------------------------------
+
+31/38 Testing: test_netcfg
+31/38 Test: test_netcfg
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_netcfg.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_netcfg" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_netcfg: 36 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_netcfg" end time: Dec 13 04:14 Egypt Standard Time
+"test_netcfg" time elapsed: 00:00:00
+----------------------------------------------------------
+
+32/38 Testing: test_link
+32/38 Test: test_link
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_link.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_link" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_link: 49 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_link" end time: Dec 13 04:14 Egypt Standard Time
+"test_link" time elapsed: 00:00:00
+----------------------------------------------------------
+
+33/38 Testing: test_proto
+33/38 Test: test_proto
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_proto.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_proto" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_proto: 55 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_proto" end time: Dec 13 04:14 Egypt Standard Time
+"test_proto" time elapsed: 00:00:00
+----------------------------------------------------------
+
+34/38 Testing: test_selftest
+34/38 Test: test_selftest
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_selftest.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_selftest" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_selftest: 41 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_selftest" end time: Dec 13 04:14 Egypt Standard Time
+"test_selftest" time elapsed: 00:00:00
+----------------------------------------------------------
+
+35/38 Testing: test_servo_cr
+35/38 Test: test_servo_cr
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_servo_cr.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_servo_cr" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_servo_cr: 28 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"test_servo_cr" end time: Dec 13 04:14 Egypt Standard Time
+"test_servo_cr" time elapsed: 00:00:00
+----------------------------------------------------------
+
+36/38 Testing: test_servo_motion
+36/38 Test: test_servo_motion
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_servo_motion.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_servo_motion" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_servo_motion: 16 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"test_servo_motion" end time: Dec 13 04:14 Egypt Standard Time
+"test_servo_motion" time elapsed: 00:00:00
+----------------------------------------------------------
+
+37/38 Testing: test_servo_motion_servocr
+37/38 Test: test_servo_motion_servocr
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_servo_motion_servocr.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_servo_motion_servocr" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_servo_motion: 16 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.03 sec
+----------------------------------------------------------
+Test Passed.
+"test_servo_motion_servocr" end time: Dec 13 04:14 Egypt Standard Time
+"test_servo_motion_servocr" time elapsed: 00:00:00
+----------------------------------------------------------
+
+38/38 Testing: test_stateflow_contract
+38/38 Test: test_stateflow_contract
+Command: "C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht/test_stateflow_contract.exe"
+Directory: C:/Users/ASUS/Desktop/Emb-MS3/Embedded-Systems-repo/ht
+"test_stateflow_contract" start time: Dec 13 04:14 Egypt Standard Time
+Output:
+----------------------------------------------------------
+test_stateflow_contract: 67 checks passed, 0 failed -> ALL TESTS PASSED
+<end of output>
+Test time =   0.02 sec
+----------------------------------------------------------
+Test Passed.
+"test_stateflow_contract" end time: Dec 13 04:14 Egypt Standard Time
+"test_stateflow_contract" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 13 04:14 Egypt Standard Time
