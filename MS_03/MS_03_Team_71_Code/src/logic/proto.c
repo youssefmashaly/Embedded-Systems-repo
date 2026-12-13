@@ -246,7 +246,7 @@ int proto_format_hello(char *buf, size_t cap, uint32_t boot_id)
 {
     int n = snprintf(buf, cap,
                      "{\"type\":\"hello\",\"proto\":%d,\"board\":\"pico_w\",\"boot_id\":%lu,"
-                     "\"fw\":\"team71-ms3\",\"link\":\"camera\"}\n",
+                     "\"fw\":\"team71-ms3-rtos\",\"bench_proto\":2,\"link\":\"wifi\"}\n",
                      PROTO_VERSION, (unsigned long)boot_id);
     return fit(n, cap);
 }

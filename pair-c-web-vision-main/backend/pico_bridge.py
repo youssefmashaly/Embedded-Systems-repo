@@ -27,6 +27,7 @@ Connection messages (shown on the dashboard as "Link" and printed in the termina
 import asyncio
 import json
 import re
+import socket
 import time
 
 CONTROL_TIMEOUT_S = 2.0
@@ -83,6 +84,63 @@ class SerialTransport:
             self.ser.close()
         except Exception:
             pass
+
+
+class WifiSocketTransport:
+    """One Pico-originated TCP session using the USB bridge's line protocol."""
+
+    is_wifi = True
+
+    def __init__(self, sock, peer):
+        self.sock, self.peer = sock, peer
+        self.pending = bytearray()
+
+    def read_line(self, timeout):
+        self.sock.settimeout(timeout)
+        while True:
+            end = self.pending.find(b"\n")
+            if end >= 0:
+                raw = bytes(self.pending[:end + 1])
+                del self.pending[:end + 1]
+                return raw.decode("utf-8", errors="replace")
+            try:
+                data = self.sock.recv(512)
+            except socket.timeout:
+                return None
+            if not data:
+                raise ConnectionError("Pico TCP session closed")
+            self.pending.extend(data)
+            if len(self.pending) > 2048 and b"\n" not in self.pending:
+                raise ValueError("oversize Pico TCP line")
+
+    def write_line(self, line):
+        self.sock.sendall((line + "\n").encode("utf-8"))
+
+    def close(self):
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        self.sock.close()
+
+
+class WifiInboundServer:
+    """The Pico dials the configured laptop IP; one TCP session owns control."""
+
+    def __init__(self, host="0.0.0.0", port=5005):
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.sock.bind((host, port))
+        self.sock.listen(1)
+        self.port = self.sock.getsockname()[1]
+
+    def accept(self):
+        self.sock.settimeout(1.0)
+        connection, peer = self.sock.accept()
+        return WifiSocketTransport(connection, peer)
+
+    def close(self):
+        self.sock.close()
 
 
 def describe_open_error(name, exc):
@@ -183,6 +241,10 @@ class PicoBridge:
                          now - self._telemetry_last_sent >= TELEMETRY_RENEW_S)):
                 await self._write("telemetry on", record=False)
                 self._telemetry_last_sent = now
+            if (self.transport is not None and getattr(self.transport, "is_wifi", False) and
+                    self._last_line_at is not None and now - self._last_line_at > 6.0):
+                self._lost("no Wi-Fi telemetry for 6 s")
+                continue
             if self.store.tick(now):
                 changed = True
             if (self._hardware_pending is not None and self._hardware_pending["future"].done() and
@@ -221,7 +283,7 @@ class PicoBridge:
 
     def _update_link(self, now):
         """While the port is open: which step are we at? Returns True if the message changed."""
-        name = self.link_name
+        name = self.link_name + (" (Pico %s)" % self.store.pico_ip if self.store.pico_ip else "")
         last = self._last_line_at if self._last_line_at is not None else self._opened_at
         if last is not None and now - last > self.no_data_after:
             return self._set_link("No data from %s for %.0f s - is the Pico running Pair B's firmware, "
@@ -252,6 +314,7 @@ class PicoBridge:
             self._set_link(describe_open_error(self.link_name, e))
         else:
             self._open_failing = False
+            self.store.pico_ip = self.transport.peer[0] if getattr(self.transport, "is_wifi", False) else None
             self._opened_at = self.clock()
             self._last_line_at = None
             self._seen_hello = self._seen_state = False
@@ -261,7 +324,7 @@ class PicoBridge:
         self.on_change()
 
     def _lost(self, why):
-        self._finish_hardware(False, "DISCONNECTED", "USB link lost", "refused")
+        self._finish_hardware(False, "DISCONNECTED", "Pico link lost", "refused")
         if self._control_pending is not None:
             pending = self._control_pending
             if not pending[3].done():
@@ -277,9 +340,10 @@ class PicoBridge:
         self._telemetry_last_sent = None
         self._safety_last_sent = None
         self.store.connected = False
+        self.store.pico_ip = None
         self.store.control_ready = False
         self._open_failing = True          # retries stay quiet until something new happens
-        self._set_link("%s disconnected (USB unplugged?): %s - retrying every %.0f s"
+        self._set_link("%s disconnected: %s - retrying every %.0f s"
                        % (self.link_name, why, REOPEN_EVERY_S))
         self.on_change()
 

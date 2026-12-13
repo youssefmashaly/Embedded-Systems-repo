@@ -40,7 +40,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.pico_bridge import PicoBridge, SerialTransport, no_vision_validator, CONTROL_ACTIONS, HARDWARE_TEST_COMMANDS
+from backend.pico_bridge import PicoBridge, SerialTransport, WifiInboundServer, no_vision_validator, CONTROL_ACTIONS, HARDWARE_TEST_COMMANDS
 from backend.pico_listener import PicoListener, SharedValidator, parse_listen
 from backend.sim_pico import SimPico
 from backend.state import MachineStore
@@ -139,7 +139,7 @@ class CameraValidator:
 
 
 def create_app(open_transport, source, validator=no_vision_validator, access_code=None,
-               link_name=None, log=None, pico_listen=None):
+               link_name=None, log=None, pico_listen=None, transport_kind=None, wifi_server=None):
     """Build the app. open_transport() makes a new SerialTransport / SimPico (or a test fake).
     validator: no_vision_validator (always error) or a CameraValidator (Phase 4).
     access_code: the team's code (None = not configured -> every login is refused).
@@ -153,6 +153,8 @@ def create_app(open_transport, source, validator=no_vision_validator, access_cod
             validator = SharedValidator(validator)
         listener = PicoListener(validator, pico_listen[0], pico_listen[1], log=log)
     store = MachineStore(source)
+    if transport_kind is not None:
+        store.transport_kind = transport_kind
     store.camera_readiness = "DISABLED" if vision_disabled else "NOT_VERIFIED"
     if hasattr(validator, "boot_id_source"):
         validator.boot_id_source = lambda: store.boot_id      # for the log file names
@@ -189,6 +191,8 @@ def create_app(open_transport, source, validator=no_vision_validator, access_cod
         if listener is not None:
             await listener.stop()
         bridge.stop()
+        if wifi_server is not None:
+            wifi_server.close()
         task.cancel()
 
     app = FastAPI(title="Pair C dashboard backend", lifespan=lifespan)
@@ -358,7 +362,11 @@ def main():
                    help="do not use the camera: every validation answers error")
     p.add_argument("--pico-listen", metavar="HOST:PORT",
                    help="also accept the Pico W over Wi-Fi (TCP), e.g. 0.0.0.0:5005 (allow the port in the firewall)")
+    p.add_argument("--wifi-listen", metavar="HOST:PORT",
+                   help="REAL Pico dashboard and controls over Wi-Fi TCP; do not combine with --port")
     args = p.parse_args()
+    if args.wifi_listen and (args.port or args.pico_listen):
+        raise SystemExit("--wifi-listen owns the Pico TCP session; use it without --port or --pico-listen")
     listen = None
     if args.pico_listen:
         try:
@@ -382,7 +390,18 @@ def main():
     else:
         print("Access code is configured (not printed).")
 
-    if args.port:
+    if args.wifi_listen:
+        try:
+            wifi_host, wifi_port = parse_listen(args.wifi_listen)
+            wifi_server = WifiInboundServer(wifi_host, wifi_port)
+        except (ValueError, OSError) as e:
+            raise SystemExit("--wifi-listen: %s" % e)
+        print("Using REAL Pico over Wi-Fi TCP on %s:%d. Waiting for Pico outbound connection." %
+              (wifi_host, wifi_server.port))
+        app = create_app(wifi_server.accept, source="pico", validator=validator,
+                         access_code=code, link_name="Wi-Fi TCP %s:%d" % (wifi_host, wifi_server.port),
+                         log=log_link, transport_kind="wifi", wifi_server=wifi_server)
+    elif args.port:
         print("Using REAL Pico on %s. Close the VS Code Serial Monitor first." % args.port)
         def open_live_transport():
             port = args.port

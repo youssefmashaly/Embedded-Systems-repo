@@ -49,6 +49,9 @@ static proto_lineacc_t s_acc;
 static int             s_sock = -1;
 static char            s_tx[160];
 static char            s_rx[128];
+static uint32_t        s_connect_attempts;
+static wifi_tx_line_t  s_dashboard_tx;
+static wifi_cmd_line_t s_dashboard_cmd;
 
 const camlink_t *camera_link_snapshot(void) { return &s_link; }
 
@@ -169,6 +172,10 @@ static bool wifi_connect(void)
         cyw43_arch_lwip_end();
         if (st == CYW43_LINK_UP) {
             xEventGroupSetBits(egStatus, STATUS_WIFI_UP);
+            cyw43_arch_lwip_begin();
+            uint32_t ip = cyw43_state.netif[CYW43_ITF_STA].ip_addr.addr;
+            cyw43_arch_lwip_end();
+            app_log(TASK_CAMERA, LOG_WIFI_IP, 0, (int32_t)ip);
             return true;
         }
         if (st == CYW43_LINK_FAIL || st == CYW43_LINK_NONET || st == CYW43_LINK_BADAUTH) {
@@ -185,6 +192,7 @@ static void close_socket(void)
 {
     if (s_sock >= 0) lwip_close(s_sock);
     s_sock = -1;
+    xEventGroupClearBits(egStatus, STATUS_WIFI_DASHBOARD);
 }
 
 /* Non-blocking connect, completion polled with select() in CAM_SLICE_MS slices. */
@@ -250,6 +258,9 @@ static bool send_all(const char *buf, int len)
 /* One connected session. Returns (with the socket closed) when the link is lost; `why` says why. */
 static const char *run_session(void)
 {
+    /* Discard lines from an older TCP session; the new host must subscribe again. */
+    xQueueReset(qWifiTx);
+    xQueueReset(qWifiCmd);
     int n = proto_format_hello(s_tx, sizeof s_tx, g_boot_id);
     if (n < 0 || !send_all(s_tx, n)) return "send hello failed";
     proto_lineacc_init(&s_acc);
@@ -265,6 +276,11 @@ static const char *run_session(void)
         int sv = service(true, 0);
         if (sv == SVC_TCP_FAILED) return "send request failed";
         if (sv == SVC_WIFI_TIMEOUT) return "laptop silent (validation timeout)";   /* half-open suspected: reconnect */
+        for (int sent = 0; sent < 3 && xQueueReceive(qWifiTx, &s_dashboard_tx, 0) == pdPASS; ++sent) {
+            size_t bytes = strnlen(s_dashboard_tx.s, sizeof s_dashboard_tx.s);
+            if (bytes == 0 || bytes >= sizeof s_dashboard_tx.s || !send_all(s_dashboard_tx.s, (int)bytes))
+                return "dashboard send failed";
+        }
         if (now_ms() - last_wifi_check >= CAM_WIFI_CHECK_MS) {
             last_wifi_check = now_ms();
             if (!wifi_is_up()) { xEventGroupClearBits(egStatus, STATUS_WIFI_UP); return "wifi lost"; }
@@ -282,8 +298,19 @@ static const char *run_session(void)
             return "connection reset";
         }
         for (int i = 0; i < got; i++) {
-            if (proto_lineacc_push(&s_acc, s_rx[i]) && camlink_on_line(&s_link, s_acc.buf, g_boot_id, &r))
-                post(&r);
+            if (!proto_lineacc_push(&s_acc, s_rx[i])) continue;
+            if (strncmp(s_acc.buf, "{\"type\":\"validation_result\"", 27) == 0) {
+                if (camlink_on_line(&s_link, s_acc.buf, g_boot_id, &r)) post(&r);
+            } else {
+                size_t len = strlen(s_acc.buf);
+                if (len > 0 && len < sizeof s_dashboard_cmd.s) {
+                    if (strcmp(s_acc.buf, "telemetry on") == 0)
+                        xEventGroupSetBits(egStatus, STATUS_WIFI_DASHBOARD);
+                    memcpy(s_dashboard_cmd.s, s_acc.buf, len + 1);
+                    if (xQueueSend(qWifiCmd, &s_dashboard_cmd, 0) != pdPASS)
+                        g_stats[TASK_CAMERA].q_drops++;
+                }
+            }
         }
     }
 }
@@ -460,6 +487,7 @@ void task_camera(void *arg)
             xEventGroupClearBits(egStatus, STATUS_WIFI_UP);
             if (!wifi_connect()) { wait_without_link(camlink_backoff_next(&s_link)); continue; }
         }
+        app_log(TASK_CAMERA, LOG_WIFI_ATTEMPT, 0, (int32_t)++s_connect_attempts);
         if (!tcp_connect()) { wait_without_link(camlink_backoff_next(&s_link)); continue; }
         camlink_backoff_reset(&s_link);
         const char *why = run_session();
