@@ -76,6 +76,8 @@ typedef enum {
 #define QLEN_USB_TX         2    /* CameraWiFi -> Diagnostics: validation_requested lines to print on USB */
 #define QLEN_RSERVO_CMD     2    /* Diagnostics -> Actuators: "rservo closed|open <us> / test" (reset servo GP14) */
 #define QLEN_USB_RX         4    /* Diagnostics -> CameraWiFi: parsed validation_result lines from USB */
+#define QLEN_WIFI_CMD       4    /* CameraWiFi -> Diagnostics: bounded dashboard lines */
+#define QLEN_WIFI_TX        3    /* Diagnostics -> CameraWiFi: complete telemetry/ack lines */
 
 /* ---------------- heartbeat freshness for the watchdog (ms) ----------------
  * Diagnostics feeds the hardware watchdog only if EVERY task set its heartbeat bit within its limit. */

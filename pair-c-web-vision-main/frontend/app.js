@@ -274,7 +274,7 @@ function render() {
 function renderBadge() {
   const b = $("badge");
   let text, cls;
-  if (source === "pico") { text = "LIVE · real Pico"; cls = "badge-live"; }
+  if (source === "pico") { text = "LIVE · real Pico · " + (snap?.transport === "wifi" ? "WI-FI" : "USB"); cls = "badge-live"; }
   else if (source === "sim") { text = "SIMULATED · no Pico"; cls = "badge-sim"; }
   else { text = "SOURCE UNKNOWN"; cls = "badge-unknown"; }
   if (dashboardOpen && !isLive()) { text += " · DISCONNECTED"; cls += " badge-down"; }
@@ -595,7 +595,7 @@ function renderFlags(st) {
     f.use.setAttribute("href", on === true ? "#i-unlock" : "#i-lock");
     f.state.textContent = ": " + (on === true ? "allowed" : on === false ? "not allowed" : "unknown");
   });
-  $("control-mode").textContent = source === "pico" ? "LIVE USB" : source === "sim" ? "SIMULATED" : "--";
+  $("control-mode").textContent = source === "pico" ? (snap?.transport === "wifi" ? "LIVE WI-FI" : "LIVE USB") : source === "sim" ? "SIMULATED" : "--";
   $("manual-demo-toggle").textContent = manual ? "END MANUAL SONAR DEMO" : "ENABLE MANUAL SONAR DEMO";
   $("manual-demo-toggle").disabled = !isLive() || source !== "pico" || !snap.control_ready || hardwarePending || resetBusy ||
     (manual ? demo.drop_running === true : !$("manual-demo-confirm").checked);

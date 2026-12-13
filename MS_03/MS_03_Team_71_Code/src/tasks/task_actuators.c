@@ -133,7 +133,11 @@ void task_actuators(void *arg)
         act_pulse_t rp;
         bool have_demo_ms = xQueuePeek(qMotorStatus, &s_demo_motor, 0) == pdPASS;
         const motor_status_t *demo_ms = &s_demo_motor;
-        bool reset_usb_up = (xEventGroupGetBits(egStatus) & STATUS_USB_UP) != 0;
+        EventBits_t links = xEventGroupGetBits(egStatus);
+        bool reset_usb_up = reset_test_active(&reset_test) && (links & STATUS_WIFI_RESET_OWNER) ?
+                            (links & STATUS_LINK_UP) != 0 :
+                            reset_test_active(&reset_test) ? (links & STATUS_USB_UP) != 0 :
+                            (links & (STATUS_USB_UP | STATUS_LINK_UP)) != 0;
         bool reset_test_safe = reset_usb_up && rctx.game_idle && !rctx.fault && !rctx.motor_busy &&
                                have_demo_ms && demo_ms->duty == 0 && !demo_ms->moving &&
                                !demo_ms->bench_armed && !demo_ms->bench_running &&
@@ -166,7 +170,7 @@ void task_actuators(void *arg)
             reset_test_abort(&reset_test);
             xEventGroupClearBits(egStatus, STATUS_RESET_TEST_ACTIVE);
             reset_test_report(SERVO_CMD_RESET_TEST_START, false,
-                              !reset_usb_up ? "USB_LINK_LOST_PWM_OFF" :
+                              !reset_usb_up ? "CONTROL_LINK_LOST_PWM_OFF" :
                               (have_demo_ms && (demo_ms->raw_right || demo_ms->raw_left)) ? "GP18_HIGH_PWM_OFF" :
                               rctx.fault ? "FAULT_LATCHED_PWM_OFF" : "INTERLOCK_DISARMED_PWM_OFF",
                               &reset_test);
@@ -249,7 +253,7 @@ void task_actuators(void *arg)
                                               reset_test_safe && !reset_test_active(&reset_test));
                 if (!ready) {
                     const char *why = reset_test_active(&reset_test) ? "TEST_BUSY" :
-                                      !reset_usb_up ? "USB_LINK_REQUIRED" :
+                                      !reset_usb_up ? "CONTROL_LINK_REQUIRED" :
                                       (have_demo_ms && (demo_ms->raw_right || demo_ms->raw_left)) ? "GP18_HIGH" :
                                       rctx.fault ? "FAULT_LATCHED" :
                                       !reset_test_safe ? "MOTOR_GATE_OR_DROP_INTERLOCK" :
@@ -516,6 +520,7 @@ void task_actuators(void *arg)
                 reset_test_report(SERVO_CMD_RESET_TEST_START, false, "PULSE_STATE_INVALID_DISARMED", &reset_test);
             }
         }
+        if (!reset_test_active(&reset_test)) xEventGroupClearBits(egStatus, STATUS_WIFI_RESET_OWNER);
         if (ev.opened[ACT_GATE_DROP] && !drop_test_owned)  send_evt(AEVT_DONE, ACT_OP_OPEN_DROP, 0);
         if (ev.closed[ACT_GATE_DROP] && !drop_test_owned)  send_evt(AEVT_DONE, ACT_OP_CLOSE_DROP, 0);
         if (ev.opened[ACT_GATE_RESET] && !rsv_owned) send_evt(AEVT_DONE, ACT_OP_OPEN_RESET, 0);

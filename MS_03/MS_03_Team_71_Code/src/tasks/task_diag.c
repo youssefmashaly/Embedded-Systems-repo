@@ -19,6 +19,7 @@
  * is shortened in CMake (PICO_STDIO_USB_STDOUT_TIMEOUT_US) so a stall cannot starve the watchdog.
  */
 #include <stdio.h>
+#include <stdarg.h>
 #include <string.h>
 #include "pico/stdlib.h"
 #include "web_control.h"
@@ -40,6 +41,95 @@
 #include "cal_ctl.h"
 #include "selftest.h"
 #include "rservo_logic.h"
+
+/* Diagnostics remains the only formatter. Complete public status/ack lines are copied to
+ * the existing CameraWiFi task's TCP socket. Never copy Wi-Fi provisioning text/secrets. */
+static wifi_tx_line_t s_wifi_line;
+static size_t s_wifi_len;
+static bool s_wifi_overflow;
+static bool wifi_public_line(const char *s)
+{
+    return s[0] == '{' || strncmp(s, "[DEMO]", 6) == 0 ||
+           strncmp(s, "[RESET-TEST]", 12) == 0 ||
+           strncmp(s, "[DSERVO]", 8) == 0 || strncmp(s, "[RSERVO]", 8) == 0 ||
+           strncmp(s, "[MOTOR-BENCH]", 13) == 0 ||
+           strncmp(s, "[CMD] buzzer", 12) == 0 ||
+           strncmp(s, "[BUZZ]", 6) == 0 ||
+           strncmp(s, " marks=", 7) == 0 ||
+           strncmp(s, "configured ABSOLUTE", 19) == 0 ||
+           strncmp(s, "status: gates_closed=", 21) == 0 ||
+           strncmp(s, "[WIFI] IP=", 10) == 0 ||
+           strncmp(s, "[WIFI] laptop TCP attempt", 25) == 0;
+}
+static int wifi_diag_printf(const char *fmt, ...)
+{
+    static char chunk[2048];
+    va_list args, copy;
+    va_start(args, fmt);
+    if (!(xEventGroupGetBits(egStatus) & STATUS_WIFI_DASHBOARD)) {
+        int result = stdio_usb_connected() ? vprintf(fmt, args) : 0;
+        va_end(args);
+        s_wifi_len = 0;
+        return result;
+    }
+    va_copy(copy, args);
+    int result = stdio_usb_connected() ? vprintf(fmt, args) : 0;
+    int n = vsnprintf(chunk, sizeof chunk, fmt, copy);
+    va_end(copy);
+    va_end(args);
+    if (n < 0 || (size_t)n >= sizeof chunk) { s_wifi_overflow = true; return result; }
+    for (int i = 0; i < n; ++i) {
+        if (chunk[i] == '\n') {
+            if (!s_wifi_overflow && s_wifi_len < sizeof s_wifi_line.s - 1) {
+                s_wifi_line.s[s_wifi_len++] = '\n';
+                s_wifi_line.s[s_wifi_len] = '\0';
+                if (wifi_public_line(s_wifi_line.s)) {
+                    if (xQueueSend(qWifiTx, &s_wifi_line, 0) != pdPASS) {
+                        static wifi_tx_line_t dropped;
+                        (void)xQueueReceive(qWifiTx, &dropped, 0);
+                        (void)xQueueSend(qWifiTx, &s_wifi_line, 0);
+                    }
+                }
+            }
+            s_wifi_len = 0; s_wifi_overflow = false;
+        } else if (!s_wifi_overflow) {
+            if (s_wifi_len < sizeof s_wifi_line.s - 2) s_wifi_line.s[s_wifi_len++] = chunk[i];
+            else s_wifi_overflow = true;
+        }
+    }
+    return result;
+}
+#define printf wifi_diag_printf
+
+static bool wifi_console_allowed(const con_cmd_t *c, const char *line)
+{
+    switch (c->kind) {
+    case CON_TELEMETRY_ON: case CON_MOTION_STATUS: case CON_BUZZER:
+    case CON_RSERVO_STATUS: case CON_DSERVO_STATUS:
+    case CON_MOTOR_BENCH: case CON_MANUAL_DEMO: return true;
+    case CON_PROTO_LINE: return strncmp(line, "{\"type\":\"control\"", 17) == 0;
+    case CON_RSERVO_CMD:
+        return c->num == SERVO_CMD_DROP_TEST || c->num == SERVO_CMD_RESET_TEST_START ||
+               c->num == SERVO_CMD_RESET_TEST_STOP ||
+               (c->num == SERVO_CMD_CAL_START && c->gate == ACT_GATE_RESET && c->us == 1150u) ||
+               (c->num == SERVO_CMD_STEP && c->gate == ACT_GATE_RESET &&
+                (c->step == -50 || c->step == 50));
+    default: return false;
+    }
+}
+
+static bool usb_mutation_blocked(const con_cmd_t *c, const char *line)
+{
+    if (c->kind == CON_PROTO_LINE) return strncmp(line, "{\"type\":\"control\"", 17) == 0;
+    if (c->kind == CON_RSERVO_CMD)
+        return c->num != SERVO_CMD_RESET_TEST_STOP && c->num != SERVO_CMD_RESET_OFF &&
+               c->num != SERVO_CMD_CAL_ABORT;
+    if (c->kind == CON_MOTOR_BENCH) return c->num != 4 && c->num != 5; /* STOP/status */
+    if (c->kind == CON_MOTION_CMD) return c->num != MCMD_STOP;
+    if (c->kind == CON_MANUAL_DEMO) return c->num != SERVO_CMD_DEMO_OFF && c->num != SERVO_CMD_DEMO_STATUS;
+    return c->kind == CON_BUZZER || c->kind == CON_CAL_CMD || c->kind == CON_WIFI_SAVE ||
+           c->kind == CON_WIFI_CLEAR || c->kind == CON_WIFI_TEST || c->kind == CON_LINK_SET;
+}
 
 _Static_assert(ST_TASKS == TASK_COUNT, "selftest task table size");
 _Static_assert(ST_BUTTONS == BTN_COUNT, "selftest button table size");
@@ -668,6 +758,8 @@ static void print_log(const log_msg_t *m)
     case LOG_QFULL:       printf("queue full (id %d), dropped\n", m->a); break;
     case LOG_FLASH:       printf("flash record op rc=%d, CPU blocked %ld us\n", m->a, (long)m->b); break;
     case LOG_WIFI_CFG:    printf("wifi config loaded: source=%s configured=%ld\n", netcfg_source_name(m->a), (long)m->b); break;
+    case LOG_WIFI_IP:     printf("[WIFI] IP="); print_wifi_ip((uint32_t)m->b); printf(" (DHCP)\n"); break;
+    case LOG_WIFI_ATTEMPT: printf("[WIFI] laptop TCP attempt %ld\n", (long)m->b); break;
     default:              printf("code %u a=%d b=%ld\n", m->code, m->a, (long)m->b); break;
     }
 }
@@ -701,7 +793,8 @@ void task_diag(void *arg)
                s_net_sel.reason, link_mode_name(s_net_sel.link_mode), net_compiled_cfg() ? "present" : "absent");
         memset(&s_net_sel, 0, sizeof s_net_sel);
     }
-    static con_line_t line;           /* static: 128-byte line buffer off the stack */
+    static con_line_t line, net_line; /* independent assemblers prevent USB/network interleaving */
+    static wifi_cmd_line_t net_cmd;
     static con_cmd_t cmd;
     uint32_t last_change_seq = 0xFFFFFFFFu, last_state_ms = 0;
     bool usb_was_connected = false;
@@ -842,13 +935,35 @@ void task_diag(void *arg)
 
         /* --- console (non-blocking) --- */
         int c, budget = 256;              /* bounded work per cycle */
-        while (budget-- > 0 && (c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
-            bool overflow;
-            if (!console_feed(&line, c, &overflow)) {
-                if (overflow) printf("[CMD] line too long (max %u chars), ignored\n", CONSOLE_LINE_MAX - 1);
+        while (budget-- > 0) {
+            bool from_wifi = xQueueReceive(qWifiCmd, &net_cmd, 0) == pdPASS;
+            con_line_t *active_line = from_wifi ? &net_line : &line;
+            if (from_wifi) {
+                memcpy(net_line.buf, net_cmd.s, sizeof net_line.buf);
+                net_line.buf[sizeof net_line.buf - 1] = '\0';
+            } else {
+                c = getchar_timeout_us(0);
+                if (c == PICO_ERROR_TIMEOUT) break;
+                bool overflow;
+                if (!console_feed(&line, c, &overflow)) {
+                    if (overflow) printf("[CMD] line too long (max %u chars), ignored\n", CONSOLE_LINE_MAX - 1);
+                    continue;
+                }
+            }
+            console_parse(active_line->buf, &cmd);
+            if (!from_wifi && (xEventGroupGetBits(egStatus) & STATUS_WIFI_DASHBOARD) &&
+                usb_mutation_blocked(&cmd, active_line->buf)) {
+                printf("[CMD] USB actuation refused while Wi-Fi dashboard owns the link; STOP remains available\n");
+                memset(&cmd, 0, sizeof cmd);
+                memset(active_line->buf, 0, sizeof active_line->buf);
                 continue;
             }
-            console_parse(line.buf, &cmd);
+            if (from_wifi && !wifi_console_allowed(&cmd, active_line->buf)) {
+                printf("[CMD] Wi-Fi command refused: not on dashboard allowlist\n");
+                memset(&cmd, 0, sizeof cmd);
+                memset(active_line->buf, 0, sizeof active_line->buf);
+                continue;
+            }
             switch (cmd.kind) {
             case CON_EMPTY: break;
             case CON_HELP:
@@ -904,6 +1019,8 @@ void task_diag(void *arg)
             case CON_DSERVO_HELP: print_dservo_help(); break;
             case CON_DSERVO_STATUS: print_dservo_status(&rst, have_rst); print_servo_safety(); break;
             case CON_RSERVO_CMD: {
+                if (from_wifi && cmd.num == SERVO_CMD_RESET_TEST_START)
+                    xEventGroupSetBits(egStatus, STATUS_WIFI_RESET_OWNER);
                 if (cmd.num == SERVO_CMD_RESET_TEST_STOP) {
                     xTaskNotify(g_task[TASK_ACTUATORS], ACT_NOTIFY_RESET_TEST_STOP, eSetBits);
                     printf("[RESET-TEST] STOP notified directly; awaiting GP14 OFF confirmation\n");
@@ -998,16 +1115,16 @@ void task_diag(void *arg)
                 send_store(STORE_NET_SAVE, false);
                 break;
             case CON_PROTO_LINE: {
-                if (strncmp(line.buf, "{\"type\":\"control\"", 17) == 0) {
+                if (strncmp(active_line->buf, "{\"type\":\"control\"", 17) == 0) {
                     web_cmd_t wc;
-                    if (!web_control_parse(line.buf, &wc)) printf("[CONTROL] malformed command ignored\n");
+                    if (!web_control_parse(active_line->buf, &wc)) printf("[CONTROL] malformed command ignored\n");
                     else if (xQueueSend(qWebCmd, &wc, 0) != pdPASS)
                         printf("{\"type\":\"control_ack\",\"proto\":1,\"boot_id\":%lu,\"command_id\":%llu,\"action\":\"%s\",\"accepted\":false,\"reason\":\"QUEUE_FULL\"}\n",
                                (unsigned long)g_boot_id, (unsigned long long)wc.command_id, web_action_name(wc.button));
                     break;
                 }
                 static usb_rx_t ur;
-                ur.st = (uint8_t)proto_parse_validation_result(line.buf, &ur.r);
+                ur.st = (uint8_t)proto_parse_validation_result(active_line->buf, &ur.r);
                 s_usb_rx_lines++;
                 if (ur.st != PROTO_OTHER_TYPE && xQueueSend(qUsbRx, &ur, 0) != pdPASS) s_usb_rx_drops++;
                 break;
@@ -1027,7 +1144,7 @@ void task_diag(void *arg)
             default: printf("[CMD] %s\n", cmd.err[0] ? cmd.err : "?"); break;
             }
             memset(&cmd, 0, sizeof cmd);      /* may hold a password */
-            memset(line.buf, 0, sizeof line.buf);
+            memset(active_line->buf, 0, sizeof active_line->buf);
         }
     }
 }

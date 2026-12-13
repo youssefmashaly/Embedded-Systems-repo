@@ -86,6 +86,8 @@ class MachineStore:
     def __init__(self, source):
         assert source in ("pico", "sim")
         self.source = source            # every value we show carries this label
+        self.transport_kind = "simulator" if source == "sim" else "usb"
+        self.pico_ip = None
         self.link = "starting"          # text about the serial/simulator link
         self.boot_id = None             # current boot of the Pico
         self.old_boot_ids = set()       # boots we have left behind
@@ -266,6 +268,8 @@ class MachineStore:
         return {
             "type": "snapshot",
             "source": self.source,          # "pico" = real board, "sim" = simulator
+            "transport": self.transport_kind,
+            "pico_ip": self.pico_ip,
             "link": self.link,
             "connected": self.connected,
             "control_ready": self.control_ready,

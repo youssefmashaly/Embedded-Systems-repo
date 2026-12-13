@@ -1,5 +1,9 @@
 # Wi-Fi setup (camera link over TCP)
 
+For the **real website dashboard and hardware controls over Wi-Fi**, use
+[`WIFI_DASHBOARD_SETUP.md`](WIFI_DASHBOARD_SETUP.md). This document describes the older
+camera-only TCP listener that can run alongside a USB dashboard.
+
 Status: IMPLEMENTED + HOST TESTED (`test_netcfg`, `test_console`) + PICO BUILD PASSED. PENDING-HARDWARE: the
 radio, the join, DHCP and the TCP connection have never run on a Pico W.
 
