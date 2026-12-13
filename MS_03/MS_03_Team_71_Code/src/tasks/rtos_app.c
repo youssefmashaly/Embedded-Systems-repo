@@ -7,6 +7,8 @@ QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCmd, qAct
               qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
               qCalCmd, qCalReply, qCalStatus, qStoreReq, qStoreRes, qCamCtl, qWifiTest,
               qUsbTx, qUsbRx, qRservoCmd, qRservoStatus;
+QueueHandle_t qWebCmd, qWebAck, qMotorBenchReply;
+QueueHandle_t qWifiCmd, qWifiTx;
 EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 TaskHandle_t g_task[TASK_COUNT];
 uint32_t g_boot_id;
@@ -27,6 +29,9 @@ const task_info_t g_task_info[TASK_COUNT] = {
 #define QSTORE(name, len, type) \
     static uint8_t name##_buf[(len) * sizeof(type)]; static StaticQueue_t name##_cb;
 QSTORE(qButtons,      QLEN_BUTTONS,       btn_event_t)
+QSTORE(qWebCmd,       QLEN_WEB_CMD,       web_cmd_t)
+QSTORE(qWebAck,       QLEN_WEB_ACK,       web_ack_t)
+QSTORE(qMotorBenchReply, 8, bench_report_t)
 QSTORE(qMotionCmd,    QLEN_MOTION_CMD,    motion_cmd_t)
 QSTORE(qMotionEvt,    QLEN_MOTION_EVT,    motion_evt_t)
 QSTORE(qSonarLatest,  QLEN_SONAR_LATEST,  sonar_sample_t)
@@ -47,6 +52,8 @@ QSTORE(qCamCtl,       QLEN_CAM_CTL,       cam_ctl_t)
 QSTORE(qWifiTest,     QLEN_WIFI_TEST,     wifi_test_step_t)
 QSTORE(qUsbTx,        QLEN_USB_TX,        usb_line_t)
 QSTORE(qUsbRx,        QLEN_USB_RX,        usb_rx_t)
+QSTORE(qWifiCmd,       QLEN_WIFI_CMD,      wifi_cmd_line_t)
+QSTORE(qWifiTx,        QLEN_WIFI_TX,       wifi_tx_line_t)
 QSTORE(qRservoCmd,    QLEN_RSERVO_CMD,    rservo_cmd_t)
 QSTORE(qRservoStatus, 1,                  rservo_status_t)
 static StaticEventGroup_t egFaults_cb, egStatus_cb, egHeartbeat_cb;
@@ -64,6 +71,9 @@ static StaticTask_t tcb[TASK_COUNT];
 void rtos_app_create(void)
 {
     MKQ(qButtons,      QLEN_BUTTONS,       btn_event_t,    101);
+    MKQ(qWebCmd,       QLEN_WEB_CMD,       web_cmd_t,      124);
+    MKQ(qWebAck,       QLEN_WEB_ACK,       web_ack_t,      125);
+    MKQ(qMotorBenchReply, 8, bench_report_t, 126);
     MKQ(qMotionCmd,    QLEN_MOTION_CMD,    motion_cmd_t,   102);
     MKQ(qMotionEvt,    QLEN_MOTION_EVT,    motion_evt_t,   103);
     MKQ(qSonarLatest,  QLEN_SONAR_LATEST,  sonar_sample_t, 104);
@@ -84,6 +94,8 @@ void rtos_app_create(void)
     MKQ(qWifiTest,     QLEN_WIFI_TEST,     wifi_test_step_t, 119);
     MKQ(qUsbTx,        QLEN_USB_TX,        usb_line_t,     120);
     MKQ(qUsbRx,        QLEN_USB_RX,        usb_rx_t,       121);
+    MKQ(qWifiCmd,       QLEN_WIFI_CMD,      wifi_cmd_line_t, 127);
+    MKQ(qWifiTx,        QLEN_WIFI_TX,       wifi_tx_line_t, 128);
     MKQ(qRservoCmd,    QLEN_RSERVO_CMD,    rservo_cmd_t,   122);
     MKQ(qRservoStatus, 1,                  rservo_status_t, 123);
 

@@ -29,6 +29,8 @@ void task_sonar(void *arg)
     sonar_filter_init(&filt);
     uint32_t seq = 0;
     uint8_t prev_status = 0xFF;
+    float accepted[3] = {0};
+    uint8_t accepted_count = 0, accepted_next = 0;
 
     TickType_t last = xTaskGetTickCount();
     for (;;) {
@@ -55,6 +57,18 @@ void task_sonar(void *arg)
         us_status_t st = sonar_evaluate(&filt, &cap, &s.cm);
         s.status = (uint8_t)st;
         s.valid = (st == US_ST_OK);
+        s.raw_cm = s.cm;
+        if (s.valid) {
+            accepted[accepted_next] = s.raw_cm;
+            accepted_next = (uint8_t)((accepted_next + 1u) % 3u);
+            if (accepted_count < 3) accepted_count++;
+            float sorted[3] = { accepted[0], accepted[1], accepted[2] };
+            for (uint8_t a = 0; a < accepted_count; a++)
+                for (uint8_t b = a + 1; b < accepted_count; b++)
+                    if (sorted[b] < sorted[a]) { float t = sorted[a]; sorted[a] = sorted[b]; sorted[b] = t; }
+            s.cm = accepted_count == 1 ? sorted[0] : accepted_count == 2 ?
+                   0.5f * (sorted[0] + sorted[1]) : sorted[1];
+        }
         s.sequence = ++seq;
         s.timestamp_us = cap.now_us;
         xQueueOverwrite(qSonarLatest, &s);                       /* never blocks, never fails */

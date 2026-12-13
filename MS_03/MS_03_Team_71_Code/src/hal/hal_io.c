@@ -33,6 +33,21 @@ uint8_t hal_buttons_raw_pressed(void)
 /* ---------------- Servos: GP14 (A) + GP15 (B) share slice 7 ---------------- */
 static bool     s_servo_ready;
 static uint32_t s_servo_inits;
+static bool     s_reset_pwm_active;
+static uint16_t s_reset_last_us;
+
+void hal_servo_reset_off(void)
+{
+    /* Load SIO LOW before making GP14 an output. External pull-down is still needed
+     * during reset/BOOTSEL and when the Pico is unpowered. */
+    gpio_put(PIN_SERVO_RESET, 0);
+    gpio_set_dir(PIN_SERVO_RESET, GPIO_OUT);
+    gpio_set_function(PIN_SERVO_RESET, GPIO_FUNC_SIO);
+    gpio_pull_down(PIN_SERVO_RESET);
+    if (s_servo_ready) pwm_set_gpio_level(PIN_SERVO_RESET, 0);
+    s_reset_pwm_active = false;
+    s_reset_last_us = 0;
+}
 
 void hal_servo_init(void)
 {
@@ -42,10 +57,10 @@ void hal_servo_init(void)
     pwm_config_set_clkdiv(&cfg, (float)clock_get_hz(clk_sys) / 1000000.0f);  /* 1 us per count */
     pwm_config_set_wrap(&cfg, SERVO_PWM_PERIOD_US - 1u);                       /* 20 ms = 50 Hz */
     pwm_init(slice, &cfg, false);
-    pwm_set_gpio_level(PIN_SERVO_DROP, DROP_SERVO_CLOSED_US);    /* both CLOSED before output */
-    pwm_set_gpio_level(PIN_SERVO_RESET, RESET_SERVO_CLOSED_US);
+    pwm_set_gpio_level(PIN_SERVO_DROP, DROP_SERVO_CLOSED_US);
+    pwm_set_gpio_level(PIN_SERVO_RESET, 0);
     gpio_set_function(PIN_SERVO_DROP, GPIO_FUNC_PWM);
-    gpio_set_function(PIN_SERVO_RESET, GPIO_FUNC_PWM);
+    hal_servo_reset_off();       /* GP14 stays SIO LOW while shared slice runs GP15 */
     pwm_set_enabled(slice, true);
     s_servo_ready = true;
     s_servo_inits++;
@@ -54,10 +69,45 @@ void hal_servo_init(void)
 void hal_servo_set_us(hal_gate_t gate, uint16_t pulse_us)
 {
     if (!s_servo_ready) return;
-    if (pulse_us < 500u)  pulse_us = 500u;
-    if (pulse_us > 2500u) pulse_us = 2500u;
+    if (gate == HAL_GATE_RESET && !s_reset_pwm_active) return;
+    if (gate == HAL_GATE_RESET && RESET_SERVO_EXPERIMENTAL_600US_ENABLED) {
+        /* No alternate HAL path may bypass the bench probe's 50 us step rule. */
+        (void)hal_servo_reset_arm_us(pulse_us);
+        return;
+    }
+    if (gate == HAL_GATE_DROP) {
+        /* Physical SG90 endpoints have been verified only in this window. */
+        if (pulse_us < DROP_SERVO_MIN_SAFE_US) pulse_us = DROP_SERVO_MIN_SAFE_US;
+        if (pulse_us > DROP_SERVO_MAX_SAFE_US) pulse_us = DROP_SERVO_MAX_SAFE_US;
+    } else {
+        if (pulse_us < RESET_SERVO_MIN_SAFE_US) pulse_us = RESET_SERVO_MIN_SAFE_US;
+        if (pulse_us > RESET_SERVO_MAX_SAFE_US) pulse_us = RESET_SERVO_MAX_SAFE_US;
+    }
     pwm_set_gpio_level(gate == HAL_GATE_DROP ? PIN_SERVO_DROP : PIN_SERVO_RESET, pulse_us);
 }
+
+bool hal_servo_reset_arm_us(uint16_t pulse_us)
+{
+    if (!s_servo_ready || pulse_us < RESET_SERVO_MIN_SAFE_US ||
+        pulse_us > RESET_SERVO_PROBE_MAX_US || pulse_us == RESET_SERVO_KNOWN_UP_STALL_US)
+        return false;
+    if (RESET_SERVO_EXPERIMENTAL_600US_ENABLED) {
+        if (!s_reset_pwm_active) {
+            if (pulse_us != RESET_SERVO_CLOSED_US) return false;
+        } else {
+            int32_t delta = (int32_t)pulse_us - (int32_t)s_reset_last_us;
+            if (delta != (int32_t)RESET_SERVO_EXPERIMENTAL_STEP_US &&
+                delta != -(int32_t)RESET_SERVO_EXPERIMENTAL_STEP_US) return false;
+        }
+    }
+    pwm_set_gpio_level(PIN_SERVO_RESET, pulse_us);
+    gpio_set_function(PIN_SERVO_RESET, GPIO_FUNC_PWM);
+    s_reset_pwm_active = true;
+    s_reset_last_us = pulse_us;
+    return true;
+}
+
+bool hal_servo_reset_pwm_active(void) { return s_reset_pwm_active; }
 
 uint32_t hal_servo_init_count(void) { return s_servo_inits; }
 

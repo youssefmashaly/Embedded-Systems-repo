@@ -19,6 +19,7 @@ static void init(H *h, bool homed)
     memset(h, 0, sizeof *h);
     h->in.now_ms = 500;
     h->in.drop_gate_closed = h->in.reset_gate_closed = true;
+    h->in.drop_servo_ready = h->in.reset_servo_ready = true;
     h->in.motion_homed = homed;
     fsm_init(&h->f, 500);
     step(h);
@@ -55,6 +56,22 @@ int main(int argc, char **argv)
     CHECK(!h.out.col_enabled[0] && !h.out.drop_enabled, "nothing enabled while HOMING");
     h.in.motion_homed = true; adv(&h, 10);
     CHECK(h.out.state == FSM_IDLE, "homed -> IDLE");
+
+    init(&h, true);
+    arrive(&h, 1);
+    h.in.drop_servo_ready = false;
+    h.in.drop_pressed = true; step(&h);
+    CHECK(h.out.blocked == FSM_BLOCK_SERVO_UNCALIBRATED && h.out.state == FSM_READY &&
+          h.out.total == 0 && !h.out.drop_enabled, "uncalibrated drop cannot open or count");
+    h.in.reset_servo_ready = false;
+    h.in.start_over_pressed = true; step(&h);
+    CHECK(h.out.blocked == FSM_BLOCK_SERVO_UNCALIBRATED && h.out.state == FSM_READY,
+          "uncalibrated reset cannot open");
+    init(&h, true);
+    h.in.servo_cal_active = true;
+    h.in.col_pressed[0] = true; step(&h);
+    CHECK(h.out.blocked == FSM_BLOCK_BUSY && h.out.move_to_column == 0 && !h.out.motion_allowed,
+          "servo calibration blocks game motion");
 
     /* --- drop blocked until aligned --- */
     init(&h, true);
@@ -111,7 +128,7 @@ int main(int argc, char **argv)
     uint32_t id2 = h.out.validation_request_id;
     CHECK(id2 != 0 && id2 != id, "retry gets a NEW id");
     h.in.val_has_result = true; h.in.val_request_id = id2; h.in.val_result = FSM_VAL_ERROR; step(&h);
-    CHECK(h.out.state == FSM_CAMERA_ERROR && h.out.tone == FSM_TONE_NONE, "ERROR (incl. TIMEOUT) -> CAMERA_ERROR, never WIN");
+    CHECK(h.out.state == FSM_CAMERA_ERROR && h.out.tone == FSM_TONE_CAMERA, "ERROR (incl. TIMEOUT) -> CAMERA_ERROR tone, never WIN");
     h.in.confirm_pressed = true; step(&h);
     uint32_t id3 = h.out.validation_request_id;
     h.in.val_has_result = true; h.in.val_request_id = id3; h.in.val_result = (fsm_validation_t)77; step(&h);

@@ -1,18 +1,18 @@
 # Pair C - web dashboard + camera validation (CSEN701 Team 71, Project 4)
 
-The laptop side of "Surgical Image Reconstruction": a web dashboard that DISPLAYS the machine state reported
-by the Pico, and a camera check that decides whether the finished 3x3 picture is correct.
-The browser never controls the machine. Rules and status: `CLAUDE.md`. Limitations: `docs/LIMITATIONS.md`.
+The laptop side of "Surgical Image Reconstruction": six primary web game buttons, live state reported
+by the Pico, and a camera check for the finished 3x3 picture. The Pico owns all safety decisions and
+counters. Rules and status: `CLAUDE.md`. Limitations: `docs/LIMITATIONS.md`.
 
 ## 1. Setup (once per laptop, Windows PowerShell)
-Open the INNER `pair-c-web-vision` folder (the one with `CLAUDE.md`) in VS Code, then in its terminal:
+Open `pair-c-web-vision-main` (the folder with `CLAUDE.md`) in VS Code, then in its PowerShell terminal:
 ```
-py -m venv .venv
-.venv\Scripts\activate          (blocked? run first: Set-ExecutionPolicy -Scope Process Bypass)
-pip install -r requirements.txt
-python -m pytest                (expected: all passed, some skipped until the real photos exist)
+$Python = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+& $Python -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+& .\.venv\Scripts\python.exe -m pytest
 ```
-Every new terminal: `.venv\Scripts\activate` (the prompt then starts with `(.venv)`).
+Use the explicit `.venv\Scripts\python.exe` path in each new PowerShell terminal. If Python 3.12 is not at that path, install it from python.org and use the installed `python.exe` path; the `py` launcher is not required.
 
 ## 2. Access code
 There is NO default code; the team chooses it. Either, in the same PowerShell window as the server:
@@ -24,17 +24,19 @@ The code is checked on the server only. Without a code the page says "Access cod
 
 ## 3. Run with the SIMULATOR (no Pico)
 ```
-python -m backend.app
+& .\.venv\Scripts\python.exe -m backend.app
 ```
 Open http://127.0.0.1:8000/ -> access code -> Welcome -> Start -> dashboard with an orange SIMULATED badge.
-A fake Pico plays a 9-piece game in a loop. Stop with Ctrl+C. Options: `--sim-speed 0.5` (slower), `--sim-garbage 5`
+A fake Pico responds to the six web controls. Stop with Ctrl+C. Options: `--sim-speed 0.5` (slower), `--sim-garbage 5`
 (sends broken lines, robustness test).
 
 ## 4. Run with the REAL Pico (USB)
 1. Close the VS Code Serial Monitor (only one program can open the COM port).
-2. Find the port: `python -m serial.tools.list_ports`
-3. `python -m backend.app --port COM5` (your COM number). The badge turns green: LIVE.
-Needs Pair B's firmware to speak `docs/COMMUNICATION_PROTOCOL.md` (not agreed yet, see limitations).
+2. Find the port: `& .\.venv\Scripts\python.exe -m serial.tools.list_ports`
+3. `& .\.venv\Scripts\python.exe -m backend.app --port COM6` (use your actual COM number). The badge reads LIVE USB after Pico state arrives.
+Requires the rebuilt `team71_final.uf2` with `control_ack` support.
+
+For the current hardware bench session, use `--no-vision` with `--port COM6` and open the **HARDWARE TEST** panel. It shows live raw/filtered sonar even during HOMING. TEST BUZZER sends only `buzz test`; TEST DROP sends only the Pico's guarded `dservo test`; TEST RESET STATUS sends only read-only `rservo status`. The panel distinguishes a sent command, Pico queue reply, actuator start/refusal, and reported drop-cycle completion. A Pico reply cannot confirm physical movement: watch and listen. The read-only MOTOR SAFETY panel obtains compile-time interlocks from the Pico's `motion status` diagnostic about every 10 seconds. The six normal game controls still follow the Pico FSM and remain disabled in HOMING. The separate unloaded MD10C direction test requires the new `team71_final.uf2`; follow `MS_03/MS_03_Team_71_Code/docs/MD10C_UNLOADED_WEB_TEST.md` before applying motor power.
 The terminal (and the dashboard's "Link" line) tells you where it is:
 | Message | Meaning / what to do |
 |---|---|
@@ -55,8 +57,7 @@ The terminal (and the dashboard's "Link" line) tells you where it is:
 4. Optional Wi-Fi channel (Pico W): add `--pico-listen 0.0.0.0:5005` to the backend command, and
    `python -m tools.check_hardware --pico-listen 0.0.0.0:5005` checks that the port can be opened (firewall rule:
    Team 71 MS_03 docs/WIFI_SETUP.md). Only for camera checks. NOT VERIFIED with a real Pico W.
-5. Motor, servos, buzzer and buttons cannot be proven by the laptop: press the physical buttons and watch the machine
-   with the dashboard open. The report marks those NOT VERIFIED on purpose.
+5. Use the six dashboard controls once the Pico reports them enabled. GP2–GP7 remain backup inputs. A click is accepted only after a Pico `control_ack`; watch the live state for motion and gate completion. See `docs/WEB_CONTROL_RUNBOOK.md` for the safe first test. Physical behavior remains NOT VERIFIED.
 
 ## 5. Camera check
 When the Pico asks for validation, the backend runs `vision/puzzle_validator.py`: 3 FRESH camera frames, panel
@@ -65,7 +66,7 @@ the 9 reference tiles, median over the frames, up to 3 retries in 8 s. Answer: `
 `error` (dark, blurry, panel/piece not found, still borderline). Frame + per-cell scores are saved in `logs\`.
 Options: `--camera 1` (other camera), `--warmup 30`, `--no-vision`.
 - Thresholds: `vision\vision_config.json` section `provisional_synthetic` (hist >= 0.66, layout >= +0.50, margin >= 0),
-  chosen from SYNTHETIC pictures (`docs\TOLERANCES.md`): NOT VERIFIED on real photos.
+  chosen from SYNTHETIC pictures (`docs\TOLERANCES.md`): NOT VERIFIED on real photos. Live camera requests return `error` until a threshold section is verified on real photos; file-based synthetic checks remain available for software tests.
 - Run once on a picture: `python vision\puzzle_validator.py --image <file.jpg>` (or `--camera 0`)
 - Panel region for a new camera: `python vision\pick_regions.py --camera 0` (click 4 corners + 2 dividers)
 - Reference tiles: `python vision\make_tiles.py --from <correct photo>`; scores: `python vision\score_images.py`

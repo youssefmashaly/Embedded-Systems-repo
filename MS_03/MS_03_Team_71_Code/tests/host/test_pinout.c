@@ -24,7 +24,6 @@ int main(void)
     CHECK(pico_w_phys_pin(PIN_MOTOR_PWM) == 21, "motor PWM GP16 -> pin 21");
     CHECK(pico_w_phys_pin(PIN_MOTOR_DIR) == 22, "motor DIR GP17 -> pin 22");
     CHECK(pico_w_phys_pin(PIN_LIMIT_RIGHT) == 24, "right limit GP18 -> physical 24");
-    CHECK(pico_w_phys_pin(PIN_LIMIT_LEFT) == 26, "left limit GP20 -> physical 26");
     CHECK(pico_w_phys_pin(PIN_US_ECHO) == 31, "sonar Echo GP26 -> physical 31");
     CHECK(pico_w_phys_pin(PIN_US_TRIG) == 32, "sonar Trig GP27 -> physical 32");
     CHECK(pico_w_phys_pin(PIN_BUZZER) == 25,         "buzzer GP19 -> pin 25");
@@ -49,7 +48,7 @@ int main(void)
     const unsigned ours[] = { PIN_BTN_COL1, PIN_BTN_COL2, PIN_BTN_COL3, PIN_BTN_DROP,
                               PIN_BTN_CONFIRM, PIN_BTN_START_OVER, PIN_SERVO_DROP,
                               PIN_SERVO_RESET, PIN_LED_STATUS, PIN_BUZZER, PIN_MOTOR_PWM, PIN_MOTOR_DIR,
-                              PIN_LIMIT_LEFT, PIN_LIMIT_RIGHT, PIN_US_ECHO, PIN_US_TRIG };
+                              PIN_LIMIT_RIGHT, PIN_US_ECHO, PIN_US_TRIG };
     const unsigned n = sizeof ours / sizeof ours[0];
     int dup = 0, off = 0;
     for (unsigned i = 0; i < n; i++) {
@@ -64,6 +63,9 @@ int main(void)
      *    the same slice) is unused in the SERVO_CR build and must never be another signal's PWM output. */
     CHECK(((PIN_MOTOR_PWM >> 1) & 7) == 0 && (PIN_MOTOR_PWM & 1) == 0, "motor signal GP16 = slice 0 channel A");
     CHECK(((PIN_MOTOR_DIR >> 1) & 7) == 0 && (PIN_MOTOR_DIR & 1) == 1, "GP17 = slice 0 channel B (shares the motor slice)");
+    CHECK(((PIN_SERVO_RESET >> 1) & 7) == 7 && (PIN_SERVO_RESET & 1) == 0 &&
+          ((PIN_SERVO_DROP >> 1) & 7) == 7 && (PIN_SERVO_DROP & 1) == 1,
+          "GP14/GP15 share slice 7 but use independent A/B compare channels");
     int slice0 = 0;
     for (unsigned i = 0; i < n; i++)
         if (((ours[i] >> 1) & 7) == 0 && ours[i] != PIN_MOTOR_PWM && ours[i] != PIN_MOTOR_DIR) slice0++;

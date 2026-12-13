@@ -232,6 +232,13 @@ def validate_frames(frames, cfg=None, profile=None):
 
 def validate_from_camera(camera_index=0, warmup=30, cfg=None, width=None, height=None, gap_frames=3):
     """Open the camera once, take `frames` FRESH pictures per attempt (a few frames apart). Returns (result, frame)."""
+    cfg = cfg or load_config()
+    try:
+        th, _ = thresholds(cfg)
+    except Exception as e:
+        return {"result": "error", "reason": "validator not ready: %s" % e, "wrong_cells": []}, None
+    if th.get("verified") is not True:
+        return {"result": "error", "reason": "camera thresholds require real-photo validation", "wrong_cells": []}, None
     from vision.camera import CameraError, open_camera, read_frame
     last = {}
     try:

@@ -32,10 +32,11 @@ typedef struct {
     uint32_t stack_free_words[ST_TASKS];  /* uxTaskGetStackHighWaterMark */
     uint32_t stack_words[ST_TASKS];
     /* heap */
+    bool heap_initialized;             /* heap_4 is lazy: zero counters before first pvPortMalloc */
     uint32_t heap_free, heap_min_ever_free, heap_total;
     /* limits (from the motor task's status snapshot) */
     bool have_motor;
-    bool limit_right_high, limit_left_high;   /* GP18 / GP20 raw: HIGH = pressed, open or disconnected */
+    bool limit_right_high, limit_left_high;   /* GP18 only; left field retained for old host fixtures */
     /* sonar */
     bool have_sonar;
     uint32_t sonar_age_ms, sonar_stale_ms;
@@ -79,5 +80,6 @@ typedef struct {
 
 void st_evaluate(const st_input_t *in, st_report_t *out);
 const char *st_verdict_name(int v);
+bool st_heap_initialized(size_t free_bytes, size_t successful_allocations);
 
 #endif

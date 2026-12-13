@@ -52,6 +52,7 @@ set(T71_LOGIC
     ${T71}/src/logic/counters.c
     ${T71}/src/logic/fsm.c
     ${T71}/src/logic/actuator_logic.c)
+list(APPEND T71_LOGIC ${T71}/src/logic/servo_cal.c)
 set(T71_HAL
     ${T71}/src/hal/hal_motor_limits.c
     ${T71}/src/hal/hal_motor_servo_cr.c
@@ -62,6 +63,7 @@ set(T71_HAL
 set(T71_RTOS_LOGIC ${T71_LOGIC}
     ${T71}/src/logic/rtos_msgs.c
     ${T71}/src/logic/motion_safety.c
+    ${T71}/src/logic/sonar_motion.c
     ${T71}/src/logic/sonar_logic.c
     ${T71}/src/logic/supervisor_logic.c
     ${T71}/src/logic/proto.c
@@ -69,7 +71,12 @@ set(T71_RTOS_LOGIC ${T71_LOGIC}
     ${T71}/src/logic/calib.c
     ${T71}/src/logic/cal_ctl.c
     ${T71}/src/logic/motor_ctl.c
+    ${T71}/src/logic/motor_bench.c
+    ${T71}/src/logic/manual_demo.c
+    ${T71}/src/logic/reset_test.c
     ${T71}/src/logic/console.c
+    ${T71}/src/logic/diag_output.c
+    ${T71}/src/logic/web_control.c
     ${T71}/src/logic/netcfg.c
     ${T71}/src/logic/selftest.c
     ${T71}/src/logic/rservo_logic.c)
@@ -91,6 +98,8 @@ set_source_files_properties(${T71}/src/main.c ${T71}/src/stage_a_main.c ${T71_RT
 
 # ================= team71_final: the FreeRTOS game firmware (STAGE B) =================
 add_executable(team71_final ${T71}/src/main.c ${T71_RTOS_LOGIC} ${T71_HAL} ${T71_HAL_FLASH} ${T71_TASKS})
+# Emit .su files: the Diagnostics boot printf path previously exceeded its 512-word task stack.
+target_compile_options(team71_final PRIVATE -fstack-usage)
 target_include_directories(team71_final PRIVATE ${T71}/config ${T71}/src/logic ${T71}/src/hal ${T71}/src/tasks)
 target_link_libraries(team71_final pico_stdlib pico_rand hardware_pwm hardware_clocks hardware_irq
                       hardware_watchdog hardware_flash pico_flash FreeRTOS-Kernel FreeRTOS-Kernel-Heap4

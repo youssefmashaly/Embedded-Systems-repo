@@ -89,7 +89,9 @@ int main(int argc, char **argv)
     CHECK(n > 0 && buf[n - 1] == '\n' && strstr(buf, "\"name\":\"validation_requested\"") && strstr(buf, "\"request_id\":42")
           && strstr(buf, "\"session_id\":48213") && strstr(buf, "\"boot_id\":48213"), "request line has all fields + newline");
     n = proto_format_hello(buf, sizeof buf, 7);
-    CHECK(n > 0 && strstr(buf, "\"type\":\"hello\"") && strstr(buf, "\"board\":\"pico_w\""), "hello line");
+    CHECK(n > 0 && strstr(buf, "\"type\":\"hello\"") && strstr(buf, "\"board\":\"pico_w\"") &&
+          strstr(buf, "\"bench_proto\":2") && strstr(buf, "\"link\":\"wifi\""),
+          "Wi-Fi hello advertises the real dashboard protocol");
     CHECK(proto_format_request(buf, 20, 1, 2, 3) == -1, "formatter reports truncation");
 
     /* ---- camlink ---- */

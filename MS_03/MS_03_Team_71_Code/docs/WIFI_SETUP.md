@@ -1,5 +1,9 @@
 # Wi-Fi setup (camera link over TCP)
 
+For the **real website dashboard and hardware controls over Wi-Fi**, use
+[`WIFI_DASHBOARD_SETUP.md`](WIFI_DASHBOARD_SETUP.md). This document describes the older
+camera-only TCP listener that can run alongside a USB dashboard.
+
 Status: IMPLEMENTED + HOST TESTED (`test_netcfg`, `test_console`) + PICO BUILD PASSED. PENDING-HARDWARE: the
 radio, the join, DHCP and the TCP connection have never run on a Pico W.
 
@@ -109,7 +113,7 @@ real answer.
 
 ## 6. During the game
 
-- `rtos` and the `[S]` status line show the link state.
+- `rtos` shows the link state; `console verbose` restores the periodic `[S]` line when needed.
 - The `[BOOT] wifi:` line at power-up shows the configuration source.
 - If the laptop goes away, pending validations end as `CAMERA_ERROR`. The Pico reconnects with backoff;
   press Confirm again to retry.

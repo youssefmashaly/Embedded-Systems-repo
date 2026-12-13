@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "rtos_msgs.h"
+#include "tuning.h"
 
 /* Copy the next whitespace-separated token (lower-cased) into tok; returns the rest of the line. */
 static const char *next_tok(const char *p, char *tok, size_t cap)
@@ -128,6 +130,62 @@ static void parse_rservo(const char *p, con_cmd_t *o)
     o->us = (uint16_t)v;
 }
 
+static void parse_gate_servo(const char *p, con_cmd_t *o, bool drop)
+{
+    const char *start = p;
+    char a[16], b[16], extra[16], tail[16];
+    p = next_tok(p, a, sizeof a);
+    p = next_tok(p, b, sizeof b);
+    p = next_tok(p, extra, sizeof extra);
+    next_tok(p, tail, sizeof tail);
+    o->gate = drop ? ACT_GATE_DROP : ACT_GATE_RESET;
+    if (!a[0] || !strcmp(a, "help")) { o->kind = drop ? CON_DSERVO_HELP : CON_RSERVO_HELP; return; }
+    if (!drop && !strcmp(a, "off") && !b[0]) {
+        o->kind = CON_RSERVO_CMD; o->num = SERVO_CMD_RESET_OFF; return;
+    }
+    if (!strcmp(a, "status") && !b[0]) { o->kind = drop ? CON_DSERVO_STATUS : CON_RSERVO_STATUS; return; }
+    if (!strcmp(a, "test") && !b[0]) { o->kind = CON_RSERVO_CMD; o->num = drop ? SERVO_CMD_DROP_TEST : RSV_CMD_TEST; return; }
+    if (!drop && !strcmp(a, "demo") && !extra[0]) {
+        if (!strcmp(b, "start")) { o->kind = CON_RSERVO_CMD; o->num = SERVO_CMD_RESET_TEST_START; return; }
+        if (!strcmp(b, "stop")) { o->kind = CON_RSERVO_CMD; o->num = SERVO_CMD_RESET_TEST_STOP; return; }
+        if (!strcmp(b, "status")) { o->kind = CON_RSERVO_STATUS; return; }
+    }
+    bool step50 = !strcmp(b, "+50") || !strcmp(b, "-50");
+    bool step25 = !strcmp(b, "+25") || !strcmp(b, "-25");
+    if (!strcmp(a, "step") && !extra[0] &&
+        (drop ? step50 : (step50 || (!RESET_SERVO_EXPERIMENTAL_600US_ENABLED && step25)))) {
+        o->kind = CON_RSERVO_CMD; o->num = SERVO_CMD_STEP;
+        int16_t magnitude = b[1] == '2' ? 25 : 50;
+        o->step = b[0] == '-' ? -magnitude : magnitude; return;
+    }
+    if (!strcmp(a, "mark") && !extra[0]) {
+        if (!strcmp(b, "closed")) o->num = SERVO_CMD_MARK_CLOSED;
+        else if (!strcmp(b, "open")) o->num = SERVO_CMD_MARK_OPEN;
+        else { bad(o, "usage: dservo|rservo mark closed|open"); return; }
+        o->kind = CON_RSERVO_CMD; return;
+    }
+    if (!strcmp(a, "cal") && !tail[0]) {
+        if (!strcmp(b, "start")) {
+            if (!drop) {
+                char *end = NULL;
+                long v = strtol(extra, &end, 10);
+                if (!extra[0] || *end || extra[0] == '-' || extra[0] == '+' || v < 0 || v > 5000) {
+                    bad(o, "usage: rservo cal start <first_us> (explicit first pulse)"); return;
+                }
+                o->us = (uint16_t)v;
+            } else if (extra[0]) { bad(o, "usage: dservo cal start"); return; }
+            o->num = SERVO_CMD_CAL_START;
+        }
+        else if (!strcmp(b, "finish")) o->num = SERVO_CMD_CAL_FINISH;
+        else if (!strcmp(b, "abort")) o->num = SERVO_CMD_CAL_ABORT;
+        else { bad(o, "usage: dservo|rservo cal start|finish|abort"); return; }
+        if (strcmp(b, "start") && extra[0]) { bad(o, "unexpected calibration argument"); return; }
+        o->kind = CON_RSERVO_CMD; return;
+    }
+    if (!drop) { parse_rservo(start, o); return; }
+    bad(o, "dservo: try help (cal/step/mark/test)");
+}
+
 /* Rest of the line verbatim (case and inner spaces kept), at most cap-1 chars; false if longer. */
 static bool rest(const char *p, char *dst, size_t cap)
 {
@@ -185,6 +243,25 @@ void console_parse(const char *line, con_cmd_t *out)
     const char *p = next_tok(line, w, sizeof w);
     if (!w[0]) { out->kind = CON_EMPTY; return; }
     if (!strcmp(w, "help") || !strcmp(w, "?")) { out->kind = CON_HELP; return; }
+    if (!strcmp(w, "console") || !strcmp(w, "telemetry")) {
+        char action[16], extra[16];
+        p = next_tok(p, action, sizeof action);
+        next_tok(p, extra, sizeof extra);
+        if (extra[0]) { bad(out, !strcmp(w, "console") ?
+            "usage: console quiet|verbose|status" : "usage: telemetry on|off|status"); return; }
+        if (!strcmp(w, "console")) {
+            if (!strcmp(action, "quiet")) out->kind = CON_CONSOLE_QUIET;
+            else if (!strcmp(action, "verbose")) out->kind = CON_CONSOLE_VERBOSE;
+            else if (!strcmp(action, "status")) out->kind = CON_CONSOLE_STATUS;
+            else bad(out, "usage: console quiet|verbose|status");
+        } else {
+            if (!strcmp(action, "on")) out->kind = CON_TELEMETRY_ON;
+            else if (!strcmp(action, "off")) out->kind = CON_TELEMETRY_OFF;
+            else if (!strcmp(action, "status")) out->kind = CON_TELEMETRY_STATUS;
+            else bad(out, "usage: telemetry on|off|status");
+        }
+        return;
+    }
     if (!strcmp(w, "rtos")) { out->kind = CON_RTOS; return; }
     if (!strcmp(w, "selftest")) { out->kind = CON_SELFTEST; return; }
     if (!strcmp(w, "b")) { out->kind = CON_BUZZER; return; }
@@ -196,7 +273,62 @@ void console_parse(const char *line, con_cmd_t *out)
         out->kind = CON_BUZZER;
         return;
     }
-    if (!strcmp(w, "rservo")) { parse_rservo(p, out); return; }
+    if (!strcmp(w, "rservo")) { parse_gate_servo(p, out, false); return; }
+    if (!strcmp(w, "dservo")) { parse_gate_servo(p, out, true); return; }
+    if (!strcmp(w, "demo")) {
+        char a[16], b[16], extra[16];
+        p = next_tok(p, a, sizeof a);
+        p = next_tok(p, b, sizeof b);
+        next_tok(p, extra, sizeof extra);
+        if (extra[0]) { bad(out, "demo on|off|status|column 1|2|3|drop"); return; }
+        if (!strcmp(a, "on") && !b[0]) out->num = SERVO_CMD_DEMO_ON;
+        else if (!strcmp(a, "off") && !b[0]) out->num = SERVO_CMD_DEMO_OFF;
+        else if (!strcmp(a, "status") && !b[0]) out->num = SERVO_CMD_DEMO_STATUS;
+        else if (!strcmp(a, "drop") && !b[0]) out->num = SERVO_CMD_DEMO_DROP;
+        else if (!strcmp(a, "column") && (!strcmp(b, "1") || !strcmp(b, "2") || !strcmp(b, "3"))) {
+            out->num = SERVO_CMD_DEMO_SELECT; out->us = (uint16_t)(b[0] - '0');
+        } else { bad(out, "demo on|off|status|column 1|2|3|drop"); return; }
+        out->kind = CON_MANUAL_DEMO; return;
+    }
+    if (!strcmp(w, "motion")) {
+        char action[16], extra[16];
+        p = next_tok(p, action, sizeof action);
+        next_tok(p, extra, sizeof extra);
+        if (!strcmp(action, "sign") && (!strcmp(extra, "+") || !strcmp(extra, "-"))) {
+            out->num = MCMD_SET_SONAR_SIGN;
+            out->us = !strcmp(extra, "+") ? 1 : 2;
+        } else if (!strcmp(action, "mark") && strlen(extra) == 1 && extra[0] >= '1' && extra[0] <= '3') {
+            out->num = MCMD_MARK_COLUMN;
+            out->us = (uint16_t)(extra[0] - '0');
+        } else if (extra[0]) { bad(out, "motion: status|observe|sign +/-|reference|mark 1..3|return|stop"); return; }
+        else if (!strcmp(action, "status")) { out->kind = CON_MOTION_STATUS; return; }
+        else if (!strcmp(action, "observe")) out->num = MCMD_SENSOR_OBSERVE;
+        else if (!strcmp(action, "reference")) out->num = MCMD_REFERENCE;
+        else if (!strcmp(action, "return")) out->num = MCMD_HOME;
+        else if (!strcmp(action, "stop")) out->num = MCMD_STOP;
+        else { bad(out, "motion: status|observe|sign +/-|reference|mark 1..3|return|stop"); return; }
+        out->kind = CON_MOTION_CMD;
+        return;
+    }
+    if (!strcmp(w, "motor")) {
+        char a[16], b[16], extra[16], level[16], tail[16];
+        p = next_tok(p, a, sizeof a);
+        p = next_tok(p, b, sizeof b);
+        p = next_tok(p, extra, sizeof extra);
+        p = next_tok(p, level, sizeof level);
+        next_tok(p, tail, sizeof tail);
+        if (strcmp(a, "bench")) { bad(out, "motor bench status|arm unloaded|a|b|stop"); return; }
+        if (!strcmp(b, "arm") && !strcmp(extra, "unloaded") && !tail[0] &&
+            (!level[0] || (level[1] == '\0' && level[0] >= '1' && level[0] <= '3'))) {
+            out->num = 1; out->us = level[0] ? (uint16_t)(level[0] - '0') : 1u;
+        } else if (!extra[0] && !level[0] && !tail[0] && !strcmp(b, "a")) out->num = 2;
+        else if (!extra[0] && !level[0] && !tail[0] && !strcmp(b, "b")) out->num = 3;
+        else if (!extra[0] && !level[0] && !tail[0] && !strcmp(b, "stop")) out->num = 4;
+        else if (!extra[0] && !level[0] && !tail[0] && !strcmp(b, "status")) out->num = 5;
+        else { bad(out, "motor bench status|arm unloaded [1|2|3]|a|b|stop"); return; }
+        out->kind = CON_MOTOR_BENCH;
+        return;
+    }
     if (!strcmp(w, "cal")) { parse_cal(p, out); return; }
     if (!strcmp(w, "wifi")) { parse_wifi(p, out); return; }
     if (!strcmp(w, "servo")) { parse_servo(p, out); return; }

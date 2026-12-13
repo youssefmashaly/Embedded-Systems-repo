@@ -48,6 +48,8 @@ int main(int argc, char **argv)
     CHECK(rservo_command(&r, &a, &OK_CTX, 99, 1500, 0, &p) == RSV_R_BAD_CMD, "unknown command refused");
     CHECK(act_logic_reset_closed_us(&a) == RESET_SERVO_CLOSED_US && act_logic_reset_open_us(&a) == RESET_SERVO_OPEN_US,
           "refusals change no trim");
+    CHECK(act_logic_calibrate_gate(&a, ACT_GATE_RESET, 1500, 1550) &&
+          act_logic_calibrate_gate(&a, ACT_GATE_DROP, 1500, 1450), "test fixture operator calibration");
 
     /* closed <us>: stored and sent to GP14 at once (identification sweep around 1500 us) */
     CHECK(rservo_command(&r, &a, &OK_CTX, RSV_CMD_CLOSED, 1500, 0, &p) == RSV_R_OK && p.set &&
@@ -116,7 +118,8 @@ int main(int argc, char **argv)
     /* names */
     CHECK(rsv_result_text(RSV_R_COUNT)[0] == '?' && rsv_phase_name(RSV_PH_HOLD)[0] == 'H' && rsv_cmd_name(RSV_CMD_TEST)[0] == 't',
           "names");
-    CHECK(DROP_SERVO_CLOSED_US == 1100u && DROP_SERVO_OPEN_US == 1900u && DROP_HOLD_MS == 5000u && RESET_HOLD_MS == 3000u,
-          "drop servo constants and both hold times unchanged");
+    CHECK(DROP_SERVO_CLOSED_US == 2000u && DROP_SERVO_OPEN_US == 1000u &&
+          DROP_SERVO_ENDPOINTS_VERIFIED == 1u && DROP_HOLD_MS == 5000u && RESET_HOLD_MS == 3000u,
+          "physically observed drop endpoints and both hold times");
     TT_END("test_rservo");
 }

@@ -50,12 +50,14 @@ typedef enum {
 #define STACK_BUTTONS      512
 #define STACK_ACTUATORS    768
 #define STACK_CAMERA      2048   /* lwIP sockets + JSON line buffers */
-#define STACK_DIAG         512   /* printf of the status line; watch this one first */
+#define STACK_DIAG        2048   /* 8 KiB: GCC measured task frame 1536 B before nested printf/USB calls */
 #define STACK_APP_TOTAL_WORDS (STACK_MOTOR + STACK_SONAR + STACK_SUPERVISOR + STACK_BUTTONS + \
-                               STACK_ACTUATORS + STACK_CAMERA + STACK_DIAG)   /* 6656 words = 26 624 B */
+                               STACK_ACTUATORS + STACK_CAMERA + STACK_DIAG)   /* 8192 words = 32 768 B */
 
 /* ---------------- queue lengths ---------------- */
 #define QLEN_BUTTONS       16
+#define QLEN_WEB_CMD        4
+#define QLEN_WEB_ACK        4
 #define QLEN_MOTION_CMD     4
 #define QLEN_MOTION_EVT     8
 #define QLEN_SONAR_LATEST   1    /* xQueueOverwrite: latest sample only */
@@ -74,6 +76,8 @@ typedef enum {
 #define QLEN_USB_TX         2    /* CameraWiFi -> Diagnostics: validation_requested lines to print on USB */
 #define QLEN_RSERVO_CMD     2    /* Diagnostics -> Actuators: "rservo closed|open <us> / test" (reset servo GP14) */
 #define QLEN_USB_RX         4    /* Diagnostics -> CameraWiFi: parsed validation_result lines from USB */
+#define QLEN_WIFI_CMD       4    /* CameraWiFi -> Diagnostics: bounded dashboard lines */
+#define QLEN_WIFI_TX        3    /* Diagnostics -> CameraWiFi: complete telemetry/ack lines */
 
 /* ---------------- heartbeat freshness for the watchdog (ms) ----------------
  * Diagnostics feeds the hardware watchdog only if EVERY task set its heartbeat bit within its limit. */

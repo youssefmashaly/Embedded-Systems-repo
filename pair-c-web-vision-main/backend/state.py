@@ -18,12 +18,13 @@ The dashboard only DISPLAYS this. Nothing in here can change the machine.
 import json
 from collections import deque
 
-MAX_LINE_BYTES = 512          # protocol section 1
+MAX_LINE_BYTES = 2048         # USB state telemetry includes detailed sonar and motor bench fields
 DISCONNECT_AFTER_S = 3.0      # protocol section 4.2
 ALLOWED_RESULTS = ("valid", "invalid", "error")
 
 # The 14 Pico FSM phase names (protocol section 5) and the text the dashboard shows.
 PHASE_TEXT = {
+    "HOMING": "HOMING — Position setup required",
     "IDLE": "Idle",
     "MOVING": "Moving to Column {col}",
     "READY": "Ready to drop",
@@ -85,6 +86,8 @@ class MachineStore:
     def __init__(self, source):
         assert source in ("pico", "sim")
         self.source = source            # every value we show carries this label
+        self.transport_kind = "simulator" if source == "sim" else "usb"
+        self.pico_ip = None
         self.link = "starting"          # text about the serial/simulator link
         self.boot_id = None             # current boot of the Pico
         self.old_boot_ids = set()       # boots we have left behind
@@ -92,6 +95,12 @@ class MachineStore:
         self.state = None               # last good state message (dict) or None
         self.last_state_at = None       # monotonic time of last good state
         self.connected = False
+        self.control_ready = False
+        self.last_control = None
+        self.last_hardware_test = None
+        self.reset_status = None
+        self.motor_safety = None
+        self.camera_readiness = "NOT_VERIFIED"
         self.malformed = 0
         self.stale = 0                  # messages dropped because of an old boot_id
         self.last_malformed = None
@@ -109,6 +118,13 @@ class MachineStore:
             self.old_boot_ids.add(self.boot_id)
         self.boot_id = boot_id
         self.state = None               # first state after this replaces everything
+        self.last_state_at = None
+        self.connected = False
+        self.control_ready = False
+        self.last_control = None
+        self.last_hardware_test = None
+        self.reset_status = None
+        self.motor_safety = None
         self.answered = set()
         self.busy_request = None        # a running validation is now stale; bridge won't send it
         self.queued_request = None
@@ -252,12 +268,20 @@ class MachineStore:
         return {
             "type": "snapshot",
             "source": self.source,          # "pico" = real board, "sim" = simulator
+            "transport": self.transport_kind,
+            "pico_ip": self.pico_ip,
             "link": self.link,
             "connected": self.connected,
+            "control_ready": self.control_ready,
             "last_state_age_s": age,
             "boot_id": self.boot_id,
             "hello": self.hello,
             "state": self.state,            # exactly what the Pico said (or None)
+            "last_control": self.last_control,
+            "last_hardware_test": self.last_hardware_test,
+            "reset_status": self.reset_status,
+            "motor_safety": self.motor_safety,
+            "camera_readiness": self.camera_readiness,
             "phase_text": self.phase_text(),
             "validation": {
                 "busy_request": self.busy_request,

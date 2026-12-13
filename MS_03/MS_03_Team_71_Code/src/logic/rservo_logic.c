@@ -97,10 +97,13 @@ const char *rsv_result_text(rsv_result_t res)
         "refused: game in progress (needs FSM IDLE or HOMING with no piece placed)",
         "refused: a fault is latched (see 'faults')",
         "refused: motor moving or calibration mode active",
-        "refused: outside the safe window RESET_SERVO_MIN_SAFE_US..RESET_SERVO_MAX_SAFE_US",
+        "refused: outside the configured RESET pulse command window",
         "refused: rservo test running",
         "refused: a gate is not CLOSED",
         "refused: unknown command",
+        "refused: servo endpoints not calibrated; use cal start/step/mark/finish",
+        "refused: direct endpoint write disabled; use guarded calibration steps",
+        "refused: attached reset servo automatic movement disabled until type and travel verified",
     };
     return (unsigned)res < RSV_R_COUNT ? k[res] : "?";
 }
@@ -113,6 +116,7 @@ const char *rsv_phase_name(rsv_phase_t p)
 
 const char *rsv_cmd_name(uint8_t kind)
 {
+    if (kind == 100) return "DROP_TEST"; /* Actuators-owned SG90 bench command */
     static const char *const k[RSV_CMD_COUNT] = { "-", "closed", "open", "test" };
     return kind < RSV_CMD_COUNT ? k[kind] : "?";
 }
