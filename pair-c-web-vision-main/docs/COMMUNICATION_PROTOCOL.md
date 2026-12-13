@@ -13,14 +13,16 @@ Unloaded MD10C bench diagnostics are fixed text commands over the same USB CDC l
 - Only ONE program can open the COM port at a time: close the VS Code Serial Monitor before starting the backend.
 - Pair B builds JSON with `snprintf` (no JSON library needed). Distances that are invalid are `null`.
 
-### 1.1 Optional second channel: Wi-Fi TCP (added 2026-12-09, Team 71 MS3 R3)
-- Only for camera validation. `python -m backend.app --pico-listen 0.0.0.0:5005` also opens a TCP listener
-  (`backend/pico_listener.py`); the Pico W connects to it as a client. Same framing: one JSON object per line, 512 B max.
+### 1.1 Wi-Fi TCP
+- For a real Wi-Fi dashboard, run `python -m backend.app --wifi-listen 0.0.0.0:5005`. The Pico W connects to the laptop as a TCP client and the backend's single `PicoBridge` owns this session. It carries the same JSON-line state, six game controls and `control_ack`, bounded hardware-test commands and replies, and camera validation requests/results as USB. Telemetry is subscribed with `telemetry on`; the Pico forwards only allowlisted dashboard commands to its existing Diagnostics parser and FSM. The backend waits for a Pico W `hello` and a fresh authoritative `state` before accepting actions. TCP/USB transport success alone never means an actuator moved.
+- `--wifi-listen` is exclusive with `--port` and the legacy `--pico-listen`; one website transport owns controls. USB diagnostics remain available, but USB actuation requests are refused while the Wi-Fi dashboard is subscribed. USB STOP remains available. A camera-only Wi-Fi listener does not claim dashboard ownership.
+- The existing `--pico-listen 0.0.0.0:5005` mode still provides a **camera-only** Wi-Fi link alongside a USB dashboard. The Pico connects outbound in both modes. For a real Wi-Fi dashboard, use `--wifi-listen`, not `--pico-listen`.
+- Pico TCP inbound camera replies and dashboard commands remain bounded to 512 B; dashboard state/ack outbound lines may be up to 2048 B.
 - On TCP the Pico sends `hello` and `validation_requested` (with an extra `session_id`, ignored on USB). The listener
   answers `validation_result` and also copies `session_id`, `boot_id` and `reason`.
 - USB and TCP share ONE validator (`SharedValidator`): a request seen on both channels runs the camera check once and
   both channels get the same answer. The Pico takes the first valid answer and ignores the other.
-- Status: host-tested only (pytest + Team 71's `tools/link_e2e.py`, simulated camera). Real Pico W / network: NOT VERIFIED.
+- Status: host-tested only (pytest + Team 71's `tools/link_e2e.py`, simulated camera). Real Pico W / iPhone hotspot: NOT VERIFIED.
 
 ## 2. Pico -> laptop
 
@@ -72,7 +74,7 @@ integration; the dashboard can follow the others from `phase`.
 The Pico already ignores a result whose `request_id` is not the pending one (`BLOCKED:STALE_RESULT`) and
 times out after `VALIDATION_TIMEOUT_MS` (15 s) as CAMERA_ERROR. So the camera must answer in well under 15 s.
 
-### 3.2 Web game controls (USB, firmware `team71_final`)
+### 3.2 Web game controls (USB or Wi-Fi dashboard TCP, firmware `team71_final`)
 
 The authenticated local browser posts one of six actions to `/api/control`. The backend sends exactly one
 compact JSON line in this order (the firmware parser is intentionally strict and bounded):

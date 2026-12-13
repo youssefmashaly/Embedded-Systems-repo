@@ -33,6 +33,7 @@ extern QueueHandle_t qButtons, qMotionCmd, qMotionEvt, qSonarLatest, qActuatorCm
                      qCameraReq, qCameraResult, qLog, qDiagCmd, qSupStatus, qMotorStatus,
                      qCalCmd, qCalReply, qCalStatus, qStoreReq, qStoreRes, qCamCtl, qWifiTest,
                      qUsbTx, qUsbRx, qRservoCmd, qRservoStatus;
+extern QueueHandle_t qWifiCmd, qWifiTx;
 extern QueueHandle_t qWebCmd, qWebAck, qMotorBenchReply;
 extern EventGroupHandle_t egFaults, egStatus, egHeartbeat;
 extern TaskHandle_t g_task[TASK_COUNT];
@@ -188,7 +189,8 @@ void net_select_now(netcfg_sel_t *out);
 /* Log codes (src, code) -> text in task_diag.c */
 enum {
     LOG_BOOT = 1, LOG_FSM_MSG, LOG_BTN_DROP, LOG_MEVT, LOG_AEVT, LOG_CAM, LOG_WIFI, LOG_SONAR,
-    LOG_FAULT, LOG_TONE_SIM, LOG_CMD_REFUSED, LOG_QFULL, LOG_FLASH, LOG_WIFI_CFG
+    LOG_FAULT, LOG_TONE_SIM, LOG_CMD_REFUSED, LOG_QFULL, LOG_FLASH, LOG_WIFI_CFG,
+    LOG_WIFI_IP, LOG_WIFI_ATTEMPT
 };
 
 #endif /* RTOS_APP_H */

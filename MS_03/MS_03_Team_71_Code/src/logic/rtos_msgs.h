@@ -134,6 +134,12 @@ typedef struct { uint8_t src; uint8_t code; int16_t a; int32_t b; uint32_t t_ms;
 #define STATUS_USB_UP          (1u << 3)   /* a host has the USB serial port open (Diagnostics) */
 #define STATUS_MANUAL_DEMO     (1u << 4)   /* motor task hard-locks GP16 to zero in manual demo */
 #define STATUS_RESET_TEST_ACTIVE (1u << 5) /* motor task hard-locks GP16 during GP14 bench cycle */
+#define STATUS_WIFI_RESET_OWNER (1u << 6) /* a Wi-Fi reset cycle aborts if its TCP session is lost */
+#define STATUS_WIFI_DASHBOARD (1u << 7) /* Wi-Fi TCP peer subscribed to dashboard telemetry */
+
+/* Complete newline-delimited Wi-Fi dashboard lines, handed off through static queues. */
+typedef struct { char s[192]; } wifi_cmd_line_t;
+typedef struct { char s[2048]; } wifi_tx_line_t;
 
 const char *fault_bit_name(uint32_t bit);   /* rtos_msgs.c */
 const char *mevt_name(uint8_t kind);
