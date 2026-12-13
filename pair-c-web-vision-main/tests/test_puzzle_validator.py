@@ -18,6 +18,7 @@ needs_photo = pytest.mark.skipif(
     not PHOTO.exists() or "reference_photo" not in (S.load_config().get("regions") or {}),
     reason="phone photo or its clicked regions not present")
 CAM = (480, 640)                               # (w, h): same shape as the portrait phone photo -> its region
+PROFILE = "reference_photo"   # picture FILES name their region explicitly; only an explicit name may scale it
 
 
 @pytest.fixture(scope="module")
@@ -26,7 +27,7 @@ def scene():
 
 
 def run(img):
-    return PV.validate_frames([img])
+    return PV.validate_frames([img], profile=PROFILE)
 
 
 # ------------------------------------------------------------------ config
@@ -130,7 +131,7 @@ def test_synthetic_wrong_is_invalid_with_exact_cells(scene, name, arr, cells, ho
 @needs_photo
 def test_median_of_three_frames_ignores_one_bad_frame(scene):
     good = [Y.render(scene, Y.correct(), out_size=CAM, seed=s) for s in (1, 2)]
-    out = PV.validate_frames(good + [np.zeros((640, 480, 3), np.uint8)])
+    out = PV.validate_frames(good + [np.zeros((640, 480, 3), np.uint8)], profile=PROFILE)
     assert out["result"] == "valid" and out["frames_used"] == 2
 
 
@@ -153,8 +154,24 @@ def test_heavy_blur_is_error(scene):
 
 
 def test_unknown_camera_size_is_error():
-    out = run(np.full((300, 900, 3), 128, np.uint8))
+    out = PV.validate_frames([np.full((300, 900, 3), 128, np.uint8)])     # no profile named: auto-pick refuses
     assert out["result"] == "error" and "pick_regions" in out["reason"]
+
+
+def test_live_camera_frame_of_other_size_is_error(monkeypatch):
+    """Ahmed's protection: a LIVE frame never borrows a region picked on a picture of another size, even when
+    the thresholds are marked verified and the frame has the same shape as reference_photo (480x640)."""
+    cfg = S.load_config()
+    name = cfg["decision"]["thresholds"]
+    cfg = dict(cfg, **{name: dict(cfg[name], verified=True)})
+    assert "reference_photo" in cfg["regions"] and tuple(cfg["regions"]["reference_photo"]["image_size"]) != CAM
+    class FakeCap:
+        def release(self):
+            pass
+    monkeypatch.setattr(camera, "open_camera", lambda *a, **k: FakeCap())
+    monkeypatch.setattr(camera, "read_frame", lambda cap, n=1: np.full((CAM[1], CAM[0], 3), 128, np.uint8))
+    out, frame = PV.validate_from_camera(0, 1, cfg=cfg)
+    assert out["result"] == "error" and "no panel region was calibrated at 480x640" in out["reason"]
 
 
 # ------------------------------------------------------------------ backend wiring

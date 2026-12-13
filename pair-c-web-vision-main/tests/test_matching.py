@@ -94,7 +94,9 @@ def test_self_check_and_synthetic_are_labelled(tmp_path):
 def test_profile_is_chosen_by_picture_size():
     cfg = {"regions": {"reference_photo": {"image_size": [1512, 2016]}, "camera": {"image_size": [640, 480]}}}
     assert SI.pick_profile(cfg, (1512, 2016)) == "reference_photo"
-    assert SI.pick_profile(cfg, (756, 1008)) == "reference_photo"
+    with pytest.raises(Exception):                 # same shape, other size: auto-pick refuses (live camera rule)
+        SI.pick_profile(cfg, (756, 1008))
+    assert SI.pick_profile(cfg, (756, 1008), "reference_photo") == "reference_photo"   # named explicitly: allowed
     assert SI.pick_profile(cfg, (640, 480)) == "camera"
     with pytest.raises(Exception):
         SI.pick_profile(cfg, (1280, 720))
