@@ -32,9 +32,11 @@ int main(int argc, char **argv)
     sonar_capture_t tf = c; tf.trigger_ok = false;
     CHECK(sonar_evaluate(&f, &tf, &cm) == US_ST_TRIGGER_FAIL, "trigger not issued -> TRIGGER_FAIL");
     sonar_capture_t near = ping(1200000, width_for_cm(1.0f));
-    CHECK(sonar_evaluate(&f, &near, &cm) == US_ST_OUT_OF_RANGE, "1 cm -> OUT_OF_RANGE");
+    CHECK(sonar_evaluate(&f, &near, &cm) == US_ST_OUT_OF_RANGE && cm > 0.9f && cm < 1.1f,
+          "1 cm -> OUT_OF_RANGE with diagnostic raw echo retained");
     sonar_capture_t far = ping(1300000, 24000);   /* 411 cm */
-    CHECK(sonar_evaluate(&f, &far, &cm) == US_ST_OUT_OF_RANGE, "411 cm -> OUT_OF_RANGE");
+    CHECK(sonar_evaluate(&f, &far, &cm) == US_ST_OUT_OF_RANGE && cm > US_MAX_CM,
+          "411 cm -> OUT_OF_RANGE with diagnostic raw echo retained");
 
     /* jump: baseline 10 cm at t=1.0 s; 70 ms later a 30 cm reading is impossible */
     sonar_filter_init(&f);

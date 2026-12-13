@@ -1,5 +1,5 @@
 /* Host test of the MotorSafetyMotion state machine (motion_safety.c).
- * Calibration placeholders from tuning.h: x = raw - 8 cm, x grows to the RIGHT, column 2 = 20 cm. */
+ * Legacy two-limit/sonar controller regression, built only for optional SERVO_CR. */
 #include "tiny_test.h"
 #include "motion_safety.h"
 #include "tuning.h"
@@ -105,12 +105,12 @@ int main(int argc, char **argv)
     CHECK(fabsf(x - COLUMN_2_CM) <= MOTION_ALIGN_TOLERANCE_CM + 1.0f, "simulated carriage ended near column 2");
 
     /* same sequence number must not count twice in VERIFY */
-    init(&h, true, 20.0f);
+    init(&h, true, COLUMN_2_CM);
     cmd(&h, MCMD_MOVE_COLUMN, 2);        /* already there: straight to VERIFY */
     CHECK(h.m.st == MS_VERIFY, "already at target -> VERIFY (no motion)");
     run_ms(&h, 1000);                    /* no new samples for 1 s */
     CHECK(h.ev_count[MEVT_ALIGNED] == 0, "stale (repeated) sample never confirms alignment");
-    for (int i = 0; i < 3; i++) { sample(&h, 20.1f, true); run_ms(&h, 70); }
+    for (int i = 0; i < 3; i++) { sample(&h, COLUMN_2_CM + 0.1f, true); run_ms(&h, 70); }
     CHECK(h.ev_count[MEVT_ALIGNED] == 1, "3 NEW in-tolerance samples -> ALIGNED");
 
     /* ---- limit INTO travel direction stops on the same tick ---- */

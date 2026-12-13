@@ -51,7 +51,8 @@ typedef enum {
     FSM_TONE_NONE = 0,
     FSM_TONE_WIN,
     FSM_TONE_LOSE,
-    FSM_TONE_FAULT
+    FSM_TONE_FAULT,
+    FSM_TONE_CAMERA
 } fsm_tone_t;
 
 /* Why the last button / result in this step was refused. */
@@ -68,6 +69,7 @@ typedef enum {
     FSM_BLOCK_STALE_RESULT,
     FSM_BLOCK_NOT_HOMED,        /* position not established yet */
     FSM_BLOCK_GATE_OPEN,        /* a gate is not reported closed */
+    FSM_BLOCK_SERVO_UNCALIBRATED,
     FSM_BLOCK_COUNT
 } fsm_block_t;
 
@@ -89,6 +91,8 @@ typedef struct {
     /* Gate status from the Actuators task ("reached" = travel-time estimate). */
     bool drop_gate_opened,  drop_gate_closed;
     bool reset_gate_opened, reset_gate_closed;
+    bool drop_servo_ready, reset_servo_ready; /* operator-marked endpoints, not position feedback */
+    bool servo_cal_active;                    /* no game motion while an uncoupled horn is being stepped */
 
     /* Camera result (has_result true for ONE step per message; session already checked). */
     bool             val_has_result;

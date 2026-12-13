@@ -26,7 +26,7 @@
 #define configTICK_TYPE_WIDTH_IN_BITS           TICK_TYPE_WIDTH_32_BITS
 #define configIDLE_SHOULD_YIELD                 1
 #define configTASK_NOTIFICATION_ARRAY_ENTRIES   1
-#define configQUEUE_REGISTRY_SIZE               16
+#define configQUEUE_REGISTRY_SIZE               32   /* 25 static queues, including web command/ack */
 #define configENABLE_BACKWARD_COMPATIBILITY     1   /* lwIP contrib FreeRTOS sys_arch.c still uses portTICK_RATE_MS */
 #define configNUM_THREAD_LOCAL_STORAGE_POINTERS 5
 #define configUSE_MINI_LIST_ITEM                1

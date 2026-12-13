@@ -19,7 +19,10 @@ us_status_t sonar_evaluate(sonar_filter_t *f, const sonar_capture_t *c, float *c
     uint64_t width = c->fall_us - c->rise_us;
     if (width > US_MAX_ECHO_US)         return US_ST_TIMEOUT;
     float cm = sonar_width_to_cm((uint32_t)width);
-    if (cm < US_MIN_CM || cm > US_MAX_CM) return US_ST_OUT_OF_RANGE;
+    if (cm < US_MIN_CM || cm > US_MAX_CM) {
+        *cm_out = cm; /* diagnostic raw echo only; caller must keep valid=false */
+        return US_ST_OUT_OF_RANGE;
+    }
 
     if (f->has_last) {
         float dt_s = (float)(c->now_us - f->last_us) / 1e6f;

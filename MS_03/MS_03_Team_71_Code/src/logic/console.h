@@ -17,6 +17,8 @@
 typedef enum {
     CON_EMPTY = 0, CON_UNKNOWN, CON_BAD_ARGS, CON_TOO_LONG,
     CON_HELP, CON_RTOS, CON_BUZZER,
+    CON_CONSOLE_QUIET, CON_CONSOLE_VERBOSE, CON_CONSOLE_STATUS,
+    CON_TELEMETRY_ON, CON_TELEMETRY_OFF, CON_TELEMETRY_STATUS,
     CON_CAL_HELP, CON_CAL_STATUS, CON_CAL_CMD,      /* CON_CAL_CMD -> qCalCmd (MotorSafetyMotion) */
     CON_WIFI_HELP, CON_WIFI_SET_SSID, CON_WIFI_SET_PASS, CON_WIFI_SET_HOST, CON_WIFI_SET_PORT,
     CON_WIFI_SAVE, CON_WIFI_SHOW, CON_WIFI_CLEAR, CON_WIFI_TEST,
@@ -27,6 +29,11 @@ typedef enum {
                                                        servo neutral|deadband|test -> CON_CAL_CMD */
     CON_RSERVO_HELP, CON_RSERVO_STATUS,             /* "rservo [help]" / "rservo status" (Diagnostics, read-only) */
     CON_RSERVO_CMD,                                 /* rservo closed|open <us> / test -> qRservoCmd (num = rsv_cmd_kind_t) */
+    CON_DSERVO_HELP, CON_DSERVO_STATUS,
+    CON_MOTION_CMD,                                /* local operator command -> qMotionCmd; never browser protocol */
+    CON_MOTION_STATUS,
+    CON_MOTOR_BENCH,                                /* explicit unloaded MD10C direction witness */
+    CON_MANUAL_DEMO,                                /* fixed manual C2/C3 sonar + drop demo commands */
     CON_KIND_COUNT
 } con_kind_t;
 
@@ -35,6 +42,8 @@ typedef struct {
     cal_cmd_t  cal;
     uint32_t   num;                    /* port / link mode / rsv_cmd_kind_t */
     uint16_t   us;                     /* rservo closed|open <us> (window checked by the Actuators task) */
+    uint8_t    gate;                   /* ACT_GATE_RESET or ACT_GATE_DROP for servo calibration */
+    int16_t    step;                   /* exactly +/-50 us */
     char       text[NET_PASS_MAX + 2]; /* ssid / password / host, verbatim (case and spaces kept);
                                           one byte longer than allowed so "too long" is detectable */
     char       err[64];

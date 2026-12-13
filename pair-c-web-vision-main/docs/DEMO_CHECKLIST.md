@@ -21,7 +21,7 @@ until we have the Project 4 PDF; tick what really happens and write down any dif
 | 5 | Type the right code, then Start | Dashboard; Connection: controller connected, link open, a boot id |
 | 6 | Look at the machine | Phase "Idle", counts 0 / 0 / 0, total 0 / 9 |
 
-## C. The game (physical buttons only)
+## C. The game (web controls primary; physical buttons backup)
 | # | Do (on the machine) | Dashboard must show |
 |---|---------------------|---------------------|
 | 7 | Press a column button | "Moving to Column N", Motion: moving yes, then "Ready to drop", aligned yes; selected column highlighted; distance in cm (or "--" if the sensor gives none) |

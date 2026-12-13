@@ -9,6 +9,10 @@ void act_logic_init(act_logic_t *a, uint32_t now_ms)
     for (int i = 0; i < ACT_GATE_COUNT; i++) { a->g[i].pos = GATE_CLOSED; a->g[i].since_ms = now_ms; }
     a->reset_closed_us = RESET_SERVO_CLOSED_US;
     a->reset_open_us   = RESET_SERVO_OPEN_US;
+    a->drop_closed_us = DROP_SERVO_CLOSED_US;
+    a->drop_open_us = DROP_SERVO_OPEN_US;
+    a->calibrated[ACT_GATE_RESET] = RESET_SERVO_ENDPOINTS_VERIFIED != 0;
+    a->calibrated[ACT_GATE_DROP] = DROP_SERVO_ENDPOINTS_VERIFIED != 0;
 }
 
 static bool in_reset_window(uint16_t us) { return us >= RESET_SERVO_MIN_SAFE_US && us <= RESET_SERVO_MAX_SAFE_US; }
@@ -23,6 +27,22 @@ bool act_logic_set_reset_pulses(act_logic_t *a, uint16_t closed_us, uint16_t ope
 
 uint16_t act_logic_reset_closed_us(const act_logic_t *a) { return a->reset_closed_us; }
 uint16_t act_logic_reset_open_us(const act_logic_t *a)   { return a->reset_open_us; }
+uint16_t act_logic_drop_closed_us(const act_logic_t *a) { return a->drop_closed_us; }
+uint16_t act_logic_drop_open_us(const act_logic_t *a) { return a->drop_open_us; }
+bool act_logic_gate_calibrated(const act_logic_t *a, act_gate_t gate)
+{ return gate < ACT_GATE_COUNT && a->calibrated[gate]; }
+
+bool act_logic_calibrate_gate(act_logic_t *a, act_gate_t gate, uint16_t closed_us, uint16_t open_us)
+{
+    if (gate >= ACT_GATE_COUNT || closed_us == open_us) return false;
+    uint16_t low = gate == ACT_GATE_DROP ? DROP_SERVO_MIN_SAFE_US : RESET_SERVO_MIN_SAFE_US;
+    uint16_t high = gate == ACT_GATE_DROP ? DROP_SERVO_MAX_SAFE_US : RESET_SERVO_MAX_SAFE_US;
+    if (closed_us < low || closed_us > high || open_us < low || open_us > high) return false;
+    if (gate == ACT_GATE_DROP) { a->drop_closed_us = closed_us; a->drop_open_us = open_us; }
+    else { a->reset_closed_us = closed_us; a->reset_open_us = open_us; }
+    a->calibrated[gate] = true;
+    return true;
+}
 
 act_cmd_result_t act_logic_command(act_logic_t *a, act_op_t op, uint32_t now_ms, act_pulse_t *pulse)
 {
@@ -41,6 +61,7 @@ act_cmd_result_t act_logic_command(act_logic_t *a, act_op_t op, uint32_t now_ms,
     if (open) {
         if (s->pos == GATE_OPEN || s->pos == GATE_OPENING) return ACT_NOOP;
         if (a->g[other].pos != GATE_CLOSED) return ACT_REFUSED_INTERLOCK;   /* never both open */
+        if (!a->calibrated[g]) return ACT_REFUSED_UNCALIBRATED;
         s->pos = GATE_OPENING;
     } else {
         if (s->pos == GATE_CLOSED || s->pos == GATE_CLOSING) return ACT_NOOP;
@@ -49,7 +70,7 @@ act_cmd_result_t act_logic_command(act_logic_t *a, act_op_t op, uint32_t now_ms,
     s->since_ms = now_ms;
     pulse->set = true;
     pulse->gate = g;
-    if (g == ACT_GATE_DROP) pulse->pulse_us = open ? DROP_SERVO_OPEN_US : DROP_SERVO_CLOSED_US;
+    if (g == ACT_GATE_DROP) pulse->pulse_us = open ? a->drop_open_us : a->drop_closed_us;
     else                    pulse->pulse_us = open ? a->reset_open_us : a->reset_closed_us;
     return ACT_ACCEPTED;
 }
@@ -93,6 +114,8 @@ static const tone_step_t k_lose[]  = { { TONE_LOSE_F1_HZ, TONE_LOSE_T1_MS }, { 0
                                        { TONE_LOSE_F2_HZ, TONE_LOSE_T2_MS } };
 static const tone_step_t k_fault[] = { { TONE_FAULT_HZ, TONE_FAULT_MS } };
 static const tone_step_t k_test[]  = { { TONE_TEST_HZ, TONE_TEST_MS } };
+static const tone_step_t k_camera[] = { { TONE_CAMERA_HZ, TONE_CAMERA_MS }, { 0, TONE_CAMERA_GAP_MS },
+                                        { TONE_CAMERA_HZ, TONE_CAMERA_MS } };
 
 void tone_seq_init(tone_seq_t *t)
 {
@@ -106,6 +129,7 @@ void tone_seq_start(tone_seq_t *t, tone_kind_t kind, uint32_t now_ms)
     case TONE_LOSE:  t->steps = k_lose;  t->n = 3; break;
     case TONE_FAULT: t->steps = k_fault; t->n = 1; break;
     case TONE_TEST:  t->steps = k_test;  t->n = 1; break;
+    case TONE_CAMERA: t->steps = k_camera; t->n = 3; break;
     default: tone_seq_init(t); return;
     }
     t->kind = kind;
@@ -128,6 +152,6 @@ bool tone_seq_update(tone_seq_t *t, uint32_t now_ms, uint32_t *hz)
 
 const char *tone_kind_name(tone_kind_t k)
 {
-    static const char *const n[TONE_KIND_COUNT] = { "NONE", "WIN", "LOSE", "FAULT", "TEST" };
+    static const char *const n[TONE_KIND_COUNT] = { "NONE", "WIN", "LOSE", "FAULT", "TEST", "CAMERA" };
     return (unsigned)k < TONE_KIND_COUNT ? n[k] : "?";
 }

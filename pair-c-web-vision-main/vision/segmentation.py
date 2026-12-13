@@ -396,7 +396,7 @@ def prepare(img, cfg, profile):
 
 
 def pick_profile(cfg, image_size, forced=None):
-    """The region profile for a picture: the one picked on a picture of this size (or the same shape)."""
+    """Auto-select only an exact-size region; a scaled region requires explicit profile choice."""
     if forced:
         return forced
     regions = {k: v for k, v in (cfg.get("regions") or {}).items() if not k.startswith("_")}
@@ -404,10 +404,7 @@ def pick_profile(cfg, image_size, forced=None):
     exact = [k for k, r in regions.items() if tuple(r["image_size"]) == (w, h)]
     if len(exact) == 1:
         return exact[0]
-    same_shape = [k for k, r in regions.items() if abs(w / r["image_size"][0] - h / r["image_size"][1]) < 0.01]
-    if len(same_shape) == 1:
-        return same_shape[0]
-    raise SegmentationError("no panel region fits a %dx%d picture (profiles: %s): run "
+    raise SegmentationError("no panel region was calibrated at %dx%d (profiles: %s): run "
                             "python vision\\pick_regions.py --camera 0 (or --image) for this camera"
                             % (w, h, ", ".join(regions) or "none"))
 

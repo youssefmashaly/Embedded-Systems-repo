@@ -13,21 +13,25 @@ What it serves:
     POST /api/login    -> {"code": "..."}; checks the access code ON THE SERVER, sets a session cookie
     POST /api/logout   -> forgets the session
     GET  /api/state    -> the latest snapshot as JSON            (needs login)
+    POST /api/control  -> one logical game button request         (needs login)
+    POST /api/hardware-test -> allowlisted buzzer/drop/status bench command (needs login)
     WS   /ws           -> full snapshot at once on connect, then on every change   (needs login)
 
 Access code: environment variable PAIRC_ACCESS_CODE, or the first line of access_code.local.txt
 in the project folder (that file is in .gitignore). There is NO default code. If none is set,
 every login is refused and the page explains how to set one.
 
-The browser can NOT change the machine: anything a browser sends on the WebSocket is ignored.
-Refreshing or reconnecting just gets the latest snapshot again.
+Browser WebSocket input is ignored; POST /api/control is the sole game-control route.
+Refreshing or reconnecting never sends a command by itself.
 """
 
 import argparse
 import asyncio
 import hmac
+import mimetypes
 import os
 import secrets
+import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -36,18 +40,33 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.pico_bridge import PicoBridge, SerialTransport, no_vision_validator
+from backend.pico_bridge import PicoBridge, SerialTransport, no_vision_validator, CONTROL_ACTIONS, HARDWARE_TEST_COMMANDS
 from backend.pico_listener import PicoListener, SharedValidator, parse_listen
 from backend.sim_pico import SimPico
 from backend.state import MachineStore
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = PROJECT_DIR / "frontend"
+mimetypes.add_type("font/woff2", ".woff2")  # Windows may otherwise serve the bundled font as octet-stream.
 ACCESS_CODE_ENV = "PAIRC_ACCESS_CODE"
 ACCESS_CODE_FILE = PROJECT_DIR / "access_code.local.txt"     # listed in .gitignore
 SESSION_COOKIE = "pairc_session"
 WRONG_CODE_DELAY_S = 0.5            # small pause after a wrong code, to slow down guessing
 WS_CLOSE_NOT_LOGGED_IN = 4401       # WebSocket close code the page understands as "log in again"
+
+
+class WindowsSafeStaticFiles(StaticFiles):
+    """Treat URL paths that cannot name Windows files as missing static assets.
+
+    Starlette's StaticFiles handles missing files, but Windows os.stat raises
+    WinError 123 for paths such as '**'. Keep Starlette's normal containment,
+    index.html, MIME and 404 behavior for all valid paths.
+    """
+
+    def lookup_path(self, path):
+        if any(ch in path for ch in '<>:"|?*') or any(ord(ch) < 32 for ch in path):
+            return "", None
+        return super().lookup_path(path)
 
 
 def load_access_code(env=None, path=ACCESS_CODE_FILE):
@@ -127,16 +146,20 @@ def create_app(open_transport, source, validator=no_vision_validator, access_cod
     link_name: "COM5" / "simulator", used in the connection messages. log: e.g. print (terminal).
     pico_listen: None, or (host, port) to also run the Wi-Fi TCP listener (R3). Then the validator is
     shared, so a request that arrives on USB AND Wi-Fi is checked once."""
+    vision_disabled = validator is no_vision_validator
     listener = None
     if pico_listen is not None:
         if not isinstance(validator, SharedValidator):
             validator = SharedValidator(validator)
         listener = PicoListener(validator, pico_listen[0], pico_listen[1], log=log)
     store = MachineStore(source)
+    store.camera_readiness = "DISABLED" if vision_disabled else "NOT_VERIFIED"
     if hasattr(validator, "boot_id_source"):
         validator.boot_id_source = lambda: store.boot_id      # for the log file names
     clients = set()                     # open WebSockets
     sessions = set()                    # session tokens of logged-in browsers (memory only)
+    control_requests = {}               # (session, client request id) -> task; no duplicate POST executes twice
+    hardware_requests = {}              # same idempotence rule for the three fixed bench operations
 
     def is_logged_in(cookies):
         token = cookies.get(SESSION_COOKIE)
@@ -154,7 +177,8 @@ def create_app(open_transport, source, validator=no_vision_validator, access_cod
             clients.discard(ws)          # browser closed the tab: forget it
 
     bridge = PicoBridge(store, open_transport, validator=validator, on_change=broadcast,
-                        link_name=link_name or ("simulator" if source == "sim" else "the Pico"), log=log)
+                        link_name=link_name or ("simulator" if source == "sim" else "the Pico"), log=log,
+                        subscribe_telemetry=(source == "pico"))
 
     @asynccontextmanager
     async def lifespan(app):
@@ -222,6 +246,72 @@ def create_app(open_transport, source, validator=no_vision_validator, access_cod
             return JSONResponse({"error": "not logged in"}, status_code=401)
         return store.snapshot(time.monotonic())
 
+    @app.post("/api/control")
+    async def control(request: Request):
+        token = request.cookies.get(SESSION_COOKIE)
+        if not is_logged_in(request.cookies):
+            return JSONResponse({"accepted": False, "reason": "NOT_LOGGED_IN"}, status_code=401)
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            return JSONResponse({"accepted": False, "reason": "BAD_ORIGIN"}, status_code=403)
+        try:
+            body = await request.json()
+        except Exception:
+            body = None
+        action = body.get("action") if isinstance(body, dict) else None
+        client_id = body.get("request_id") if isinstance(body, dict) else None
+        if action not in CONTROL_ACTIONS or not isinstance(client_id, str) or not re.fullmatch(r"[a-f0-9-]{36}", client_id):
+            return JSONResponse({"accepted": False, "reason": "INVALID_REQUEST"}, status_code=400)
+        key = (token, client_id)
+        if key in control_requests:
+            saved_action, task = control_requests[key]
+            if saved_action != action:
+                return JSONResponse({"accepted": False, "reason": "REQUEST_ID_REUSED"}, status_code=409)
+        else:
+            if len(control_requests) >= 4096:
+                return JSONResponse({"accepted": False, "reason": "REQUEST_CAPACITY"}, status_code=503)
+            task = asyncio.create_task(bridge.control(action))
+            control_requests[key] = (action, task)
+        result = await asyncio.shield(task)
+        return JSONResponse(dict(result, request_id=client_id))
+
+    @app.post("/api/hardware-test")
+    async def hardware_test(request: Request):
+        if not is_logged_in(request.cookies):
+            return JSONResponse({"accepted": False, "reason": "NOT_LOGGED_IN"}, status_code=401)
+        origin = request.headers.get("origin")
+        if origin and origin != str(request.base_url).rstrip("/"):
+            return JSONResponse({"accepted": False, "reason": "BAD_ORIGIN"}, status_code=403)
+        try:
+            body = await request.json()
+        except Exception:
+            body = None
+        action = body.get("action") if isinstance(body, dict) else None
+        confirmed_unloaded = body.get("confirmed_unloaded") if isinstance(body, dict) else False
+        confirmed_no_movement = body.get("confirmed_no_movement") if isinstance(body, dict) else False
+        confirmed_manual = body.get("confirmed_manual") if isinstance(body, dict) else False
+        confirmed_reset = body.get("confirmed_reset") if isinstance(body, dict) else False
+        strength = body.get("strength", 1) if isinstance(body, dict) else 1
+        client_id = body.get("request_id") if isinstance(body, dict) else None
+        if action not in HARDWARE_TEST_COMMANDS or not isinstance(client_id, str) or not re.fullmatch(r"[a-f0-9-]{36}", client_id):
+            return JSONResponse({"accepted": False, "reason": "INVALID_REQUEST"}, status_code=400)
+        token = request.cookies.get(SESSION_COOKIE)
+        key = (token, client_id)
+        if key in hardware_requests:
+            saved_action, task = hardware_requests[key]
+            if saved_action != (action, strength):
+                return JSONResponse({"accepted": False, "reason": "REQUEST_ID_REUSED"}, status_code=409)
+        else:
+            if len(hardware_requests) >= 4096:
+                return JSONResponse({"accepted": False, "reason": "REQUEST_CAPACITY"}, status_code=503)
+            task = asyncio.create_task(bridge.hardware_test(action, confirmed_unloaded=confirmed_unloaded,
+                                                            strength=strength, confirmed_no_movement=confirmed_no_movement,
+                                                            confirmed_manual=confirmed_manual,
+                                                            confirmed_reset=confirmed_reset))
+            hardware_requests[key] = ((action, strength), task)
+        result = await asyncio.shield(task)
+        return JSONResponse(dict(result, request_id=client_id))
+
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket):
         await ws.accept()
@@ -237,9 +327,14 @@ def create_app(open_transport, source, validator=no_vision_validator, access_cod
             pass
         finally:
             clients.discard(ws)
+            phase = ((store.state or {}).get("reset_test") or {}).get("phase")
+            if source == "pico" and not clients and phase in ("STARTED", "OPENING", "OPEN", "HOLDING", "CLOSING"):
+                # Last authenticated dashboard disappeared: request the existing priority
+                # GP14 STOP. A USB unplug is also caught independently by the Pico task.
+                await bridge.hardware_test("reset_stop")
 
     # The web pages. Mounted LAST so the /api and /ws routes above win.
-    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+    app.mount("/", WindowsSafeStaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
     return app
 
 
@@ -287,22 +382,22 @@ def main():
     else:
         print("Access code is configured (not printed).")
 
-    if args.port and args.port.lower() == "auto":
-        from backend.ports import find_pico_port
-        found, why = find_pico_port()
-        if found is None:
-            raise SystemExit("--port auto: " + why)
-        print("--port auto: " + why)
-        args.port = found
-
     if args.port:
         print("Using REAL Pico on %s. Close the VS Code Serial Monitor first." % args.port)
-        app = create_app(lambda: SerialTransport(args.port, args.baud), source="pico",
+        def open_live_transport():
+            port = args.port
+            if port.lower() == "auto":
+                from backend.ports import find_pico_port
+                port, why = find_pico_port()
+                if port is None:
+                    raise ConnectionError(why)
+            return SerialTransport(port, args.baud)
+        app = create_app(open_live_transport, source="pico",
                          validator=validator, access_code=code, link_name=args.port, log=log_link,
                          pico_listen=listen)
     else:
         print("Using the SIMULATOR (no Pico). Every value is labelled source=sim.")
-        app = create_app(lambda: SimPico(speed=args.sim_speed, garbage_every=args.sim_garbage),
+        app = create_app(lambda: SimPico(speed=args.sim_speed, garbage_every=args.sim_garbage, interactive=True),
                          source="sim", validator=validator, access_code=code,
                          link_name="simulator", log=log_link, pico_listen=listen)
 

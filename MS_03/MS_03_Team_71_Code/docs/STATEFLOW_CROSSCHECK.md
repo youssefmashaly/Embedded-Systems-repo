@@ -1,5 +1,18 @@
 # V4 Stateflow contract ↔ firmware cross-check (for Ahmed)
 
+**Servo calibration update (2026-12-12):** Add `drop_servo_ready`, `reset_servo_ready`,
+and `servo_cal_active` as guards for normal column, Drop, Confirm, and Start Over events.
+Uncalibrated gates cannot be commanded open. Diagnostic calibration is allowed only with
+the motor stopped in empty IDLE/HOMING and no latched fault; it is outside the game FSM.
+An empty-game fault can return to HOMING after the fault clears without opening an
+uncalibrated reset gate. OPEN/CLOSED events are travel-time estimates, not feedback.
+The `.slx` has not been edited or validated.
+
+**Web control update (2026-12-12):** Model the six authenticated USB commands as a second source of the
+same `BTN_EV_PRESS` logical events as GP2–GP7. Add wrong-boot, duplicate-ID and busy rejection before
+the event, and a post-FSM acknowledgment carrying accepted/rejected and the block reason. No state or
+counter transition changes are required. The `.slx` was not edited or validated.
+
 Source of the contract: `pair-c-web-vision-main/docs/V4_STATEFLOW_INTERFACE_CONTRACT.txt` (DRAFT, 2026-12-09).
 Firmware compared: `MS_03/MS_03_Team_71_Code` at the commit that adds this file. All file:line references are to
 that commit. The `.slx` was **not** opened or changed.
@@ -144,7 +157,7 @@ All queue/event-group ownership: `docs/RTOS_ARCHITECTURE.md` §2 (copied in `ahm
 | Buttons | 3 | 10 ms | 512 | PENDING-HARDWARE |
 | Actuators | 3 | 10 ms | 768 | PENDING-HARDWARE |
 | CameraWiFi | 2 | event-driven, ≤ 50 ms slices | 2048 | PENDING-HARDWARE |
-| Diagnostics | 1 | 250 ms | 512 | PENDING-HARDWARE |
+| Diagnostics | 1 | 250 ms | 2048 | PENDING-HARDWARE |
 
 - Stack high-water marks: **not measured** (no hardware). `rtos` and `selftest` print them on the board
   (docs/HARDWARE_DAY.md).

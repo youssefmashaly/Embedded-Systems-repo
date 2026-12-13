@@ -20,6 +20,7 @@
 #include "hal.h"
 #include "tuning.h"
 #include "motor_ctl.h"
+#include "motor_bench.h"
 
 static motor_ctl_t s_mc;              /* task-private (static: keeps the 5 ms stack small) */
 static cal_values_t s_active;         /* the saved record when source == flash */
@@ -32,7 +33,10 @@ static void send_evt(const motion_evt_t *e)
         xEventGroupSetBits(egFaults, FAULT_QUEUE_FULL);
         g_stats[TASK_MOTOR].q_drops++;
     }
-    app_log(TASK_MOTOR, LOG_MEVT, (int16_t)(e->kind | (e->column << 8)), (int32_t)e->fault_bits);
+    int32_t detail = e->kind == MEVT_REFUSED ? (int32_t)e->code :
+                     (e->kind == MEVT_REFERENCE_CAPTURED || e->kind == MEVT_COLUMN_MARKED) ?
+                     (int32_t)(e->x_cm * 1000.0f) : (int32_t)e->fault_bits;
+    app_log(TASK_MOTOR, LOG_MEVT, (int16_t)(e->kind | (e->column << 8)), detail);
 }
 
 static void flush_replies(const cc_outputs_t *o)
@@ -164,9 +168,16 @@ void task_motor(void *arg)
     s_active = g_cal_boot.values;
     memset(&s_cs, 0, sizeof s_cs);
     s_cs.source = g_cal_boot.source;
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C
+    s_cs.source = CAL_SRC_NONE; /* legacy two-end flash record cannot authorize this HOME witness */
+    s_cs.valid = false;
+#endif
     s_cs.flash_layout_ok = hal_store_layout_ok(NULL, NULL);
     set_reason(g_cal_boot.reason);
     motor_status_t st = { 0 };
+    motor_bench_t bench = {0}; /* disarmed at every boot; only this task may energize GP16 */
+    uint8_t bench_last_result = BENCH_NO_REPLY;
+    uint32_t bench_result_seq = 0;
     uint32_t lat_last = 0, lat_worst = 0, tick_n = 0;
     uint32_t last_cal_status_ms = 0;
 
@@ -192,14 +203,28 @@ void task_motor(void *arg)
             in->sonar_valid = s.valid != 0;
             in->sonar_status = s.status;
             in->sonar_cm = s.cm;
+            in->sonar_raw_cm = s.raw_cm;
             in->sonar_seq = s.sequence;
             in->sonar_age_ms = now_us > s.timestamp_us ? (uint32_t)((now_us - s.timestamp_us) / 1000u) : 0u;
         }
         in->gates_closed = (xEventGroupGetBits(egStatus) & STATUS_GATES_CLOSED) != 0;
+        bool manual_demo = (xEventGroupGetBits(egStatus) &
+                            (STATUS_MANUAL_DEMO | STATUS_RESET_TEST_ACTIVE)) != 0;
         in->ext_faults = (uint32_t)xEventGroupGetBits(egFaults) & FAULT_ALL_MASK;
         in->has_cmd = xQueueReceive(qMotionCmd, &in->cmd, 0) == pdPASS;
+        if (manual_demo && in->has_cmd && in->cmd.kind != MCMD_STOP) {
+            /* Manual demo owns no motor outputs. Never let a queued game/bench move enter mc_step. */
+            in->has_cmd = false;
+        }
+        bench_cmd_t bench_cmd = BENCH_NONE;
+        if (in->has_cmd && in->cmd.kind >= MCMD_BENCH_ARM && in->cmd.kind <= MCMD_BENCH_B) {
+            bench_cmd = (bench_cmd_t)(BENCH_ARM + in->cmd.kind - MCMD_BENCH_ARM);
+            /* The arm command carries the chosen fixed strength in column. */
+            in->has_cmd = false; /* bench never enters the carriage positioning controller */
+        }
         sup_status_t sup;
-        mi.fsm_idle = xQueuePeek(qSupStatus, &sup, 0) == pdPASS &&
+        bool have_sup = xQueuePeek(qSupStatus, &sup, 0) == pdPASS;
+        mi.fsm_idle = have_sup &&
                       (sup.state == FSM_IDLE || sup.state == FSM_HOMING);
         mi.stored = s_cs.source == CAL_SRC_FLASH ? &s_active : NULL;
         mi.has_cal = xQueueReceive(qCalCmd, &mi.cal, 0) == pdPASS;
@@ -207,12 +232,58 @@ void task_motor(void *arg)
 
         mc_outputs_t out;
         mc_step(&s_mc, &mi, &out);
+        bench_input_t bi = {0};
+        bench_output_t bo;
+        bi.now_ms = in->now_ms;
+        bi.cmd = bench_cmd;
+        bi.level = bench_cmd == BENCH_ARM ? in->cmd.column : 0;
+        bi.stop_now = in->stop_now;
+        uint8_t bench_guards = 0;
+        if (!mi.driver_md10c) bench_guards |= BENCH_GUARD_DRIVER;
+        if (!mi.fsm_idle || !have_sup ||
+            (s_mc.ms.st != MS_CAL_REQUIRED && s_mc.ms.st != MS_HOMING && s_mc.ms.st != MS_IDLE)) bench_guards |= BENCH_GUARD_FSM;
+        if (have_sup && sup.total != 0) bench_guards |= BENCH_GUARD_PIECES;
+        if (in->raw_right || in->raw_left) bench_guards |= BENCH_GUARD_LIMIT;
+        if (in->ext_faults || s_mc.ms.faults || out.ms.new_faults) bench_guards |= BENCH_GUARD_FAULT;
+        if (out.calibrating || cc_active(&s_mc.cc) || ms_is_moving_state(s_mc.ms.st) ||
+            s_mc.ms.have_target || out.duty || out.cc.want_save || out.cc.want_clear)
+            bench_guards |= BENCH_GUARD_CONTROLLER;
+        bi.safe = bench_guards == 0 && !manual_demo;
+        motor_bench_step(&bench, &bi, &bo);
+        if (bo.duty) { out.duty = bo.duty; out.level = bo.dir; }
+        if (manual_demo) {
+            if (out.duty) out.ms.new_faults |= FAULT_SUPERVISOR;
+            out.duty = 0;
+            bench.running = bench.armed = false;
+        }
 
         /* 1) actuate first */
         if (!hal_motor_drive_level(out.level, out.duty)) {
             /* HAL refused a powered GP17 change (cannot happen if the logic is right):
              * the HAL already forced PWM 0; latch so it is visible and investigated. */
             out.ms.new_faults |= FAULT_SUPERVISOR;
+            bench.running = bench.armed = false;
+            out.duty = 0;
+            bo.result = BENCH_ABORTED_FAULT;
+        }
+        if ((bo.result == BENCH_STARTED_A || bo.result == BENCH_STARTED_B) &&
+            hal_motor_duty() != bo.requested_duty) {
+            hal_motor_off(); bench.running = bench.armed = false;
+            out.ms.new_faults |= FAULT_SUPERVISOR;
+            bo.result = BENCH_ABORTED_FAULT;
+        }
+        if (bo.result == BENCH_STOPPED && hal_motor_duty() != 0) {
+            hal_motor_off(); out.ms.new_faults |= FAULT_SUPERVISOR;
+            bo.result = BENCH_ABORTED_FAULT;
+        }
+        if (bo.result != BENCH_NO_REPLY) {
+            bench_last_result = (uint8_t)bo.result;
+            bench_result_seq++;
+            bench_report_t reply = {(uint8_t)bo.result, bo.level, bo.requested_duty,
+                                    hal_motor_duty(), bo.duration_ms,
+                                    (int8_t)((bo.result == BENCH_STARTED_A) ? 0 :
+                                             (bo.result == BENCH_STARTED_B) ? 1 : -1), bench_guards};
+            if (xQueueSend(qMotorBenchReply, &reply, 0) != pdPASS) g_stats[TASK_MOTOR].q_drops++;
         }
         if (out.duty == 0)   /* servo trim: the HAL takes it only while stopped and valid (MD10C: no-op) */
             (void)hal_motor_set_servo_trim(out.cc.servo_neutral_us, out.cc.servo_deadband_us);
@@ -264,15 +335,34 @@ void task_motor(void *arg)
         /* status snapshot for Supervisor/Diagnostics (single writer, overwrite) */
         const motion_safety_t *ms = &s_mc.ms;
         st.ms_state = (uint8_t)ms->st;
-        st.dir = out.calibrating ? 0 : out.ms.dir;
-        st.duty = out.duty;
+        st.dir = bench.running ? (int8_t)bench.dir : (out.calibrating ? 0 : out.ms.dir);
+        st.duty = hal_motor_duty();
         st.raw_left = in->raw_left; st.raw_right = in->raw_right;
         st.cond_left = ms->cond_left; st.cond_right = ms->cond_right;
         st.homed = ms->homed; st.aligned_column = ms->aligned_col;
-        st.moving = ms_is_moving_state(ms->st) || cc_moving(&s_mc.cc);
+        st.moving = ms_is_moving_state(ms->st) || cc_moving(&s_mc.cc) || bench.running;
+        st.bench_armed = bench.armed; st.bench_running = bench.running; st.bench_dir = bench.dir;
+        st.bench_level = bench.level; st.bench_completed_level = bench.completed_level;
+        st.bench_last_result = bench_last_result; st.bench_result_seq = bench_result_seq;
+        st.bench_guard_bits = bench_guards;
         st.calibrated = ms->calibrated;
         st.x_cm = ms->x; st.x_valid = ms->x_valid;
+        st.position_estimated = ms->estimated;
+        st.home_estimated = ms->home_estimated;
         st.target_cm = ms->have_target ? ms->target_x : ms->x;
+        st.error_cm = ms->have_target && ms->x_valid ? ms->target_x - ms->x : 0.0f;
+        st.sonar_raw_cm = ms->raw_cm;
+        st.sonar_filtered_cm = ms->filtered_cm;
+        st.home_distance_cm = ms->cal.home_raw;
+        for (unsigned i = 0; i < 3; ++i) st.survey_column_cm[i] = ms->cal.col_x[i];
+        st.survey_marks_mask = ms->marks_mask;
+        st.survey_matches_nominals = ms->survey_matches_nominals;
+        st.sonar_age_ms = in->sonar_present ? in->sonar_age_ms : UINT32_MAX;
+        st.sonar_seq = in->sonar_present ? in->sonar_seq : 0;
+        st.sonar_valid = in->sonar_present && in->sonar_valid && in->sonar_age_ms <= SONAR_STALE_MS;
+        st.sonar_sign_known = ms->cal.sign == 1.0f || ms->cal.sign == -1.0f;
+        st.sonar_sign = st.sonar_sign_known ? (int8_t)ms->cal.sign : 0;
+        st.selected_column = ms->target_col;
         st.fault_bits = ms->faults;
         st.left_raw_triggers = ms->left_raw_triggers;
         st.right_raw_triggers = ms->right_raw_triggers;
@@ -288,7 +378,13 @@ void task_motor(void *arg)
         if (last_cal_status_ms == 0 || in->now_ms - last_cal_status_ms >= 100u || out.cc.n_reply) {
             last_cal_status_ms = in->now_ms ? in->now_ms : 1u;
             s_cs.seq = ++tick_n;
+#if TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C
+            s_cs.valid = ms->calibrated;
+            set_reason(ms->calibrated ? "sonar HOME ready; operator direction/end interlocks set"
+                                      : "HOME witness or operator direction/end interlock missing");
+#else
             s_cs.valid = ms->cal.valid;
+#endif
             s_cs.mode_active = cc_active(&s_mc.cc);
             s_cs.cc_state = (uint8_t)s_mc.cc.st;
             s_cs.map_known = s_mc.cc.map_known;

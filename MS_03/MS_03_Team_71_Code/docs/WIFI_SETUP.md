@@ -109,7 +109,7 @@ real answer.
 
 ## 6. During the game
 
-- `rtos` and the `[S]` status line show the link state.
+- `rtos` shows the link state; `console verbose` restores the periodic `[S]` line when needed.
 - The `[BOOT] wifi:` line at power-up shows the configuration source.
 - If the laptop goes away, pending validations end as `CAMERA_ERROR`. The Pico reconnects with backoff;
   press Confirm again to retry.

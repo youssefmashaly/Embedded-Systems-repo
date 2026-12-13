@@ -69,6 +69,8 @@ static fsm_block_t busy_reason(fsm_state_t s)
 
 static fsm_block_t column_guard(const fsm_t *f, const fsm_inputs_t *in, int col)
 {
+    if (in->servo_cal_active) return FSM_BLOCK_BUSY;
+    if (!in->drop_servo_ready || !in->reset_servo_ready) return FSM_BLOCK_SERVO_UNCALIBRATED;
     fsm_block_t b = busy_reason(f->state);
     if (b != FSM_BLOCK_NONE)          return b;
     if (in->motion_fault)             return FSM_BLOCK_FAULT;
@@ -80,13 +82,15 @@ static fsm_block_t column_guard(const fsm_t *f, const fsm_inputs_t *in, int col)
     return FSM_BLOCK_NONE;
 }
 
-/* Drop: column chosen, space left, motor stopped, alignment VERIFIED at that column by the motor
- * task, no drop running, no fault, both gates closed. */
+/* Drop: column chosen, space left, motor stopped, operator-approved alignment at that column,
+ * no drop running, no fault, both gates closed. The MD10C position remains an estimate. */
 static fsm_block_t drop_guard(const fsm_t *f, const fsm_inputs_t *in)
 {
+    if (in->servo_cal_active) return FSM_BLOCK_BUSY;
     fsm_block_t b = busy_reason(f->state);
     if (b != FSM_BLOCK_NONE)          return b;
     if (in->motion_fault)             return FSM_BLOCK_FAULT;
+    if (!in->drop_servo_ready)         return FSM_BLOCK_SERVO_UNCALIBRATED;
     if (in_complete(f->state))        return FSM_BLOCK_COLUMN_FULL;
     if (!in->motion_homed)            return FSM_BLOCK_NOT_HOMED;
     if (f->selected == 0)             return FSM_BLOCK_NO_COLUMN;
@@ -100,9 +104,11 @@ static fsm_block_t drop_guard(const fsm_t *f, const fsm_inputs_t *in)
 /* Confirm only at [3,3,3]: from FULL, or from CAMERA_ERROR as a retry. */
 static fsm_block_t confirm_guard(const fsm_t *f, const fsm_inputs_t *in)
 {
+    if (in->servo_cal_active) return FSM_BLOCK_BUSY;
     fsm_block_t b = busy_reason(f->state);
     if (b != FSM_BLOCK_NONE)          return b;
     if (in->motion_fault)             return FSM_BLOCK_FAULT;
+    if (!in->reset_servo_ready)        return FSM_BLOCK_SERVO_UNCALIBRATED;
     if ((f->state == FSM_FULL || f->state == FSM_CAMERA_ERROR) && counters_all_full(&f->counters))
         return FSM_BLOCK_NONE;
     return FSM_BLOCK_NOT_COMPLETE;
@@ -113,10 +119,14 @@ static fsm_block_t confirm_guard(const fsm_t *f, const fsm_inputs_t *in)
  * gates report closed. CHECK AGAINST PROJECT 4 PDF, NOT YET PROVIDED. */
 static fsm_block_t start_over_guard(const fsm_t *f, const fsm_inputs_t *in)
 {
+    if (in->servo_cal_active) return FSM_BLOCK_BUSY;
     if (f->state == FSM_FAULT) {
         if (in->motion_fault || !gates_closed(in)) return FSM_BLOCK_FAULT;
+        if (!in->reset_servo_ready && counters_total(&f->counters) != 0)
+            return FSM_BLOCK_SERVO_UNCALIBRATED;
         return FSM_BLOCK_NONE;
     }
+    if (!in->reset_servo_ready) return FSM_BLOCK_SERVO_UNCALIBRATED;
     fsm_block_t b = busy_reason(f->state);
     if (b != FSM_BLOCK_NONE)          return b;
     if (in->motion_fault)             return FSM_BLOCK_FAULT;
@@ -159,6 +169,7 @@ static void handle_validation_result(fsm_t *f, const fsm_inputs_t *in, fsm_outpu
     default:   /* ERROR, TIMEOUT or garbage: never a win, never an invalid */
         go(f, in, FSM_CAMERA_ERROR);
         f->error_text = "camera ERROR - press Confirm to retry";
+        out->tone = FSM_TONE_CAMERA;
         out->message = f->error_text;
         break;
     }
@@ -184,7 +195,7 @@ static void progress(fsm_t *f, const fsm_inputs_t *in, fsm_outputs_t *out)
     case FSM_MOVING:
         if (!in->motion_moving && in->aligned_column == f->selected) {
             go(f, in, FSM_READY);
-            out->message = "aligned at selected column";
+            out->message = "sonar-confirmed column alignment";
         } else if (elapsed(f, in) >= FSM_MOVE_TIMEOUT_MS) {
             enter_fault(f, in, out, "FAULT: move timeout (not aligned in time)");
         }
@@ -227,6 +238,7 @@ static void progress(fsm_t *f, const fsm_inputs_t *in, fsm_outputs_t *out)
             f->pending_request_id = 0;   /* a late answer will be rejected */
             go(f, in, FSM_CAMERA_ERROR);
             f->error_text = "camera timeout - press Confirm to retry";
+            out->tone = FSM_TONE_CAMERA;
             out->message = f->error_text;
         }
         break;
@@ -283,7 +295,11 @@ static void on_start_over(fsm_t *f, const fsm_inputs_t *in, fsm_outputs_t *out)
         refuse(out, b, "Start Over refused");
         return;
     }
-    start_reset(f, in, out);
+    if (f->state == FSM_FAULT && !in->reset_servo_ready && counters_total(&f->counters) == 0) {
+        f->selected = 0;
+        go(f, in, FSM_HOMING);
+        out->message = "empty game: fault cleared, calibrate servos before play";
+    } else start_reset(f, in, out);
 }
 
 static void on_confirm(fsm_t *f, const fsm_inputs_t *in, fsm_outputs_t *out)
@@ -370,6 +386,8 @@ void fsm_step(fsm_t *f, const fsm_inputs_t *in, fsm_outputs_t *out)
     /* Motion only with an established position: the motor task reported HOMED and has not lost it since
      * (calibration cleared / calibration mode / fault clear all drop it). Stateflow contract point c. */
     out->motion_allowed  = in->motion_homed &&
+                           in->drop_servo_ready && in->reset_servo_ready &&
+                           !in->servo_cal_active &&
                            (f->state == FSM_IDLE || f->state == FSM_MOVING || f->state == FSM_READY);
     for (int c = 1; c <= COUNTERS_NUM_COLUMNS; c++) {
         out->col_enabled[c - 1] = column_guard(f, in, c) == FSM_BLOCK_NONE;
@@ -401,7 +419,7 @@ const char *fsm_block_name(fsm_block_t b)
     static const char *const k[FSM_BLOCK_COUNT] = {
         "NONE", "NO_COLUMN", "COLUMN_FULL", "MOVING", "NOT_ALIGNED",
         "DROP_ACTIVE", "BUSY", "FAULT", "NOT_COMPLETE", "STALE_RESULT",
-        "NOT_HOMED", "GATE_OPEN"
+        "NOT_HOMED", "GATE_OPEN", "SERVO_UNCALIBRATED"
     };
     return ((unsigned)b < FSM_BLOCK_COUNT) ? k[b] : "?";
 }

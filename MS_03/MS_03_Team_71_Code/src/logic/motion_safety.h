@@ -45,8 +45,13 @@ typedef enum {
 typedef enum {
     MS_REFUSE_NONE = 0, MS_REFUSE_NOT_CALIBRATED, MS_REFUSE_NOT_HOMED, MS_REFUSE_FAULT,
     MS_REFUSE_BUSY, MS_REFUSE_GATES_OPEN, MS_REFUSE_SONAR, MS_REFUSE_INTO_LIMIT,
-    MS_REFUSE_BAD_COLUMN, MS_REFUSE_CLEAR_UNSAFE, MS_REFUSE_CALIBRATING
+    MS_REFUSE_BAD_COLUMN, MS_REFUSE_CLEAR_UNSAFE, MS_REFUSE_CALIBRATING,
+    MS_REFUSE_WITNESS_REQUIRED, MS_REFUSE_WITNESS_RANGE, MS_REFUSE_SIGN_REQUIRED,
+    MS_REFUSE_NO_NEW_SONAR, MS_REFUSE_REFERENCE_REQUIRED, MS_REFUSE_MARK_RANGE,
+    MS_REFUSE_MARK_ORDER, MS_REFUSE_UNSAFE, MS_REFUSE_UNSTABLE,
+    MS_REFUSE_UNRELIABLE_TARGET, MS_REFUSE_CONFIG_MISMATCH
 } ms_refuse_t;
+const char *ms_refuse_name(uint8_t code);
 
 typedef struct {
     uint32_t now_ms;
@@ -54,7 +59,8 @@ typedef struct {
     bool     sonar_present;            /* at least one sample was published */
     bool     sonar_valid;
     uint8_t  sonar_status;             /* us_status_t */
-    float    sonar_cm;                 /* raw HC-SR04 distance */
+    float    sonar_cm;                 /* filtered HC-SR04 distance */
+    float    sonar_raw_cm;             /* latest unfiltered echo-derived distance */
     uint32_t sonar_seq;
     uint32_t sonar_age_ms;
     bool     gates_closed;             /* STATUS_GATES_CLOSED from the Actuators task */
@@ -114,6 +120,20 @@ typedef struct {
     uint32_t   stall_ref_ms;
     /* faults */
     uint32_t   faults;
+    uint32_t   motor_on_ms;           /* safety watchdog only, never used as position */
+    uint32_t   motor_last_ms;
+    uint32_t   verify_last_seq;
+    float      raw_cm, filtered_cm;
+    float      witness_cm;
+    uint32_t   witness_seq;
+    bool       witness_valid;
+    bool       reference_requested;
+    uint8_t    marks_mask;             /* manually surveyed C1/C2/C3 in this boot */
+    bool       survey_matches_nominals; /* marks agree with persisted ABSOLUTE targets; not proof of accuracy */
+    uint8_t    mark_requested;         /* 0=none, otherwise column being measured */
+    float      home_sum_cm, home_min_cm, home_max_cm;
+    bool       estimated;             /* sonar-based position has measurement uncertainty */
+    bool       home_estimated;        /* HOME from sonar; no HOME-end switch */
 } motion_safety_t;
 
 void ms_init(motion_safety_t *m, uint32_t now_ms, bool calibrated);   /* calibrated = compile-time fallback */

@@ -1,5 +1,29 @@
 # Building and testing `team71_final` (Windows, PowerShell)
 
+Current short-path commands from the **repository root** (tested 2026-12-12):
+
+```powershell
+$P = "$env:USERPROFILE\.pico-sdk"
+& "$P\cmake\v4.3.4\bin\cmake.exe" -S MS_03/MS_03_Team_71_Code -B b -G Ninja -DCMAKE_MAKE_PROGRAM="$P\ninja\v1.13.2\ninja.exe" -DPICO_TOOLCHAIN_PATH="$P\toolchain\15_2_Rel1" -Dpicotool_DIR="$P\picotool\2.3.1\picotool" -Dpioasm_DIR="$P\tools\2.3.1\pioasm" -DTEAM71_MOTOR_DRIVER=MD10C -DPICO_BOARD=pico_w
+& "$P\cmake\v4.3.4\bin\cmake.exe" --build b --target team71_final -j 4
+```
+
+UF2: `b\team71_final.uf2`. This build is fail-closed for motor movement until MD10C direction and independent end protection/cutoff are physically verified and both `MOTOR_DIRECTION_VERIFIED=1` and `MOTOR_END_PROTECTION_VERIFIED=1` are set, then HOME echo and sensor sign are calibrated by USB with motor power OFF. Motor time is a watchdog, never position. See [CURRENT_HARDWARE_RUNBOOK.md](CURRENT_HARDWARE_RUNBOOK.md). Earlier `build` commands below are historical and may invoke a missing native `pioasm` build.
+
+GP15 DROP boots at the physically observed CLOSED pulse of 2000 us; its OPEN pulse is 1000 us (LEFT). GP14 RESET boots SIO LOW with PWM OFF. The attached reset
+servo's guarded probe is enabled in this build, while automatic reset remains disabled. See
+[RESET_SERVO_ATTACHED_SAFETY.md](RESET_SERVO_ATTACHED_SAFETY.md) before applying servo 5 V.
+Do not treat a successful build as a measured 90-degree travel.
+
+**Experimental bench image:** `RESET_SERVO_EXPERIMENTAL_600US_ENABLED=1` in `config/tuning.h`
+allows only GP14 manual 50 us steps from a guarded first pulse of 1150 us down to 600 us.
+The 600..999 us range is **outside verified specifications for the attached servo**; 600 us
+has not been physically verified. Commands above 1150 us are blocked in the bench path. This
+UF2 is for supervised testing only; set that flag back to 0 and rebuild for normal use.
+GP15 and MD10C limits are unchanged.
+
+USB CDC startup and the enlarged Diagnostics stack are documented in [USB_CDC_RECOVERY.md](USB_CDC_RECOVERY.md). After flashing, reconnect without BOOTSEL; `RPI-RP2` is only the bootloader drive, while the running firmware should appear as a COM port.
+
 These are the exact tools and paths used for MS3 on the development PC. The Pico SDK came from the VS Code
 "Raspberry Pi Pico" extension, which installs everything under `%USERPROFILE%\.pico-sdk`.
 

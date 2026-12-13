@@ -55,6 +55,9 @@ static void sys_init(sys_t *s, float x0)
     sup_init(&s->sup, s->now, 4242);
     ms_init(&s->ms, s->now, true);         /* test assumes calibration values were measured */
     act_logic_init(&s->act, s->now);
+    (void)act_logic_calibrate_gate(&s->act, ACT_GATE_DROP, 1500, 1450);
+    (void)act_logic_calibrate_gate(&s->act, ACT_GATE_RESET, 1500, 1550);
+    s->sup.in.drop_servo_ready = s->sup.in.reset_servo_ready = true;
     tone_seq_init(&s->tone);
     s->gates_closed = true;
     s->x = x0;
@@ -203,7 +206,8 @@ int main(int argc, char **argv)
     {
         uint32_t tones_after = 0;
         for (int k = 0; k < TONE_KIND_COUNT; k++) tones_after += s.tones[k];
-        CHECK(tones_after == tones_before, "camera TIMEOUT / ERROR / no answer: silent (no tone of any kind)");
+        CHECK(tones_after == tones_before + 3 && s.tones[TONE_CAMERA] == 3,
+              "camera TIMEOUT / ERROR / no answer: three camera-error tones");
     }
     press(&s, BTN_CONFIRM);
     reply(&s, s.last_req.request_id, 4242, CAM_INVALID);

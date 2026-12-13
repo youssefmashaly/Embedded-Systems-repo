@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Pair C dashboard (CSEN701 Team 71). Plain HTML, no build step. Served by backend/app.py.
-  This page only DISPLAYS what the Pico (or the simulator) reports. It cannot control the machine.
+  The six game controls send logical press requests to the Pico through the backend.
   The access code is checked on the server; it is never written in this folder.
   Nothing is loaded from the internet: the font (Figtree, SIL OFL) and all icons are in this folder.
 -->
@@ -140,11 +140,10 @@ python -m backend.app</pre>
     <section id="view-welcome" class="panel welcome" hidden>
       <svg class="icon welcome-logo" aria-hidden="true"><use href="#i-logo"/></svg>
       <h2 class="view-title">Welcome</h2>
-      <p class="lead">This dashboard shows the machine's state as reported by the controller. Use the machine's
-        physical buttons to play; this page cannot move anything.</p>
+      <p class="lead">This dashboard shows the machine's state as reported by the controller. Use the six web controls to play. The physical buttons remain available as backup.</p>
       <ol class="how">
-        <li><span class="how-n">1</span><div><b>Pick a column</b><span>Press a column button on the machine. The carriage moves and aligns.</span></div></li>
-        <li><span class="how-n">2</span><div><b>Drop the pieces</b><span>One piece per Drop press. Fill all three columns, three pieces each.</span></div></li>
+        <li><span class="how-n">1</span><div><b>Pick a column</b><span>Choose a column here. The Pico checks calibration and alignment.</span></div></li>
+        <li><span class="how-n">2</span><div><b>Drop the pieces</b><span>Press Drop when enabled. Fill all three columns, three pieces each.</span></div></li>
         <li><span class="how-n">3</span><div><b>Confirm</b><span>The laptop camera checks the finished picture and the result appears here.</span></div></li>
       </ol>
       <button id="start" class="btn btn-primary btn-big" type="button">
@@ -184,7 +183,7 @@ python -m backend.app</pre>
                 <circle class="ring-track" cx="50" cy="50" r="42"/>
                 <circle id="ring-bar" class="ring-bar" cx="50" cy="50" r="42"/>
               </svg>
-              <div class="ring-label"><b id="total">--</b><span>of 9 pieces</span></div>
+              <div class="ring-label"><b id="total">--</b><span id="ring-count-label">of 9 pieces</span></div>
             </div>
           </div>
 
@@ -207,7 +206,7 @@ python -m backend.app</pre>
         <!-- Picture board -->
         <section class="card board-card live-values span-7" aria-labelledby="board-h">
           <header class="card-head">
-            <h3 id="board-h">Picture board</h3>
+            <h3 id="board-h">Picture board</h3><span id="board-mode" class="tag">GAME COUNTS</span>
             <p class="muted">Selected column: <b id="selected">--</b></p>
           </header>
           <div id="rail" class="rail" style="--i:0">
@@ -224,12 +223,76 @@ python -m backend.app</pre>
           </div>
         </section>
 
-        <!-- Machine buttons (read-only) + Motion -->
+        <!-- Web controls + Motion -->
         <div class="side span-5">
           <section class="card live-values" aria-labelledby="flags-h">
-            <header class="card-head"><h3 id="flags-h">Machine buttons</h3><span class="tag">read-only</span></header>
-            <p class="hint">What the Pico allows right now. These are not buttons: press the machine's physical buttons.</p>
+            <header class="card-head"><h3 id="flags-h">Game controls</h3><span class="tag" id="control-mode">--</span></header>
+            <p class="hint">Web buttons are primary; GP2–GP7 remain backup. The Pico decides whether each action is safe.</p>
             <div id="flags" class="flags"></div>
+            <div class="hardware-test-actions">
+              <label><input id="manual-demo-confirm" type="checkbox"> Motor 12 V supply is OFF; reset gate is physically CLOSED; I will move the carriage by hand.</label>
+              <button id="manual-demo-toggle" type="button" class="flag game-control">ENABLE MANUAL SONAR DEMO</button>
+            </div>
+            <p id="manual-demo-state" class="hint">Manual demo OFF. Normal game counters remain separate.</p>
+            <p id="manual-demo-position" class="hint">Select a column to see its physical target.</p>
+            <p id="manual-demo-drop-phase" class="hint">Physical Drop cycle: IDLE</p>
+            <p id="control-result" class="hint" role="status" aria-live="polite">No action sent yet.</p>
+          </section>
+
+          <section class="card" aria-labelledby="hardware-test-h">
+            <header class="card-head"><h3 id="hardware-test-h">HARDWARE TEST</h3><span class="tag">LIVE PICO ONLY</span></header>
+            <p class="hint">Separate bench checks. These do not select columns or advance the game. Keep motor 12 V OFF during buzzer, gate and sonar checks. Apply 12 V for the motor pulse only after mechanically disengaging the drive.</p>
+            <div class="hardware-test-actions">
+              <button type="button" id="test-buzzer" class="flag game-control">TEST BUZZER</button>
+              <button type="button" id="test-drop" class="flag game-control">TEST DROP</button>
+              <button type="button" id="test-reset" class="flag game-control">TEST RESET SERVO</button>
+              <button type="button" id="test-reset-stop" class="flag game-control">STOP RESET SERVO</button>
+              <button type="button" id="test-reset-status" class="flag game-control">TEST RESET STATUS</button>
+              <button type="button" id="reset-cal-start" class="flag game-control">RESET CAL START · 1150 µs</button>
+              <button type="button" id="reset-step-down" class="flag game-control">RESET STEP DOWN · −50 µs</button>
+              <button type="button" id="reset-step-up" class="flag game-control">RESET STEP UP · +50 µs</button>
+            </div>
+            <label class="hint"><input type="checkbox" id="reset-cal-confirm"> For manual calibration, the gate is at its observed CLOSED position and I have the servo 5 V cutoff ready. I understand the first 1150 µs pulse can still cause a jump.</label>
+            <label class="hint"><input type="checkbox" id="test-reset-confirm"> I confirm motor 12 V is physically OFF, the gate path is clear, 600 µs moved DOWN in my manual test, and the servo 5 V cutoff is reachable. I will supervise the unverified return. The first 1150 µs pulse can still cause a jump.</label>
+            <p id="hardware-test-result" class="hint" role="status" aria-live="polite">No bench command sent.</p>
+            <dl class="kv">
+              <dt>Raw sonar echo</dt><dd id="ht-sonar-raw" class="num">--</dd>
+              <dt>Filtered echo</dt><dd id="ht-sonar-filtered" class="num">--</dd>
+              <dt>Echo health</dt><dd id="ht-sonar-health">--</dd>
+              <dt>Configured echoes</dt><dd>HOME 2.30 · C1 2.90 · C2 9.90 · C3 16.20 cm (manual C3 band 16.00–16.30)</dd>
+              <dt>Near configured target</dt><dd id="ht-sonar-near">--</dd>
+              <dt>GP14 reset PWM</dt><dd id="ht-reset-pwm">Press TEST RESET STATUS</dd>
+              <dt>Reset calibration</dt><dd id="ht-reset-cal">--</dd>
+              <dt>Reset test readiness</dt><dd id="ht-reset-test-ready">Awaiting Pico safety state</dd>
+              <dt>Reset test sequence</dt><dd id="ht-reset-test-phase">IDLE</dd>
+              <dt>GP14 commanded pulse</dt><dd id="ht-reset-test-pulse">PWM OFF</dd>
+              <dt>Reset test endpoints</dt><dd>1150 µs CLOSED · 600 µs requested DOWN/OPEN · 5 s hold</dd>
+            </dl>
+            <p class="hint">Near means echo proximity only; it does not verify carriage alignment or authorize movement.</p>
+            <div class="hardware-motor-bench">
+              <h4>MD10C UNLOADED MOTOR TEST</h4>
+              <p class="hint">Disconnect the motor mechanically from the carriage. One arm permits one bounded pulse; arm expires after 10 s. Software STOP does not replace the physical 12 V cutoff.</p>
+              <label for="motor-strength">Fixed bench strength</label>
+              <select id="motor-strength"><option value="1">1 · 10% for 150 ms</option><option value="2">2 · 20% for 250 ms</option><option value="3">3 · 30% for 300 ms</option></select>
+              <label><input type="checkbox" id="motor-unloaded-confirm"> I confirm the belt/coupler is disconnected, the shaft is free, and the physical 12 V cutoff is ready.</label>
+              <label><input type="checkbox" id="motor-no-movement-confirm"> For a stronger test: the previous lower-level pulse completed without shaft rotation; GP18 and faults are healthy.</label>
+              <div class="hardware-test-actions">
+                <button type="button" id="motor-status" class="flag game-control">MOTOR STATUS</button>
+                <button type="button" id="motor-arm" class="flag game-control">ARM UNLOADED TEST</button>
+                <button type="button" id="motor-a" class="flag game-control">DIRECTION TEST A · DIR=0</button>
+                <button type="button" id="motor-b" class="flag game-control">DIRECTION TEST B · DIR=1</button>
+                <button type="button" id="motor-stop" class="flag game-control">STOP MOTOR</button>
+              </div>
+              <dl class="kv">
+                <dt>Bench mode</dt><dd id="motor-bench-mode">--</dd>
+                <dt>GP17 direction</dt><dd id="motor-bench-dir">--</dd>
+                <dt>Actual PWM duty</dt><dd id="motor-bench-duty">--</dd>
+                <dt>Requested pulse</dt><dd id="motor-bench-request">--</dd>
+                <dt>Last Pico result</dt><dd id="motor-bench-result">--</dd>
+                <dt>GP18 limit</dt><dd id="motor-bench-limit">--</dd>
+              </dl>
+              <p class="hint">A Pico acknowledgement confirms the PWM command, not visible motor rotation or safe rail direction. Record the shaft direction by eye.</p>
+            </div>
           </section>
 
           <section class="card live-values" aria-labelledby="motion-h">
@@ -240,11 +303,28 @@ python -m backend.app</pre>
               <div id="tile-fault" class="tile"><span class="tile-label">Fault</span><b id="m-fault">--</b></div>
             </div>
             <dl class="kv">
-              <dt>Distance</dt><dd id="m-distance" class="num">--</dd>
+              <dt>Position from HOME</dt><dd id="m-distance" class="num">--</dd>
+              <dt>Raw sonar echo</dt><dd id="m-sonar-raw" class="num">--</dd>
+              <dt>Filtered sonar echo</dt><dd id="m-sonar-filtered" class="num">--</dd>
               <dt>Target</dt><dd id="m-target" class="num">--</dd>
+              <dt>Position status</dt><dd id="m-position-status">--</dd>
             </dl>
           </section>
         </div>
+
+        <!-- Controller report -->
+        <section class="card span-4" aria-labelledby="motor-safety-h">
+          <header class="card-head"><h3 id="motor-safety-h">MOTOR SAFETY · READ ONLY</h3></header>
+          <dl class="kv">
+            <dt>MD10C PWM</dt><dd id="safe-pwm">--</dd>
+            <dt>GP18 far limit</dt><dd id="safe-gp18">--</dd>
+            <dt>Direction verified</dt><dd id="safe-direction">--</dd>
+            <dt>HOME end protected</dt><dd id="safe-home-end">--</dd>
+            <dt>Sonar targets verified</dt><dd id="safe-sonar">--</dd>
+            <dt>Gate interlock ready</dt><dd id="safe-gates">--</dd>
+            <dt>Motion blocked because</dt><dd id="safe-reason">--</dd>
+          </dl>
+        </section>
 
         <!-- Controller report -->
         <section class="card live-values span-4" aria-labelledby="report-h">
@@ -263,6 +343,7 @@ python -m backend.app</pre>
             <span id="v-state" class="chip">Idle</span>
           </header>
           <dl class="kv">
+            <dt>Readiness</dt><dd id="v-ready">--</dd>
             <dt>Checking now</dt><dd id="v-busy">--</dd>
             <dt>Queued</dt><dd id="v-queued">--</dd>
             <dt>Last request</dt><dd id="v-last-id" class="num">--</dd>

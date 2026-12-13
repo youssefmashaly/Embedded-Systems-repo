@@ -1,9 +1,16 @@
 # Team 71 MS3: FreeRTOS architecture of `team71_final` (Pico W / RP2040)
 
+> The motor-task priority and queue ownership below remain applicable. Historical two-switch and SERVO_CR descriptions are superseded for MD10C by [CURRENT_HARDWARE_RUNBOOK.md](CURRENT_HARDWARE_RUNBOOK.md) and `src/logic/sonar_motion.c`.
+
 Kernel: FreeRTOS-Kernel **V11.3.3** (official, git submodule `third_party/FreeRTOS-Kernel`, commit `89592801`), RP2040
 port, **single core** (`configNUMBER_OF_CORES 1`), preemptive, 1 ms tick, `configMAX_PRIORITIES 8`, heap_4 (64 KiB).
 All application tasks, queues and event groups are **statically allocated**. Wi-Fi: `pico_cyw43_arch_lwip_sys_freertos`
 (lwIP with `NO_SYS=0`, its own tcpip thread).
+
+During USB-only startup, `heap_4` may still be uninitialized because none of those static objects calls
+`pvPortMalloc`. A zero/zero heap counter pair is therefore not an exhaustion measurement. The `rtos`
+and `selftest` commands now distinguish this from an initialized exhausted heap; see
+[HEAP_DIAGNOSTICS.md](HEAP_DIAGNOSTICS.md).
 
 > **No hardware was available while this was written.** Every number below marked *initial* is a design value. The
 > *measured* column stays empty until a team member runs `docs/BENCH_CHECKLIST.md` and pastes the `rtos` output.
@@ -18,13 +25,13 @@ All application tasks, queues and event groups are **statically allocated**. Wi-
 | 4 | Buttons | 3 | 10 ms | 512 | PENDING-HARDWARE | PENDING-HARDWARE | 100 ms |
 | 5 | Actuators | 3 | 10 ms | 768 | PENDING-HARDWARE | PENDING-HARDWARE | 100 ms |
 | 6 | CameraWiFi | 2 | event-driven; every wait ≤ 50 ms | 2048 | PENDING-HARDWARE | n/a (event-driven) | 3500 ms |
-| 7 | Diagnostics | 1 | 250 ms | 512 | PENDING-HARDWARE | PENDING-HARDWARE | 1000 ms |
+| 7 | Diagnostics | 1 | 250 ms | 2048 (raised after 1536-byte compiler frame finding) | PENDING-HARDWARE | PENDING-HARDWARE | 1000 ms |
 | – | cyw43 async context (SDK) | **2** (`CYW43_TASK_PRIORITY`, SDK default would be 4) | event | 1024 | PENDING-HARDWARE | – | – |
 | – | lwIP tcpip thread (SDK) | **2** (`TCPIP_THREAD_PRIO`) | event | 2048 B (from heap) | PENDING-HARDWARE | – | – |
 | – | FreeRTOS timer service | 2 | – | 512 | – | – | – |
 | – | Idle | 0 | – | 256 | – | – | – |
 
-The application stacks total 6656 words (26,624 B). Stack depths are given in **words**, as `xTaskCreateStatic`
+The application stacks total 8192 words (32,768 B). Stack depths are given in **words**, as `xTaskCreateStatic`
 expects. The `rtos` console command prints, for every task:
 - the observed last and worst wake lateness (from `time_us_64()` at each periodic wake);
 - the stack high-water mark;
@@ -191,7 +198,9 @@ A camera, Wi-Fi or logging burst cannot add to these figures. All of that work r
 > - UF2 940,032 B;
 > - `MD10C` build: UF2 937,984 B.
 >
-> The detailed table below is from R5.
+> The detailed table below is from R5 and is historical. For the USB recovery build, `arm-none-eabi-size`
+> reports `.bss=166604` bytes and no `.data`; 103732 bytes remain below RP2040's 270336-byte RAM
+> ceiling before linker-reserved stacks/heap bookkeeping. Diagnostics now has 8192 bytes of stack.
 
 `arm-none-eabi-size -A build/team71_final.elf` and `arm-none-eabi-nm -S`. Static figures only; the heap use at run
 time is still PENDING-HARDWARE (`selftest` / `rtos` print min-ever-free).
@@ -251,7 +260,7 @@ Motor task with the motor off, so no stop path is delayed while the motor turns;
 | GP23/24/25/29 unused | PASS | `pins.h` static asserts + audit R9 |
 | stdio does not block safety tasks | PASS (design) | only Diagnostics prints. 20 ms USB timeout |
 | Wi-Fi credentials gitignored | PASS | `.gitignore` `config/wifi_secrets.h`. Only the `.example` is committed |
-| Both limits active at all times | PASS (host) | `test_motion_safety` |
+| Single far-end NC GP18 monitored; no HOME switch | PASS (host) / PENDING-HARDWARE | `test_sonar_motion` and motor safety; disconnected HIGH is a fault. Independent end protection is still required. |
 | Motor off on creation failure / overflow / malloc fail / watchdog reset | PASS (code) / PENDING-HARDWARE | `safe_halt.c` hooks. `hal_motor_init` first in `main`. Test J |
 | Counter increments once per drop | PASS (host) | `test_fsm`, `test_e2e` |
 | Stale/foreign camera results ignored | PASS (host) | `test_e2e`, `test_proto` |
@@ -264,3 +273,13 @@ Motor task with the motor off, so no stop path is delayed while the motor turns;
 | Wi-Fi unconfigured ⇒ CAMERA_ERROR, never WIN (R2/R3) | PASS (host) | `test_link` routing ("selected channel down -> none", "no channel -> immediate CAMERA_ERROR"), `test_netcfg`, `link_e2e` |
 | Only Diagnostics writes stdout, also for the USB camera channel (R3) | PASS | audit R4; request lines reach USB through qUsbTx |
 | `selftest` sends no command (R4) | PASS (code review) | `run_selftest` in `task_diag.c` only reads snapshots, `hal_buttons_raw_pressed()` and event-group bits |
+
+## Web controls (2026-12-12)
+
+Diagnostics parses only compact `control` JSON lines and enqueues `qWebCmd`. SupervisorFSM alone
+consumes the queue, rejects stale boot IDs, duplicate or busy commands, and injects an accepted command
+through `sup_on_button`, the same pathway as GP2–GP7. `qWebAck` returns the post-FSM result to
+Diagnostics for USB output. Both queues are statically allocated; the queue registry now holds all 25
+queues. MotorSafety remains the sole MD10C output owner. An ACK says the FSM accepted a request;
+the normal state stream reports actual alignment, completed drops, and faults. No web request bypasses
+the sonar, limit-switch, calibration or gate interlocks.
