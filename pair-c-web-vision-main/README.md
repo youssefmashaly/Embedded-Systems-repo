@@ -94,6 +94,14 @@ The demo laptop is put in front of the machine each time. 4 ArUco markers on the
   4. `python vision\segmentation.py --image <new photo> --calibrate`
   5. `python vision\make_tiles.py --from <new photo> --overwrite`
   Re-run step 2 whenever a marker is re-glued.
+- Where the stickers go: `docs\MARKER_PLACEMENT.png` (drawing in cm) and `docs\MARKER_PLACEMENT.md`: centred in each
+  5 cm outer strip, top stickers' top edge 3 cm below the top of the acrylic, bottom stickers' bottom edge 3 cm above
+  its bottom; IDs TL=0, TR=1, BR=2, BL=3; matte paper, tape on the white border only.
+- **Do not re-glue a sticker after storing the reference. If you do, run `python vision\rectify.py --store-reference
+  <new photo>` again.**
+- Camera (NOT VERIFIED, assumed 70 degree view): lens in front of the middle, about 13 cm above the bottom of the
+  acrylic; reference photo straight at about 45 cm; checks at 45-55 cm (all gates pass 41-59.5 cm with the tilt
+  targets, 34.5-68.5 cm straight). `python vision\placement_guide.py` recomputes it; `rectify.py --live` confirms it.
 
 ## 6. Tests
 `python -m pytest`. Tests on real photos are SKIPPED until there are at least 5 correct and 5 wrong REAL photos

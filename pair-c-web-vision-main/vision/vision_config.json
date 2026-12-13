@@ -389,6 +389,18 @@
     "marker_cm": 3.0,
     "marker_border_cm": 0.5,
     "reference_px_per_cm": 35.0,
-    "_reference_px_per_cm": "Computed by Claude on machine_correct_new_01.jpg from the cards: width 145.0 px / 4 cm = 36.3 px/cm, height 236.7 px / 7 cm = 33.8 px/cm, mean 35.0. The 7% difference: see docs/MACHINE_MEASUREMENTS.md."
+    "_reference_px_per_cm": "Computed by Claude on machine_correct_new_01.jpg from the cards: width 145.0 px / 4 cm = 36.3 px/cm, height 236.7 px / 7 cm = 33.8 px/cm, mean 35.0. The 7% difference: see docs/MACHINE_MEASUREMENTS.md.",
+    "_final": "Final numbers from Ahmed, 2026-12-13, APPROXIMATE, not measured by Youssef: acrylic panel 29-30 x 29-30 cm, 3 channels of 5.5 cm, 1 cm walls between channels. 5 + 3 x 5.5 + 2 x 1 + 5 = 28.5 cm, 0.5-1.5 cm less than the panel width (docs/MACHINE_MEASUREMENTS.md).",
+    "panel_cm": [
+      29.5,
+      29.5
+    ],
+    "channel_cm": 5.5,
+    "divider_cm": 1.0,
+    "sticker_placement": {
+      "_note": "docs/MARKER_PLACEMENT.png / .md: stickers centred in each 5 cm outer strip; top stickers' top edge 3 cm below the top edge of the acrylic, bottom stickers' bottom edge 3 cm above its bottom edge. Not glued yet.",
+      "top_gap_cm": 3.0,
+      "bottom_gap_cm": 3.0
+    }
   }
 }

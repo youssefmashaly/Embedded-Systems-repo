@@ -205,7 +205,9 @@ the totals are in docs/PROMPT_LOG.md row 42.
 
 **Rebuild plan when the real markers are on the machine:**
 1. Print `vision/markers/aruco_markers_A4.png` at 100%, cut the 40 x 40 mm stickers on the dashed line, glue them
-   flat (one top, one bottom of each 5 cm outer column; matte).
+   flat following `docs/MARKER_PLACEMENT.png` / `.md` (centred in each 5 cm outer strip; top stickers' top edge 3 cm
+   below the top edge of the acrylic, bottom stickers' bottom edge 3 cm above its bottom edge; matte; tape on the
+   white border only).
 2. Take a new reference photo of the correct puzzle WITH the markers, laptop camera at 1920x1080, no reflection.
 3. `python vision\rectify.py --store-reference <new photo>` (stores the 4 marker positions; `synthetic` becomes false)
 4. `python vision\pick_regions.py --image <new photo> --profile camera --extend-below 0.02`
@@ -213,3 +215,19 @@ the totals are in docs/PROMPT_LOG.md row 42.
 6. `python vision\make_tiles.py --from <new photo> --overwrite` (check the contact sheet by eye)
 7. `python vision\rectify.py --live --camera 0` before each demo; then take real photos from several camera
    positions (5 correct + 5 wrong) before anything may become `verified`.
+
+**Sticker rule:** do not re-glue a sticker after storing the reference. If you do, run
+`python vision\rectify.py --store-reference <new photo>` again (a move below about 0.7 cm is not detected).
+
+**Camera placement guide (2026-12-13, NOT VERIFIED: assumed 70 deg field of view, Ahmed's approximate sizes, pinhole
+computation through the real gate code; `python vision\placement_guide.py`, details in `docs/MARKER_PLACEMENT.md`):**
+- Lens in front of the middle of the panel, about 13 cm above the bottom edge of the acrylic; reference photo straight
+  on at about 45 cm (30.5 px/cm, marker about 91 px).
+- Straight camera: the whole acrylic fits from 37.8 cm; stickers + cards fit from 34.5 cm; markers >= 60 px up to
+  68.6 cm. All gates pass from 34.5 to 68.5 cm.
+- With pitch 15 + yaw 10 + roll 5 together (every sign): 41 - 59.5 cm; aimed also up to 3 cm off centre: 50 - 57.5 cm.
+  Aim for 45-55 cm on a fixed stand. The limit near is the 1080 px picture height (square panel, wide picture).
+- "25% closer" than a 45 cm reference (34 cm) loses the top stickers when the camera is also tilted: that answers
+  error, never a wrong valid.
+- `python vision\rectify.py --live --camera 0 --width 1920 --height 1080` on the real machine gives the real limits
+  (where the status line changes from OK to a reason); they replace these numbers.

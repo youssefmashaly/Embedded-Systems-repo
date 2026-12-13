@@ -44,3 +44,55 @@ A ruler on the real cards and a photo taken straight on would settle it.
 - A 4 cm sticker centred in a 5 cm column leaves about 0.5 cm (17 px) to the card columns, while the straightened
   canvas reaches 30 px past the panel edge: the sticker's white border enters the canvas by about 12 px. Checked on
   the SYNTHETIC stickers: the counts stay 3.00 / 2.99 / 2.98 and the answer stays `valid`.
+
+## Final numbers (from Ahmed, 2026-12-13, approximate, not measured by me)
+
+Ahmed's second message, with a front photo of the EMPTY machine (`docs/machine_front_ahmed.jpg`). The photo is blurry and
+full of reflections: it is used ONLY to see the layout (empty panel, outer strips, carriage), never as a reference
+picture for the vision check.
+
+| What | Value (from Ahmed, approximate) |
+|---|---|
+| Acrylic panel | 29-30 cm wide x 29-30 cm high |
+| Outer strips, left and right | 5 cm wide x 29-30 cm high each, empty |
+| Puzzle channels | 3, each 5.5 cm wide |
+| Walls between puzzle channels | 1 cm each |
+| Cards | 4 x 7 cm, 9 cards in 3 columns |
+| Carriage | travels on the rail ABOVE the acrylic; near HOME it is above the right outer strip; it does not touch the acrylic; nothing physically covers the sticker places |
+
+### Consistency check (Claude)
+
+- **Width does not add up.** 5 + 3 x 5.5 + 2 x 1 + 5 = **28.5 cm**, but the panel is 29-30 cm. **0.5-1.5 cm is
+  missing.**
+- **The photo shows 4 inner walls, not 2.** There is a wall between each outer strip and channel 1 / channel 3, plus the
+  2 walls between channels. Measured roughly on the photo (scale from the panel width, blur and perspective included):
+  - top edge: left strip about 4.9 cm, middle part about 19.3 cm, right strip about 5.4 cm;
+  - bottom edge: about 5.2 / 19.0 / 5.3 cm.
+  
+  So the middle part (3 channels + walls) is about 19 cm, not 18.5 cm. The likely reason is the 2 extra walls (about
+  0.5 cm each) or channels about 5.7 cm wide. The photo is too blurry to decide.
+- **The height cannot be checked on the photo.** The photo was taken from above at an angle: the top edge is 1046 px
+  wide and the bottom edge 988 px. The panel looks about 0.94 as high as wide, which fits a square panel seen from
+  above.
+- **Room above the cards:** 3 cards = 21 cm, so if the cards stand on the bottom, there is 8-9 cm of empty channel above
+  them. The top stickers (3-7 cm from the top) are above the cards.
+- **What this changes:** almost nothing for the stickers. Each sticker is centred in its own strip, so Ahmed should
+  measure the strip at the sticker height and centre the sticker in what he measures. Do not compute the position from
+  the total width.
+- **Carriage, "nothing obstructs" vs the first message "may hide the right markers near HOME":** both can be true.
+  Physically the carriage does not cover the stickers. In the PICTURE, a camera placed higher than the panel looks down
+  past the carriage, so the carriage (in front of and above the acrylic) can still cover the top of the right strip. On
+  the photo the bottom of the carriage is about 0.5-3 cm above the top edge of the acrylic, and the TR sticker starts
+  3 cm below that edge. The degraded mode (3 markers) stays.
+- **Blue LED strip:** the photo shows a blue LED strip glowing behind the top of channel 3. It is not on a sticker place,
+  but it can add glare at the top of channel 3.
+
+### Intended, NOT VERIFIED (Ahmed's words: "intended behavior rather than a confirmed runtime result")
+
+- After the ninth DROP, the carriage **should** stay at column 3 during VALIDATING.
+- If the far-end GP18 limit switch fires, the carriage **should** stop and return toward HOME.
+- The whole automatic validation / return sequence has **not** been run on the machine. The camera check does not rely
+  on either point: TR or BR hidden = degraded (still checked), 2 hidden = error.
+
+Stored in `vision/vision_config.json` -> `machine` (`panel_cm`, `channel_cm`, `divider_cm`, `sticker_placement`).
+Placement: `docs/MARKER_PLACEMENT.md` and `docs/MARKER_PLACEMENT.png`.

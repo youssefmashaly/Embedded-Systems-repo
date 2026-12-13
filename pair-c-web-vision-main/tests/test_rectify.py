@@ -251,3 +251,23 @@ def test_store_reference_writes_the_four_markers(tmp_path):
     assert ref["image_size"] == [1920, 1080] and sorted(ref["marker_corners_px"]) == ["0", "1", "2", "3"]
     tl = np.float32(ref["marker_corners_px"]["0"]).mean(axis=0)
     assert np.allclose(tl, Y.SYN_MARKERS[0], atol=1.0)
+
+
+# ------------------------------------------------------------------ placement guide (2026-12-13)
+def test_placement_guide_geometry_and_camera_range():
+    """The placement guide: stickers inside the 5 cm strips and above the cards; the computed camera window (ASSUMED
+    70 deg field of view, NOT VERIFIED) is not empty and its ends are what the gates say."""
+    from vision import placement_guide as G
+    for i, (x, y) in G.sticker_centres().items():
+        assert abs(min(x, G.PANEL_W - x) - G.STRIP_W / 2) < 1e-9        # centred in its strip
+    assert G.TOP_GAP + G.STICKER <= G.PANEL_H - G.STACK_H               # top stickers above the cards
+    base = json.loads(G.CONFIG.read_text(encoding="utf-8"))
+    cfg = G.model_cfg(base)
+    assert G.check(cfg, G.REF_DISTANCE) is None                         # the reference itself passes
+    assert "outside the picture" in G.check(cfg, 25.0)                   # too near: stickers out
+    assert "too small" in G.check(cfg, 80.0)                             # too far: markers < 60 px
+    rows, _ = G.camera_table(base)
+    straight, combined = rows[0][1], rows[4][1]
+    assert straight[0] < G.REF_DISTANCE < straight[1]
+    assert combined[0] >= straight[0] and combined[1] <= straight[1]
+    assert G.simple_limits()["marker_60px_cm"] > straight[1] - 1
