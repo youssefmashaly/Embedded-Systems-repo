@@ -132,11 +132,19 @@ def divider_lines(region):
 
 
 # ------------------------------------------------------------------ config file
-def save_region(region, profile, config_path=CONFIG_PATH):
-    """Write region into config["regions"][profile]; every other key in the file is kept as it is."""
+def save_region(region, profile, config_path=CONFIG_PATH, archive_as=None):
+    """Write region into config["regions"][profile]; every other key in the file is kept as it is.
+    archive_as: first keep the region that is replaced under config["archived_regions"][archive_as]. NOT under
+    "regions": the live camera needs exactly ONE profile of its picture size there (exact-size rule)."""
     path = Path(config_path)
     cfg = json.loads(path.read_text(encoding="utf-8"))
     regions = cfg.setdefault("regions", {})
+    if archive_as and profile in regions:
+        archive = cfg.setdefault("archived_regions", {})
+        archive.setdefault("_comment", "Old region profiles, kept for old photos and tests. Never used by the live camera.")
+        if archive_as in archive:
+            raise RegionError("archived_regions already has '%s': leave --archive-as out, or use another name" % archive_as)
+        archive[archive_as] = regions[profile]
     regions.setdefault("_comment", "Written by vision/pick_regions.py from the user's clicks. One entry per "
                                    "camera set-up (profile). Not physical sizes: pixel positions in one picture.")
     regions[profile] = region
@@ -280,6 +288,8 @@ def main(argv=None):
     ap.add_argument("--profile", default=None, help="name of this set-up in the config (default camera)")
     ap.add_argument("--extend-below", type=float, default=DEFAULT_EXTEND_BELOW,
                     help="ROI extends this fraction of the panel height below the panel (default %.2f)" % DEFAULT_EXTEND_BELOW)
+    ap.add_argument("--archive-as", default=None, metavar="NAME",
+                    help="before replacing the profile, keep the old one under archived_regions -> NAME")
     ap.add_argument("--markers", action="store_true", help="try printed ArUco corner markers first (final machine only)")
     ap.add_argument("--points", default=None, help="no window: x1,y1,...,x6,y6 (for tests / repeating a pick)")
     ap.add_argument("--dry-run", action="store_true", help="do not write vision_config.json (overlay is still saved)")
@@ -332,7 +342,13 @@ def main(argv=None):
     if args.dry_run:
         print("Dry run: vision_config.json NOT changed.")
         return 0
-    path = save_region(region, profile, args.config)
+    try:
+        path = save_region(region, profile, args.config, args.archive_as)
+    except RegionError as e:
+        print("ERROR: %s. Nothing saved." % e)
+        return 2
+    if args.archive_as:
+        print("Old '%s' region kept under archived_regions -> %s" % (profile, args.archive_as))
     print("Saved to %s  (regions -> %s)" % (path, profile))
     return 0
 

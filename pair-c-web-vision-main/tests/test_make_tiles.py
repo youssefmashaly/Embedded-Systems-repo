@@ -37,3 +37,24 @@ def test_missing_piece_writes_no_tiles(tmp_path):
     with pytest.raises(S.SegmentationError):
         mt.make_tiles(src, "test", tmp_path / "tiles", cfg=cfg())
     assert not (tmp_path / "tiles").exists() or not list((tmp_path / "tiles").glob("tile_*.png"))
+
+
+# ------------------------------------------------------------------ --cards: tiles from the clean card photos
+def _tile(n):
+    return cv2.imread(str(mt.TILES_DIR / ("tile_%d.png" % n)))
+
+
+def test_card_tile_takes_no_pixels_from_the_photo():
+    photo = _tile(3)
+    photo[90:140, 40:90] = 255                                    # a white reflection in the photo
+    tile, info = mt.tile_from_card(3, photo)
+    assert tile.shape == photo.shape and info["ransac_inliers"] >= mt.MIN_INLIERS
+    assert (tile[90:140, 40:90].min(axis=2) > 245).mean() < 0.05
+
+
+@pytest.mark.parametrize("change", ["other card", "upside down", "mirrored"])
+def test_card_that_does_not_fit_the_photo_is_refused(change):
+    photo = {"other card": _tile(2), "upside down": cv2.rotate(_tile(3), cv2.ROTATE_180),
+             "mirrored": cv2.flip(_tile(3), 1)}[change]
+    with pytest.raises(ValueError):
+        mt.tile_from_card(3, photo)

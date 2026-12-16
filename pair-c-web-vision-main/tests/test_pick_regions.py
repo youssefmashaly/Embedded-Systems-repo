@@ -98,3 +98,15 @@ def test_camera_width_height_are_requested(monkeypatch):
     frame = camera.capture_frame(warmup=1, width=1280, height=720)
     assert cap.props == {camera.cv2.CAP_PROP_FRAME_WIDTH: 1280, camera.cv2.CAP_PROP_FRAME_HEIGHT: 720}
     assert frame.shape[:2] == (720, 1280)
+
+
+def test_archive_keeps_the_old_region_outside_regions(tmp_path):
+    path = tmp_path / "cfg.json"
+    path.write_text(json.dumps({"regions": {"camera": {"image_size": [1920, 1080], "source": "old"}}}), encoding="utf-8")
+    new = pr.build_region(CORNERS, DIVIDERS, SIZE)
+    pr.save_region(new, "camera", path, archive_as="camera_laptop_old")
+    cfg = json.loads(path.read_text(encoding="utf-8"))
+    assert cfg["archived_regions"]["camera_laptop_old"]["source"] == "old"
+    assert "camera_laptop_old" not in cfg["regions"]              # the live camera must see ONE profile of its size
+    with pytest.raises(pr.RegionError):                           # never overwrite an archive
+        pr.save_region(new, "camera", path, archive_as="camera_laptop_old")
