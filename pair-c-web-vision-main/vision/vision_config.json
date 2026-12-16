@@ -22,7 +22,7 @@
   "regions": {
     "_comment": "Written by vision/pick_regions.py from the user's clicks. One entry per camera set-up (profile). Not physical sizes: pixel positions in one picture. EMPTY since 2026-12-13 (new cards): the next profile is 'camera', 1920x1080, picked on vision/reference/machine_correct_new_01.jpg.",
     "camera": {
-      "source": "vision/reference/machine_correct_new_01.jpg",
+      "source": "vision/reference/machine_correct_hw_01.jpg",
       "image_size": [
         1920,
         1080
@@ -30,78 +30,78 @@
       "corner_source": "clicks",
       "panel_corners_px": [
         [
-          651.5,
-          172.8
+          504.3,
+          117.8
         ],
         [
-          1245.4,
-          177.9
+          1135.4,
+          117.8
         ],
         [
-          1253.1,
-          928.0
+          1144.3,
+          860.2
         ],
         [
-          652.8,
-          926.7
+          528.6,
+          869.1
         ]
       ],
       "divider_clicks_px": [
         [
-          846.1,
-          555.5
+          720.6,
+          504.3
         ],
         [
-          1057.3,
-          561.9
+          940.8,
+          501.8
         ]
       ],
       "divider_u": [
-        0.3236,
-        0.6772
+        0.3243,
+        0.6777
       ],
       "column_u": [
         [
           0.0,
-          0.3236
+          0.3243
         ],
         [
-          0.3236,
-          0.6772
+          0.3243,
+          0.6777
         ],
         [
-          0.6772,
+          0.6777,
           1.0
         ]
       ],
-      "roi_extend_below_frac": 0.02,
-      "picked_on": "2026-12-13",
+      "roi_extend_below_frac": 0.0,
+      "picked_on": "2026-12-16",
       "_note": "Pixel positions belong to image_size and THIS camera position. Move the camera = pick again. u = 0 left edge .. 1 right edge of the panel; the ROI runs from v = 0 to v = 1 + roi_extend_below_frac.",
-      "piece_width_u": 0.2429,
-      "_piece_width_u": "shared piece width as a fraction of the panel width = median of the 3 columns measured on machine_correct_new_01.jpg (python vision\\segmentation.py --calibrate)",
-      "card_h_u": 0.3147,
-      "_card_h_u": "card height as a fraction of the panel height = median of (stack height / 3) of the 3 columns on machine_correct_new_01.jpg (--calibrate); used with piece_width_u for the seam search",
+      "piece_width_u": 0.2392,
+      "_piece_width_u": "shared piece width as a fraction of the panel width = median of the 3 columns measured on machine_correct_hw_01.jpg (python vision\\segmentation.py --calibrate)",
+      "card_h_u": 0.3262,
+      "_card_h_u": "card height as a fraction of the panel height = median of (stack height / 3) of the 3 columns on machine_correct_hw_01.jpg (--calibrate); used with piece_width_u for the seam search",
       "stack_u": [
         [
-          0.0158,
-          0.2738
+          0.0356,
+          0.2844
         ],
         [
-          0.3877,
-          0.6289
+          0.3598,
+          0.6006
         ],
         [
-          0.7361,
-          0.9739
+          0.7435,
+          0.9842
         ]
       ],
-      "_stack_u": "x-range of each stack as fractions of the panel width on machine_correct_new_01.jpg (--calibrate): prior for finding a stack whose art looks partly like plywood",
+      "_stack_u": "x-range of each stack as fractions of the panel width on machine_correct_hw_01.jpg (--calibrate): prior for finding a stack whose art looks partly like plywood",
       "plywood_ref_bgr": [
-        146.0,
-        160.0,
-        170.0
+        145.0,
+        153.0,
+        160.0
       ],
-      "_plywood_ref_bgr": "median B, G, R of the plywood outside the stacks on machine_correct_new_01.jpg (--calibrate): every picture is white-balanced to it before the plywood mask"
+      "_plywood_ref_bgr": "median B, G, R of the plywood outside the stacks on machine_correct_hw_01.jpg (--calibrate): every picture is white-balanced to it before the plywood mask"
     }
   },
   "archive_old_cards": {
@@ -401,6 +401,91 @@
       "_note": "docs/MARKER_PLACEMENT.png / .md: stickers centred in each 5 cm outer strip; top stickers' top edge 3 cm below the top edge of the acrylic, bottom stickers' bottom edge 3 cm above its bottom edge. Not glued yet.",
       "top_gap_cm": 3.0,
       "bottom_gap_cm": 3.0
+    }
+  },
+  "archived_regions": {
+    "_comment": "Old region profiles, kept for old photos and tests. Never used by the live camera.",
+    "camera_laptop_old": {
+      "source": "vision/reference/machine_correct_new_01.jpg",
+      "image_size": [
+        1920,
+        1080
+      ],
+      "corner_source": "clicks",
+      "panel_corners_px": [
+        [
+          651.5,
+          172.8
+        ],
+        [
+          1245.4,
+          177.9
+        ],
+        [
+          1253.1,
+          928.0
+        ],
+        [
+          652.8,
+          926.7
+        ]
+      ],
+      "divider_clicks_px": [
+        [
+          846.1,
+          555.5
+        ],
+        [
+          1057.3,
+          561.9
+        ]
+      ],
+      "divider_u": [
+        0.3236,
+        0.6772
+      ],
+      "column_u": [
+        [
+          0.0,
+          0.3236
+        ],
+        [
+          0.3236,
+          0.6772
+        ],
+        [
+          0.6772,
+          1.0
+        ]
+      ],
+      "roi_extend_below_frac": 0.02,
+      "picked_on": "2026-12-13",
+      "_note": "Pixel positions belong to image_size and THIS camera position. Move the camera = pick again. u = 0 left edge .. 1 right edge of the panel; the ROI runs from v = 0 to v = 1 + roi_extend_below_frac.",
+      "piece_width_u": 0.2429,
+      "_piece_width_u": "shared piece width as a fraction of the panel width = median of the 3 columns measured on machine_correct_new_01.jpg (python vision\\segmentation.py --calibrate)",
+      "card_h_u": 0.3147,
+      "_card_h_u": "card height as a fraction of the panel height = median of (stack height / 3) of the 3 columns on machine_correct_new_01.jpg (--calibrate); used with piece_width_u for the seam search",
+      "stack_u": [
+        [
+          0.0158,
+          0.2738
+        ],
+        [
+          0.3877,
+          0.6289
+        ],
+        [
+          0.7361,
+          0.9739
+        ]
+      ],
+      "_stack_u": "x-range of each stack as fractions of the panel width on machine_correct_new_01.jpg (--calibrate): prior for finding a stack whose art looks partly like plywood",
+      "plywood_ref_bgr": [
+        146.0,
+        160.0,
+        170.0
+      ],
+      "_plywood_ref_bgr": "median B, G, R of the plywood outside the stacks on machine_correct_new_01.jpg (--calibrate): every picture is white-balanced to it before the plywood mask"
     }
   }
 }
