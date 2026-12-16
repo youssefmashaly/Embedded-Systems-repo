@@ -59,22 +59,24 @@ The terminal (and the dashboard's "Link" line) tells you where it is:
    Team 71 MS_03 docs/WIFI_SETUP.md). Only for camera checks. NOT VERIFIED with a real Pico W.
 5. Use the six dashboard controls once the Pico reports them enabled. GP2–GP7 remain backup inputs. A click is accepted only after a Pico `control_ack`; watch the live state for motion and gate completion. See `docs/WEB_CONTROL_RUNBOOK.md` for the safe first test. Physical behavior remains NOT VERIFIED.
 
-## 5. Camera check
-When the Pico asks for validation, the backend runs `vision/puzzle_validator.py`: 3 FRESH camera frames, panel
-region -> brightness/sharpness check -> 3 columns x 3 slices -> colour histogram + layout score of every slice against
-the 9 reference tiles, median over the frames, up to 3 retries in 8 s. Answer: `valid`, `invalid` + wrong cells, or
-`error` (dark, blurry, panel/piece not found, still borderline). Frame + per-cell scores are saved in `logs\`.
-Options: `--camera 1` (other camera), `--warmup 30`, `--no-vision`.
-- Thresholds: `vision\vision_config.json` section `provisional_synthetic` (hist >= 0.65, layout >= +0.55, margin >= 0),
-  chosen from SYNTHETIC pictures (`docs\TOLERANCES.md`): NOT VERIFIED on real photos. Live camera requests return `error` until a threshold section is verified on real photos; file-based synthetic checks remain available for software tests.
-- Run once on a picture: `python vision\puzzle_validator.py --image <file.jpg>` (or `--camera 0`)
-- Panel region for a new camera: `python vision\pick_regions.py --camera 0` (click 4 corners + 2 dividers)
-- Reference tiles: `python vision\make_tiles.py --from <correct photo>`; scores: `python vision\score_images.py`
-- SYNTHETIC test pictures (not committed, ~12 MB): `python vision\make_synthetic.py`
-- Real test photos: `python vision\take_photo.py valid_01` (names in `vision\test_images\README.md`)
-The old marker check (`vision/image_validator.py`) is no longer used by the backend.
+## 5. Camera check (NOT VERIFIED: the Pico gets `error` until the thresholds are verified)
+While the server runs it keeps the camera open and looks at the puzzle all the time (`backend/camera_watch.py`). The
+dashboard card "Live camera" shows: camera live / lost, CORRECT / NOT CORRECT / UNCERTAIN / CAMERA ERROR, the 9 cells,
+mirrored yes / no, and a reflection warning. This is information only; the Pico is never told by it.
+When the Pico asks for validation, the answer comes ONLY from 3 new pictures taken after the request (up to 3 retries
+in 8 s): `valid`, `invalid` + wrong cells, or `error`. Picture + scores are saved in `logs\`.
+- Each picture is tried normal and mirrored. Reflections are expected; a really hidden card gives `error`.
+- Only one program can use the camera: stop the server (Ctrl+C) before `take_photo.py`, `pick_regions.py --camera` or
+  `puzzle_validator.py --camera`.
+- Options: `--camera 1` (other camera), `--warmup 30`, `--no-live` (open the camera only for each check), `--no-vision`.
+- Thresholds: `vision\vision_config.json` section `provisional_cards`; measured limits: `docs\TOLERANCES.md`; the rules:
+  `docs\VISION_SUCCESS_CRITERIA.md`.
+- Check one picture: `python vision\puzzle_validator.py --image <file.jpg>`
+- New camera position for good: `python vision\pick_regions.py --image <photo>`, then
+  `python vision\make_tiles.py --from <photo> --cards --overwrite`
+- Real test photos: `python vision\take_photo.py <name>` (names in `vision\test_images\README.md`)
 
-### Moving camera (4 markers) - NOT VERIFIED
+### 4 markers - DROPPED (code kept, switched off: `rectify.enabled` = false)
 The demo laptop is put in front of the machine each time. 4 ArUco markers on the front of the two outer channels let
 `vision\rectify.py` straighten every picture back to the reference geometry before the normal check runs.
 - Sticker sheet: `python vision\make_markers.py` -> `vision\markers\aruco_markers_A4.png`: 40 x 40 mm stickers =

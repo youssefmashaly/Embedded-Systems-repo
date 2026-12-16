@@ -309,6 +309,7 @@ function renderDashboard() {
   renderMotion(st);
   renderHardware(st);
   renderCamera(last);
+  renderLiveCamera();
 
   setText("c-ws", wsOpen ? "connected" : "reconnecting…");
   setText("c-connected", snap ? (snap.connected ? "connected" : "DISCONNECTED") : null);
@@ -893,6 +894,53 @@ function renderCamera(last) {
   setText("v-last-cells", last && Array.isArray(last.wrong_cells) && last.wrong_cells.length
     ? last.wrong_cells.join(", ") + "  (1-9, row by row)" : null);
   setText("v-last-sent", last ? yesNo(last.sent) : null);
+}
+
+// ---- live camera (backend/camera_watch.py). Display only: the machine gets its answer from the camera check.
+const LIVE_STATE = {
+  CORRECT:      ["Puzzle looks CORRECT", "ok"],
+  NOT_CORRECT:  ["Puzzle is NOT correct", "warn"],
+  UNCERTAIN:    ["Not sure", ""],
+  CAMERA_ERROR: ["Camera problem", "err"],
+};
+const LIVE_CELL = { pass: ["right card", "is-pass"], wrong: ["wrong or missing", "is-wrong"], uncertain: ["not sure", "is-unsure"] };
+let liveCells = null;
+
+function renderLiveCamera() {
+  const v = wsOpen && snap ? snap.vision : null;             // no connection: show nothing old
+  if (!liveCells) {
+    liveCells = [];
+    for (let i = 1; i <= 9; i++) {
+      const li = document.createElement("li");
+      const n = document.createElement("b");
+      const t = document.createElement("span");
+      n.textContent = String(i);
+      li.append(n, t);
+      $("lv-cells").append(li);
+      liveCells.push({ li, t });
+    }
+  }
+  const cam = $("lv-camera");
+  cam.textContent = !wsOpen ? "no connection" : !snap ? "--" : !v ? "live camera off"
+    : v.camera === "LIVE" ? "camera live" : "camera " + v.camera.toLowerCase();
+  setChip(cam, !v ? "" : v.camera === "LIVE" ? "ok" : v.camera === "OPENING" ? "info" : "err");
+  $("lv-unverified").hidden = !v || v.verified === true;
+  const meta = (v && LIVE_STATE[v.state]) || ["--", ""];
+  $("lv-state").textContent = meta[0];
+  $("lv-state").className = "live-state" + (meta[1] ? " is-" + meta[1] : "");
+  setText("lv-reason", v ? v.reason : null);
+  const covered = v ? v.cells.filter(c => c.visible < 0.75).map(c => c.cell + " (" + Math.round(100 * (1 - c.visible)) + "% covered)") : [];
+  $("lv-glare").hidden = !(v && v.glare);
+  $("lv-glare-text").textContent = "Strong reflection on cell " + covered.join(", ");
+  setText("lv-mirrored", !v || v.mirrored === null ? null : yesNo(v.mirrored));
+  setText("lv-speed", !v || !v.fps ? null : v.fps + " per second, " + v.ms_per_picture + " ms each");
+  for (let i = 0; i < 9; i++) {
+    const c = v ? v.cells.find(x => x.cell === i + 1) : null;
+    const m = (c && LIVE_CELL[c.status]) || ["--", ""];
+    liveCells[i].li.className = m[1];
+    liveCells[i].li.title = c ? c.reason : "";
+    liveCells[i].t.textContent = m[0];
+  }
 }
 
 boot();

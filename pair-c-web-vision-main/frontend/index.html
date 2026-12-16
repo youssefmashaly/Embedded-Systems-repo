@@ -326,6 +326,27 @@ python -m backend.app</pre>
           </dl>
         </section>
 
+        <!-- Live camera: what the laptop camera sees right now. Information only, never sent to the Pico. -->
+        <section class="card span-12 live-cam" aria-labelledby="live-h">
+          <header class="card-head">
+            <h3 id="live-h">Live camera</h3>
+            <span id="lv-unverified" class="chip is-warn" hidden>UNVERIFIED · information only</span>
+            <span id="lv-camera" class="chip">--</span>
+          </header>
+          <div class="live-body">
+            <ol id="lv-cells" class="live-cells" aria-label="What the camera recognises in cells 1 to 9, row by row"></ol>
+            <div class="live-text">
+              <p id="lv-state" class="live-state">--</p>
+              <p id="lv-reason" class="muted">--</p>
+              <p id="lv-glare" class="live-glare" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg> <span id="lv-glare-text"></span></p>
+              <dl class="kv">
+                <dt>Camera picture mirrored</dt><dd id="lv-mirrored">--</dd>
+                <dt>Pictures checked</dt><dd id="lv-speed" class="num">--</dd>
+              </dl>
+            </div>
+          </div>
+        </section>
+
         <!-- Controller report -->
         <section class="card live-values span-4" aria-labelledby="report-h">
           <header class="card-head"><h3 id="report-h">Controller report</h3></header>

@@ -88,9 +88,10 @@ def load_access_code(env=None, path=ACCESS_CODE_FILE):
 
 class CameraValidator:
     """Phase 4: the validator used on every validation_requested.
-    Opens the camera for each request (nothing is cached) and runs vision/puzzle_validator.py (step 6): 3 fresh
-    frames per attempt, median scores, up to 3 retries within 8 s -> valid / invalid (+ wrong cells) / error.
-    Thresholds today = "provisional_synthetic" (NOT VERIFIED on real photos; every reason says so).
+    Default check: opens the camera for each request and runs vision/puzzle_validator.py: 3 fresh frames per
+    attempt, median, up to 3 retries within 8 s -> valid / invalid (+ wrong cells) / error. With the live camera
+    (main(), backend/camera_watch.py) the check is CameraWatch.check: same rules, only pictures taken after the request.
+    Thresholds today = "provisional_cards" (NOT VERIFIED on real photos; every reason says so).
     Saves the last frame + a JSON record (per-cell scores) in logs/. Any failure gives "error", never "valid".
     The bridge adds the 10 s deadline."""
 
@@ -148,7 +149,7 @@ class CameraValidator:
             record = {"time": now.isoformat(timespec="seconds"), "boot_id": boot_id,
                       "request_id": request_id, "camera_index": self.camera_index,
                       "result": out.get("result"), "reason": out.get("reason"),
-                      "wrong_cells": out.get("wrong_cells") or [], "frame_file": frame_file,
+                      "wrong_cells": out.get("wrong_cells") or [], "mirrored": out.get("mirrored"), "frame_file": frame_file,
                       "analysis": out.get("analysis")}          # scores, brightness, markers...
             (self.logs_dir / (base + ".json")).write_text(json.dumps(record, indent=2), encoding="utf-8")
         except Exception:
@@ -156,13 +157,14 @@ class CameraValidator:
 
 
 def create_app(open_transport, source, validator=no_vision_validator, access_code=None,
-               link_name=None, log=None, pico_listen=None, transport_kind=None, wifi_server=None):
+               link_name=None, log=None, pico_listen=None, transport_kind=None, wifi_server=None, camera_watch=None):
     """Build the app. open_transport() makes a new SerialTransport / SimPico (or a test fake).
     validator: no_vision_validator (always error) or a CameraValidator (Phase 4).
     access_code: the team's code (None = not configured -> every login is refused).
     link_name: "COM5" / "simulator", used in the connection messages. log: e.g. print (terminal).
     pico_listen: None, or (host, port) to also run the Wi-Fi TCP listener (R3). Then the validator is
-    shared, so a request that arrives on USB AND Wi-Fi is checked once."""
+    shared, so a request that arrives on USB AND Wi-Fi is checked once.
+    camera_watch: None, or a CameraWatch (started / stopped with the server; live camera state on the dashboard)."""
     vision_disabled = validator is no_vision_validator
     listener = None
     if pico_listen is not None:
@@ -173,6 +175,8 @@ def create_app(open_transport, source, validator=no_vision_validator, access_cod
     if transport_kind is not None:
         store.transport_kind = transport_kind
     store.camera_readiness = "DISABLED" if vision_disabled else "NOT_VERIFIED"
+    if camera_watch is not None:
+        store.vision_source = camera_watch.snapshot
     if hasattr(validator, "boot_id_source"):
         validator.boot_id_source = lambda: store.boot_id      # for the log file names
     clients = set()                     # open WebSockets
@@ -204,7 +208,27 @@ def create_app(open_transport, source, validator=no_vision_validator, access_cod
         task = asyncio.ensure_future(bridge.run())
         if listener is not None:
             await listener.start()
+        ticker = None
+        if camera_watch is not None:
+            loop = asyncio.get_running_loop()
+
+            def seen():                      # called from a camera thread after every measured picture
+                try:
+                    loop.call_soon_threadsafe(broadcast)
+                except RuntimeError:
+                    pass                     # the server is closing
+
+            async def tick():                # a hanging camera sends nothing: the page must still show it
+                while True:
+                    await asyncio.sleep(1.0)
+                    broadcast()
+            camera_watch.on_change = seen
+            camera_watch.start()
+            ticker = asyncio.ensure_future(tick())
         yield
+        if camera_watch is not None:
+            ticker.cancel()
+            await asyncio.to_thread(camera_watch.stop)
         if listener is not None:
             await listener.stop()
         bridge.stop()
@@ -375,6 +399,8 @@ def main():
     p.add_argument("--http-port", type=int, default=8000)
     p.add_argument("--camera", type=int, default=0, help="camera index for the picture check (default 0)")
     p.add_argument("--warmup", type=int, default=30, help="camera frames to skip before the check (default 30)")
+    p.add_argument("--no-live", action="store_true",
+                   help="do not watch the puzzle all the time: open the camera only for each check (as before)")
     p.add_argument("--no-vision", action="store_true",
                    help="do not use the camera: every validation answers error")
     p.add_argument("--pico-listen", metavar="HOST:PORT",
@@ -391,11 +417,18 @@ def main():
         except ValueError as e:
             raise SystemExit("--pico-listen: %s" % e)
 
+    watch = None
     if args.no_vision:
         validator = no_vision_validator
         print("Vision OFF (--no-vision): every validation answers error.")
     else:
-        validator = CameraValidator(camera_index=args.camera, warmup=args.warmup)
+        if args.no_live:
+            validator = CameraValidator(camera_index=args.camera, warmup=args.warmup)
+        else:
+            from backend.camera_watch import CameraWatch
+            watch = CameraWatch(args.camera, args.warmup, log=log_link)
+            validator = CameraValidator(camera_index=args.camera, warmup=args.warmup, check=watch.check)
+            print("Live camera: the server keeps the camera open (no other program can use it). --no-live = off.")
         print("Vision ON: camera %d, warm-up %d frames. Frames + results are saved in logs\\."
               % (args.camera, args.warmup))
         size = CameraValidator.profile_size()
@@ -420,7 +453,7 @@ def main():
               (wifi_host, wifi_server.port))
         app = create_app(wifi_server.accept, source="pico", validator=validator,
                          access_code=code, link_name="Wi-Fi TCP %s:%d" % (wifi_host, wifi_server.port),
-                         log=log_link, transport_kind="wifi", wifi_server=wifi_server)
+                         log=log_link, transport_kind="wifi", wifi_server=wifi_server, camera_watch=watch)
     elif args.port:
         print("Using REAL Pico on %s. Close the VS Code Serial Monitor first." % args.port)
         def open_live_transport():
@@ -433,12 +466,12 @@ def main():
             return SerialTransport(port, args.baud)
         app = create_app(open_live_transport, source="pico",
                          validator=validator, access_code=code, link_name=args.port, log=log_link,
-                         pico_listen=listen)
+                         pico_listen=listen, camera_watch=watch)
     else:
         print("Using the SIMULATOR (no Pico). Every value is labelled source=sim.")
         app = create_app(lambda: SimPico(speed=args.sim_speed, garbage_every=args.sim_garbage, interactive=True),
                          source="sim", validator=validator, access_code=code,
-                         link_name="simulator", log=log_link, pico_listen=listen)
+                         link_name="simulator", log=log_link, pico_listen=listen, camera_watch=watch)
 
     import uvicorn
     print("Open http://%s:%d/ in your browser. Stop with Ctrl+C." % (args.host, args.http_port))

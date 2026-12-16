@@ -534,3 +534,20 @@ main { max-width: 1240px; margin: 0 auto; padding: clamp(14px, 2.4vw, 28px); out
 @media (forced-colors: active) {
   .badge, .chip, .flag, .tile, .slot.filled { border: 1px solid CanvasText; }
 }
+
+/* ---- live camera */
+.live-body { display: grid; grid-template-columns: minmax(220px, 340px) 1fr; gap: 24px; align-items: start; }
+.live-cells { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.live-cells li { display: flex; flex-direction: column; gap: 2px; min-height: 60px; padding: 8px 10px; border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm); background: var(--card-2); font-size: .75rem; color: var(--muted); }
+.live-cells b { font-size: .95rem; color: var(--text); }
+.live-cells .is-pass { border-color: var(--ok); background: var(--ok-soft); color: var(--ok-text); }
+.live-cells .is-wrong { border-color: var(--err); background: var(--err-soft); color: var(--err-text); }
+.live-cells .is-unsure { border-style: dashed; border-color: var(--warn); color: var(--warn-text); }
+.live-state { margin: 0 0 4px; font-size: 1.35rem; font-weight: 700; }
+.live-state.is-ok { color: var(--ok-text); }
+.live-state.is-warn { color: var(--warn-text); }
+.live-state.is-err { color: var(--err-text); }
+.live-text .muted { margin: 0 0 12px; overflow-wrap: anywhere; }
+.live-glare { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--warn-text); }
+@media (max-width: 640px) { .live-body { grid-template-columns: 1fr; } }
