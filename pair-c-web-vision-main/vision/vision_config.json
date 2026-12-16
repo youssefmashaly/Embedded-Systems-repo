@@ -101,7 +101,172 @@
         153.0,
         160.0
       ],
-      "_plywood_ref_bgr": "median B, G, R of the plywood outside the stacks on machine_correct_hw_01.jpg (--calibrate): every picture is white-balanced to it before the plywood mask"
+      "_plywood_ref_bgr": "median B, G, R of the plywood outside the stacks on machine_correct_hw_01.jpg (--calibrate): every picture is white-balanced to it before the plywood mask",
+      "cell_quads_px": [
+        [
+          [
+            516.3,
+            133.8
+          ],
+          [
+            674.6,
+            133.8
+          ],
+          [
+            681.4,
+            387.2
+          ],
+          [
+            524.4,
+            388.0
+          ]
+        ],
+        [
+          [
+            732.6,
+            133.7
+          ],
+          [
+            885.5,
+            133.7
+          ],
+          [
+            890.6,
+            386.1
+          ],
+          [
+            738.9,
+            386.9
+          ]
+        ],
+        [
+          [
+            975.4,
+            140.8
+          ],
+          [
+            1128.9,
+            140.7
+          ],
+          [
+            1131.8,
+            381.9
+          ],
+          [
+            979.5,
+            382.7
+          ]
+        ],
+        [
+          [
+            535.6,
+            388.0
+          ],
+          [
+            697.5,
+            387.1
+          ],
+          [
+            704.2,
+            639.4
+          ],
+          [
+            543.6,
+            641.0
+          ]
+        ],
+        [
+          [
+            741.9,
+            386.9
+          ],
+          [
+            893.6,
+            386.1
+          ],
+          [
+            898.3,
+            623.6
+          ],
+          [
+            747.8,
+            625.1
+          ]
+        ],
+        [
+          [
+            964.5,
+            382.7
+          ],
+          [
+            1111.9,
+            382.0
+          ],
+          [
+            1115.1,
+            625.4
+          ],
+          [
+            968.8,
+            626.8
+          ]
+        ],
+        [
+          [
+            546.6,
+            641.0
+          ],
+          [
+            699.2,
+            639.4
+          ],
+          [
+            705.2,
+            866.1
+          ],
+          [
+            553.8,
+            868.3
+          ]
+        ],
+        [
+          [
+            744.8,
+            625.1
+          ],
+          [
+            893.3,
+            623.6
+          ],
+          [
+            898.2,
+            863.3
+          ],
+          [
+            750.8,
+            865.4
+          ]
+        ],
+        [
+          [
+            988.6,
+            626.7
+          ],
+          [
+            1132.8,
+            625.2
+          ],
+          [
+            1135.7,
+            859.9
+          ],
+          [
+            992.6,
+            862.0
+          ]
+        ]
+      ],
+      "_cell_quads_px": "corners (TL TR BR BL) of cells 1-9 in the reference photo, written by make_tiles.py: where vision/cards.py expects the cards"
     }
   },
   "archive_old_cards": {
@@ -233,7 +398,7 @@
     "_plywood_max_value_above_median": "2026-12-13: plywood is never brighter than (median plywood V in THIS picture) + 42. Measured on machine_correct_new_01.jpg outside the stacks: median V 170, pale-grey plywood p99.9 206 (cap 212). It moves with the light (a fixed cap broke brighter pictures). A blank / white card (V ~222 on the reference) is a card, not plywood."
   },
   "decision": {
-    "thresholds": "provisional_synthetic",
+    "thresholds": "provisional_cards",
     "_note": "Which section the step-6 decision (vision/puzzle_validator.py) uses. Switch to a section built from REAL photos once at least 5 correct + 5 wrong real photos exist."
   },
   "provisional_synthetic": {
@@ -485,7 +650,196 @@
         160.0,
         170.0
       ],
-      "_plywood_ref_bgr": "median B, G, R of the plywood outside the stacks on machine_correct_new_01.jpg (--calibrate): every picture is white-balanced to it before the plywood mask"
+      "_plywood_ref_bgr": "median B, G, R of the plywood outside the stacks on machine_correct_new_01.jpg (--calibrate): every picture is white-balanced to it before the plywood mask",
+      "cell_quads_px": [
+        [
+          [
+            662.0,
+            207.1
+          ],
+          [
+            809.8,
+            208.3
+          ],
+          [
+            810.8,
+            445.1
+          ],
+          [
+            662.5,
+            444.1
+          ]
+        ],
+        [
+          [
+            871.7,
+            211.8
+          ],
+          [
+            1016.0,
+            213.0
+          ],
+          [
+            1017.6,
+            443.4
+          ],
+          [
+            872.8,
+            442.5
+          ]
+        ],
+        [
+          [
+            1089.6,
+            216.6
+          ],
+          [
+            1232.4,
+            217.7
+          ],
+          [
+            1234.7,
+            444.8
+          ],
+          [
+            1091.4,
+            443.9
+          ]
+        ],
+        [
+          [
+            661.4,
+            444.1
+          ],
+          [
+            818.8,
+            445.1
+          ],
+          [
+            819.8,
+            683.5
+          ],
+          [
+            661.9,
+            682.8
+          ]
+        ],
+        [
+          [
+            882.8,
+            442.5
+          ],
+          [
+            1027.6,
+            443.4
+          ],
+          [
+            1029.3,
+            680.4
+          ],
+          [
+            884.0,
+            679.7
+          ]
+        ],
+        [
+          [
+            1082.4,
+            443.8
+          ],
+          [
+            1225.7,
+            444.7
+          ],
+          [
+            1228.0,
+            676.2
+          ],
+          [
+            1084.3,
+            675.6
+          ]
+        ],
+        [
+          [
+            680.0,
+            682.9
+          ],
+          [
+            826.8,
+            683.5
+          ],
+          [
+            827.8,
+            921.5
+          ],
+          [
+            680.5,
+            921.2
+          ]
+        ],
+        [
+          [
+            891.0,
+            679.8
+          ],
+          [
+            1039.3,
+            680.4
+          ],
+          [
+            1041.0,
+            923.0
+          ],
+          [
+            892.3,
+            922.6
+          ]
+        ],
+        [
+          [
+            1095.3,
+            675.6
+          ],
+          [
+            1238.0,
+            676.3
+          ],
+          [
+            1240.5,
+            924.4
+          ],
+          [
+            1097.2,
+            924.1
+          ]
+        ]
+      ],
+      "_cell_quads_px": "corners (TL TR BR BL) of cells 1-9 in the reference photo, written by make_tiles.py: where vision/cards.py expects the cards"
     }
+  },
+  "provisional_cards": {
+    "_source": "vision/card_synth.py pictures (SYNTHETIC), docs/TOLERANCES.md; NOT VERIFIED on real photos",
+    "verified": false,
+    "pass_min": 0.48,
+    "pass_by_cell": {
+      "5": 0.58
+    },
+    "margin_min": 0.1,
+    "visible_min": 0.3,
+    "other_min": 0.55,
+    "absent_max": 0.25,
+    "absent_visible_min": 0.75,
+    "absent_dark_max": 190,
+    "min_identified": 3,
+    "fit_min": 1.5,
+    "min_brightness": 40,
+    "frames": 3,
+    "min_good_frames": 2,
+    "max_retries": 3,
+    "time_budget_s": 8.0,
+    "absent_unsure_max": 2,
+    "_note": "own = correlation of the visible part x sqrt(visible share). Chosen on SYNTHETIC pictures: a wrong card never reached more than 0.40 on a cell (0.53 for a mirrored card 5, the logo), the right card is at 0.83 in the middle. verified stays false: the live camera answers error (Ahmed's guard) until the team confirms on enough REAL photos.",
+    "absent_clipped_max": 0.12
   }
 }

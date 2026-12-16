@@ -155,6 +155,17 @@ def make_tiles(image_path, profile, out_dir=TILES_DIR, overwrite=False, cfg=None
     return written, info
 
 
+def store_cell_quads(profile, info, config_path=None):
+    """Write where the 9 cards are in the reference photo into the region: vision/cards.py expects them there."""
+    path = Path(config_path or S.CONFIG_PATH)
+    cfg = json.loads(path.read_text(encoding="utf-8"))
+    region = cfg["regions"][profile]
+    region["cell_quads_px"] = [[[round(float(v), 1) for v in p] for p in t["quad_in_source_px"]] for t in info["tiles"]]
+    region["_cell_quads_px"] = ("corners (TL TR BR BL) of cells 1-9 in the reference photo, written by make_tiles.py: "
+                                "where vision/cards.py expects the cards")
+    path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Cut the 9 reference tiles from a photo of the correct puzzle.")
     ap.add_argument("--from", dest="src", default=str(DEFAULT_FROM), help="photo of the CORRECT, complete puzzle")
@@ -169,6 +180,9 @@ def main(argv=None):
     except (S.SegmentationError, FileExistsError, ValueError) as e:
         print("error: %s. No tiles written." % e)
         return 1
+    if Path(args.out_dir).resolve() == TILES_DIR.resolve():
+        store_cell_quads(args.profile, info)
+        print("Card positions written to vision_config.json (region %s)" % args.profile)
     print("Tiles from %s (%dx%d), profile %s, piece counts %s"
           % (info["source_image"], info["source_size"][0], info["source_size"][1], info["profile"],
              info["piece_count_estimate"]))

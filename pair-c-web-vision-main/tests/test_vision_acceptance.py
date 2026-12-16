@@ -19,7 +19,7 @@ from vision import segmentation as S
 
 needs_inputs = pytest.mark.skipif(
     not MS.SOURCE.exists() or not (MS.TILES_DIR / "tiles.json").exists()
-    or MS.PROFILE not in (S.load_config().get("regions") or {}),
+    or MS.PROFILE not in (MS.Y.old_config().get("regions") or {}),
     reason="reference photo, tiles or the clicked 'camera' region not present")
 
 

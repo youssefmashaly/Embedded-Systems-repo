@@ -1,94 +1,76 @@
 # Vision success criteria (the contract)
 
-This page says what the camera check must answer, and how we test it. It applies to `vision/puzzle_validator.py`
-with region profile `camera` (1920x1080) and the tiles in `vision/reference/tiles/`.
+What the camera check must answer, and how we test it. It applies to `vision/puzzle_validator.py` + `vision/cards.py`,
+region profile `camera` (1920x1080), tiles in `vision/reference/tiles/` (from the clean single-card photos).
 
-**Status (2026-12-13): NOT VERIFIED.** The reference photo `vision/reference/machine_correct_new_01.jpg` is PROVISIONAL
-(the only real photo of the new cards; the hardware is with a teammate). The thresholds in `vision_config.json`
-(`provisional_synthetic`: hist >= 0.65, layout >= +0.55, margin >= 0) were chosen from SYNTHETIC pictures only and are
-not verified (`verified: false`), so live camera checks answer `error`. Real-photo tests are skipped. Nothing on this
-page has been proven on the real machine yet.
+**Status (2026-12-16): NOT VERIFIED.** The thresholds (`vision_config.json`, section `provisional_cards`) have
+`verified: false`, so every live camera check answers `error` to the Pico. Section 10 lists the first real photos.
 
 ## 1. The three results
 
 | Result | Meaning | Pico shows |
 |---|---|---|
-| `valid` | All 9 cells match their own card: hist, layout and margin are all above the thresholds. | WIN |
-| `invalid` | The picture is good enough to judge, but at least one cell is wrong. The answer lists the wrong cells and the reason for each. | LOSE |
-| `error` | The check cannot judge. Examples: panel, stack or card not found; cards missing (piece count outside the tolerance); empty board; picture too dark, too blurry or covered; camera failure; still borderline after the retries; thresholds missing or not verified; wrong picture size. | CAMERA_ERROR (the Pico can retry) |
+| `valid` | All 9 cells show their own card, the right way up, clearly enough to be sure. | WIN |
+| `invalid` | The picture is readable, and at least one cell is wrong: another card, a turned card, a foreign card or no card. The answer lists the wrong cells. | LOSE |
+| `error` | The picture cannot be trusted: camera problem, black or frozen picture, a card hidden by glare while no other cell is surely wrong, empty board where no card is found at all, card outside the picture, thresholds not verified. | CAMERA_ERROR (the Pico can retry) |
+
+Rule changed on 2026-12-16 (approved by Youssef): a MISSING card is now `invalid` (it was `error`).
+
+Every answer also says `"mirrored": true / false`. Each picture is tried as it is and flipped left-right. A puzzle that
+is physically built in mirror order is wrong in both and gives `invalid`. If both orientations fitted one picture, the
+answer would be `error`.
 
 ## 2. Priority
 
 1. A wrong puzzle must NEVER be reported `valid` (zero false valid).
-2. A correct puzzle inside the margin of error (section 3) must give `valid`.
-3. Everything else may give `error`, but never a wrong answer.
+2. A correct puzzle must not be called `invalid`. If the check is not sure it tries again, then says `error`.
+3. Reflections are NORMAL. The check must read through them as far as possible; a cell that is really hidden is
+   "uncertain", never "pass".
 
-## 3. Margin of error: a correct puzzle must still be valid
+## 3. How far a correct puzzle may be disturbed
 
-| Factor | Range at 100% |
-|---|---|
-| Card tilt | up to +-8 degrees, each card |
-| Card shift | up to +-15% of its width and +-12% of its height |
-| Seams (card boundaries) | inside the 0.15 search window: the real seam offset PLUS the test shift must stay within 0.15 of a slice height (the real seams are already up to about 8% off an even split, so tests do not add a full extra +-10%) |
-| Card size (cut) | +-5% of a card height. Reason: the new cards measure 237-250 px high on the reference photo, about +-3%; +-10% would break the rule that all cards have the same size |
-| Scale | +-10% |
-| Light | brightness +-40, contrast +-25%, gamma 1.4 (both ways) |
-| Blur | Gaussian blur, sigma 2% of a card width |
-| Noise | sensor noise, sigma 8 grey levels |
-| Perspective | keystone: the two top panel corners move 3% of the panel width = about 18 px each at 1920x1080 (panel 594 px wide), the bottom corners about 5 px |
-| Glare spots | small bright spots, 10% of the panel area in total |
-| Reflection | a patch like the real one: about 290x105 px at 1920x1080, brighter, colour washed out (40% at 100%) |
-
-The seam position is only a DIAGNOSTIC (limit 12 px = 5% of a card height), because the matcher searches +-10%
-vertically and ignores the outer 15% of each slice. The real pass/fail for every factor is the END-TO-END result
-(`valid`) in `docs/TOLERANCES.md` and in the acceptance test.
-
-- Each factor alone at 100%: `valid`.
-- All factors together at 50%: `valid`.
-- Above that (for example 150%): `valid` is not required, but the answer must be `error` or `invalid`, never a wrong
-  `valid`. At 150% the seam shift may go outside the 0.15 window; such cases are listed in the test report, not hidden.
+The design targets (100%) and the measured point where each disturbance stops working are in `docs/TOLERANCES.md`
+(one factor at a time, and all together) with curves in `docs/tolerance_curves.svg`. Plain summary: haze, thin streaks,
+small bright spots, colour and brightness changes, noise, moderate blur and small camera moves are fine. The weak point
+is a large, nearly white window reflection that covers a card: the card cannot be seen, so the answer is `error`.
 
 ## 4. Must fail
 
 | Case | Required result |
 |---|---|
-| Any two cards swapped (same column or different columns) | `invalid`, with the exact wrong cells |
-| A card turned 180 or 90 degrees | `invalid`, with the exact wrong cell |
-| A wrong or foreign card | `invalid`, with the exact wrong cell |
-| A blank card | `invalid`, with the exact wrong cell |
-| A card missing, empty board | `error` |
-| Black frame, very dark, very blurry or covered picture | `error` |
-| A correct card tilted 20 degrees or shifted 40% | never `valid` |
+| Any two cards swapped; columns in another order; mirror order | never `valid`; `invalid` with the wrong cells when readable |
+| A card turned 90 / 180 / 270 degrees | same |
+| A foreign or blank card | same. A blank card so bright that it is pure white looks like glare: `error` |
+| A card missing, one or two columns empty | same |
+| Empty board, black / frozen picture, card hidden | `error` |
 
-## 5. How it is checked
+An old-print card (folder `archive_old_cards`) in its own cell counts as the right card: it is the same drawing.
+Cards are recognised by their drawing more than by their colour.
 
-`tests/test_vision_acceptance.py`:
+## 5. How it is checked (SYNTHETIC pictures: they test the code, not the machine)
 
-1. loads `vision/test_images/synthetic_manifest.json` (every synthetic image with its expected result and wrong cells);
-2. regenerates the synthetic images if they are missing (`vision/make_synthetic.py`; the JPGs are git-ignored);
-3. runs every image through the validator with profile `camera`;
-4. fails if any result differs from the expected one (result AND wrong cells).
+- `python vision\tolerance_report.py`: about 17,000 computer-made pictures (every card in every cell x 4 turns, all 36
+  swaps, all column orders, mirror order, missing cards, empty columns, random orders, foreign cards, the correct puzzle
+  under every disturbance), writes `docs/TOLERANCES.md`.
+- `tests/test_puzzle_validator.py`: the decision rules + drawn pictures in both orientations.
+- `tests/test_vision_acceptance.py`: the older picture set (old cards, old region), still checked with the new rules.
+- `tests/test_camera_watch.py`: the live loop with a fake camera (stale, frozen, black, lost, hanging camera).
 
-It prints a table: image, expected, got, wrong cells. Synthetic images are computer-made from the reference photo and
-the tiles. Passing them shows the code follows this contract. It is NOT evidence that the real machine works.
+## 6. Real photos: what is needed before `verified` may become true
 
-Run it: `python -m pytest tests\test_vision_acceptance.py -s` (about 2 minutes; it re-makes missing pictures first).
-To re-make all pictures and print the table: `python vision\make_synthetic.py --check`.
+Photos go in `vision/test_images/` (names in its README.md). Each is tested as taken AND flipped.
 
-Groups in the manifest (89 pictures): `correct` (re-drawn + each factor at 100% both ways + all factors at 50%,
-3 mixes) -> `valid`; `wrong` (19 swaps / turns / blank / foreign cards + 5 of them with all factors at 50%) ->
-`invalid` with the exact cells; `error` (black, very dark, very blurry, covered, card 1 / 5 / 9 missing, empty board)
--> `error`; `outside` (a card tilted 20 degrees or shifted 40%) -> not `valid`; the correct puzzle with one factor at
-150% or all factors at 100% / 150% -> `valid` or `error` (never `invalid`: the puzzle IS correct).
+- At least 5 correct and 5 wrong REAL photos, taken with the demo laptop on the demo machine.
+- Correct photos: `valid` (or `error` if really unreadable), never `invalid`.
+- Wrong photos: `invalid` with the right cells, never `valid`.
+- Then a run with the live camera and the real Pico, done by the team.
 
-## 6. Real photos (later, hardware needed)
+The thresholds must also be confirmed on photos that were NOT used to choose them (see section 10).
 
-- At least 5 photos of a correct puzzle: all `valid`.
-- At least 5 photos of a wrong puzzle: all `invalid`, with the right cells.
-- Error cases (missing card, empty board, covered, dark): all `error`.
-- Dim-light and glare photos: `valid` or `error`, never `invalid`.
+# History (older versions, kept for the report)
 
-Only when all of these pass may `verified` become `true` in `vision_config.json`. Until then everything is NOT VERIFIED.
+Sections 7 and 8 describe the OLD matcher, cards and reference. Section 9 describes the 4 marker stickers: that idea is
+DROPPED (`rectify.enabled` stays `false`; the code is kept).
 
 ## 7. Known weak points and fixes (2026-12-13, Phase C)
 
@@ -231,3 +213,34 @@ computation through the real gate code; `python vision\placement_guide.py`, deta
   error, never a wrong valid.
 - `python vision\rectify.py --live --camera 0 --width 1920 --height 1080` on the real machine gives the real limits
   (where the status line changes from OK to a reason); they replace these numbers.
+
+# Current results
+
+## 10. First real photos (2026-12-16, taken by Youssef, checked from files by Claude)
+
+Every photo was checked as taken and flipped left-right: same answer both ways, and the mirrored flag was right whenever
+cards were recognised. One picture per check, no retries. "Lowest" = weakest cell (0.48 is needed, 0.58 for cell 5).
+
+| Photo | Answer | Detail |
+|---|---|---|
+| new reference `machine_correct_hw_01` | valid | lowest 0.79 |
+| `correct_old_background_01` | valid | lowest 0.77 |
+| `correct_01_same` | valid | lowest 0.84 |
+| `correct_02_strong_glare` | valid | lowest 0.49: only just enough |
+| `correct_03_shadow` | valid | lowest 0.77 |
+| `correct_04_far_extreme` | error | cards less than half the expected size: not found |
+| `correct_05_far_moderate` | valid | lowest 0.66 |
+| `correct_06_left` | valid | lowest 0.52: close to the limit |
+| `correct_07_right` | valid | lowest 0.78 |
+| `correct_08_tilt_extreme` | error | cell 1 outside the picture, glare on cell 3 |
+| `correct_09_tilt_mild` | valid | lowest 0.74 |
+| `wrong_1_swap_1_4` | invalid | cells 1, 4 |
+| `wrong_2_swap_1_3` | invalid | cells 1, 3 |
+| `wrong_3_logo_upside_down` | invalid | cell 5 turned by 180 degrees |
+| `wrong_4_columns_1_3` | invalid | cells 1, 3, 4, 6, 7, 9 |
+| `error_dark`, `error_empty` | error | no card recognised |
+
+**Why this is not yet "verified":** there are only 4 wrong photos (5 are needed); none shows a missing card, an empty
+column, a foreign card or a 90 degree turn; photos 02 and 06 had a small influence on the limit 0.48 and on the search
+range, so they are not independent evidence; the live camera loop and the real Pico have not been tested.
+

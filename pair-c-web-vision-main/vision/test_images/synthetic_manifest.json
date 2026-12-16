@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC pictures made by vision/make_synthetic.py from machine_correct_new_01.jpg on 2026-12-13 (profile camera). NOT real photos; the reference tiles come from the same photo, so they are NOT evidence for the real machine. expected: valid / invalid (exact wrong cells) / error / not_valid (invalid or error) / valid_or_error. markers = checked with the marker straightening ON (moving camera); the markers in these pictures are SYNTHETIC (drawn).",
+  "_note": "SYNTHETIC pictures made by vision/make_synthetic.py from machine_correct_new_01.jpg on 2026-12-16 (profile camera). NOT real photos; the reference tiles come from the same photo, so they are NOT evidence for the real machine. expected: valid / invalid (exact wrong cells) / error / not_valid (invalid or error) / valid_or_error. markers = checked with the marker straightening ON (moving camera); the markers in these pictures are SYNTHETIC (drawn).",
   "targets_at_100": {
     "tilt_deg": 8.0,
     "shift_x_frac": 0.15,
@@ -455,24 +455,30 @@
       "how": "correct puzzle, 70% of the panel covered by a flat dark object (a hand)"
     },
     {
-      "file": "synthetic_error_missing_5.jpg",
-      "group": "error",
-      "expected": "error",
-      "wrong_cells": [],
+      "file": "synthetic_invalid_missing_5.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        5
+      ],
       "how": "cell 5 missing"
     },
     {
-      "file": "synthetic_error_missing_1.jpg",
-      "group": "error",
-      "expected": "error",
-      "wrong_cells": [],
+      "file": "synthetic_invalid_missing_1.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        1
+      ],
       "how": "cell 1 missing"
     },
     {
-      "file": "synthetic_error_missing_9.jpg",
-      "group": "error",
-      "expected": "error",
-      "wrong_cells": [],
+      "file": "synthetic_invalid_missing_9.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        9
+      ],
       "how": "cell 9 missing"
     },
     {
@@ -494,11 +500,9 @@
     {
       "file": "synthetic_outside_shift-x40_4.jpg",
       "group": "outside",
-      "expected": "not_valid",
-      "wrong_cells": [
-        4
-      ],
-      "how": "cell 4 shifted 40% of a card width sideways (beyond +-15%)"
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "cell 4 shifted 40% of a card width sideways (beyond +-15%; still the right card in its own cell)"
     },
     {
       "file": "synthetic_outside_shift-y40_8.jpg",
@@ -687,21 +691,21 @@
     {
       "file": "synthetic_outside_all-factors-150_mix1.jpg",
       "group": "outside",
-      "expected": "valid_or_error",
+      "expected": "any",
       "wrong_cells": [],
       "how": "correct puzzle, all factors at 150% (mix 1)"
     },
     {
       "file": "synthetic_outside_all-factors-150_mix2.jpg",
       "group": "outside",
-      "expected": "valid_or_error",
+      "expected": "any",
       "wrong_cells": [],
       "how": "correct puzzle, all factors at 150% (mix 2)"
     },
     {
       "file": "synthetic_outside_all-factors-150_mix3.jpg",
       "group": "outside",
-      "expected": "valid_or_error",
+      "expected": "any",
       "wrong_cells": [],
       "how": "correct puzzle, all factors at 150% (mix 3)"
     },

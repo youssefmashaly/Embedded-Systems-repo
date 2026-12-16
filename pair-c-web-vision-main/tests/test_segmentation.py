@@ -114,15 +114,17 @@ def test_black_frame_is_an_error():
         S.segment(np.zeros((1000, 900, 3), np.uint8), cfg(), "test")
 
 
+from vision.synth import old_config  # noqa: E402  (the photo below belongs to the archived region)
+
 PHOTO = Path(S.VISION_DIR) / "reference" / "machine_correct_new_01.jpg"
-needs_photo = pytest.mark.skipif(not PHOTO.exists() or "camera" not in (S.load_config().get("regions") or {}),
+needs_photo = pytest.mark.skipif(not PHOTO.exists() or "camera" not in (old_config().get("regions") or {}),
                                  reason="reference photo or its clicked 'camera' region not present")
 
 
 @needs_photo
 def test_reference_photo_regression():
     """Regression only (the same photo the settings were calibrated on), not proof of accuracy."""
-    s = S.segment(cv2.imread(str(PHOTO)), S.load_config(), "camera")
+    s = S.segment(cv2.imread(str(PHOTO)), old_config(), "camera")
     assert len(s["slices"]) == 9
     assert all(abs(c["piece_count_estimate"] - 3.0) <= 0.1 for c in s["columns"])
     assert all(c["card_h_source"] == "stack height" for c in s["columns"])
@@ -178,8 +180,9 @@ def test_pink_art_recoloured_to_plywood_hue_still_segments(sat):
     """New cards: the pink / magenta art of cells 7 and 9 (hue 140-179, ~25% of those cards) pushed to the plywood
     hue. With plywood saturation (55) counts stay ~3.0 and the boundaries stay within 10% of a slice height. With the
     card's own (higher) saturation column 1 loses part of card 7 (count ~2.5, still inside +-0.5): known weak point
-    (docs/VISION_SUCCESS_CRITERIA.md section 7). Then the only requirement is the safety rule: never `valid`."""
-    cfg_real = S.load_config()
+    (docs/VISION_SUCCESS_CRITERIA.md section 7). The validator no longer uses these cuts (2026-12-16, vision/cards.py):
+    it knows a card by its drawing more than by its colours, and the puzzle IS correct, so never `invalid`."""
+    cfg_real = old_config()
     img = cv2.imread(str(PHOTO))
     base = S.segment(img, cfg_real, "camera")
     quads = [base["slices"][6]["quad_px"], base["slices"][8]["quad_px"]]
@@ -187,7 +190,7 @@ def test_pink_art_recoloured_to_plywood_hue_still_segments(sat):
     assert frac > 0.10                                                    # a real change: >10% of those cells
     if sat is None:
         from vision import puzzle_validator as PV
-        assert PV.validate_frames([edited], cfg_real, "camera")["result"] != "valid"
+        assert PV.validate_frames([edited], cfg_real, "camera")["result"] != "invalid"
         return
     s = S.segment(edited, cfg_real, "camera")
     for c, c0 in zip(s["columns"], base["columns"]):

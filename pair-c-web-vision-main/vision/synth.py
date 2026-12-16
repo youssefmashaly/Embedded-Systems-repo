@@ -58,6 +58,14 @@ class Scene:
     seg: dict = field(repr=False, default=None)
 
 
+def old_config():
+    """The configuration these pictures belong to: the photo machine_correct_new_01.jpg with its own clicked region,
+    which is archived since the hardware changed (2026-12-16). Same thresholds and settings as today."""
+    cfg = S.load_config()
+    cfg["regions"] = {"camera": cfg["archived_regions"]["camera_laptop_old"]}
+    return cfg
+
+
 def _quad_size(q):
     q = np.float32(q)
     return (int(round((np.linalg.norm(q[1] - q[0]) + np.linalg.norm(q[2] - q[3])) / 2)),

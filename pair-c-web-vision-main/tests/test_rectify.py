@@ -18,13 +18,13 @@ from vision import synth as Y
 PHOTO = Path(S.VISION_DIR) / "reference" / "machine_correct_new_01.jpg"
 TILES = Path(S.VISION_DIR) / "reference" / "tiles"
 needs_inputs = pytest.mark.skipif(
-    not PHOTO.exists() or "camera" not in (S.load_config().get("regions") or {})
-    or not (S.load_config().get("rectify") or {}).get("reference"),
+    not PHOTO.exists() or "camera" not in (Y.old_config().get("regions") or {})
+    or not (Y.old_config().get("rectify") or {}).get("reference"),
     reason="reference photo, 'camera' region or stored marker reference not present")
 
 
 def cfg_on():
-    cfg = S.load_config()
+    cfg = Y.old_config()
     cfg["rectify"]["enabled"] = True
     return cfg
 
@@ -32,14 +32,14 @@ def cfg_on():
 @pytest.fixture(scope="module")
 def marked():
     """The correct puzzle re-drawn, with the SYNTHETIC markers."""
-    cfg = S.load_config()
+    cfg = Y.old_config()
     scene = Y.build_scene(cv2.imread(str(PHOTO)), cfg, "camera", pieces_dir=TILES)
     return Y.draw_markers(Y.render(scene, Y.correct())), scene
 
 
 def moved(img, **move):
     move.setdefault("_keep_inside", True)
-    return Y.apply_camera_move(img, move, S.load_config())
+    return Y.apply_camera_move(img, move, Y.old_config())
 
 
 # ------------------------------------------------------------------ marker sheets
@@ -56,7 +56,7 @@ def test_sticker_sheet_is_30mm_markers_with_5mm_border():
 
 def test_machine_measurements_are_stored_and_fit_the_reference():
     """Ahmed's numbers (not measured by Pair C) vs the reference photo: the card size in cm at 35 px/cm is within 10%."""
-    cfg = S.load_config()
+    cfg = Y.old_config()
     m = cfg["machine"]
     assert m["card_cm"] == [4.0, 7.0] and m["sticker_cm"] == 4.0 and m["marker_cm"] == 3.0
     assert "Ahmed" in m["_note"] and "not measured" in m["_note"]
@@ -70,7 +70,7 @@ def test_machine_measurements_are_stored_and_fit_the_reference():
 
 
 def test_flag_is_off_and_reference_is_labelled_synthetic():
-    rc = S.load_config()["rectify"]
+    rc = Y.old_config()["rectify"]
     assert rc["enabled"] is False
     assert rc["reference"]["synthetic"] is True and "SYNTHETIC" in rc["reference"]["_note"]
     assert "NOT VERIFIED" in rc["_hfov_deg"]
@@ -222,14 +222,14 @@ def test_moved_wrong_puzzle_stays_invalid(marked):
 def test_flag_off_uses_the_clicked_region_and_markers_do_not_disturb_it(marked):
     """The 4 cm stickers reach about 12 px into the straightened canvas (0.5 cm gap to the panel, 30 px margin)."""
     img, _ = marked
-    cfg = S.load_config()
+    cfg = Y.old_config()
     s = S.segment(img, cfg, "camera")
     assert all(abs(c["piece_count_estimate"] - 3.0) <= 0.05 for c in s["columns"])
     assert PV.validate_frames([img], cfg, "camera")["result"] == "valid"
 
 
 def test_ahmeds_guard_still_answers_error_with_markers_on(monkeypatch):
-    cfg = S.load_config()
+    cfg = Y.old_config()
     cfg["rectify"]["enabled"] = True
     name = cfg["decision"]["thresholds"]
     assert cfg[name]["verified"] is False
