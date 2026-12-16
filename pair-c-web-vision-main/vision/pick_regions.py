@@ -32,10 +32,12 @@ import sys
 from datetime import date
 from pathlib import Path
 
-import cv2
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "vision" imports
+import vision  # noqa: E402,F401  (sets the OpenCV camera variables: must come before cv2)
+
+import cv2  # noqa: E402
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "vision.*" imports
 VISION_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = VISION_DIR / "vision_config.json"
 DEFAULT_IMAGE = VISION_DIR / "reference" / "machine_correct_new_01.jpg"

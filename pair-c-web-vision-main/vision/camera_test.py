@@ -14,6 +14,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "vision" imports
+import vision  # noqa: E402,F401  (sets the OpenCV camera variables: must come before cv2)
+
 try:
     import cv2
 except ImportError:

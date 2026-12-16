@@ -29,10 +29,12 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-import cv2
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "vision" imports
+import vision  # noqa: E402,F401  (sets the OpenCV camera variables: must come before cv2)
+
+import cv2  # noqa: E402
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from vision import segmentation as S  # noqa: E402
 
 VISION_DIR = Path(__file__).resolve().parent
