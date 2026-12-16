@@ -1,294 +1,245 @@
 r"""
-tolerance_report.py - step 5: how much physical / camera variation the matching survives. SYNTHETIC ONLY.
+tolerance_report.py - measure the puzzle check on thousands of SYNTHETIC pictures (card_synth.py) and write
+docs\TOLERANCES.md + docs\tolerance_curves.svg. Synthetic = NOT evidence for the real machine (NOT VERIFIED).
 
-    python vision\tolerance_report.py                    # 480x640 pictures (laptop-camera-like), writes docs\TOLERANCES.md
-    python vision\tolerance_report.py --size 1512x2016   # at the phone photo's resolution
-    python vision\tolerance_report.py --no-doc           # print only
+Run (Windows, from pair-c-web-vision-main, venv active; uses all processor cores for several minutes):
+    python vision\tolerance_report.py
+    python vision\tolerance_report.py --quick          # about 1/10 of the pictures, only prints, writes nothing
 
-For every perturbation of the design-target list (vision/synth.py TARGETS), one at a time (both directions where
-there are two) and all together (3 random mixes), at 50%, 100% and 150% of the target, it renders:
-    the CORRECT puzzle and the 14 WRONG pictures of step 7 (swaps, 180/90 degree turns, blank cards)
-with the SAME perturbation, runs segmentation + matching, and records
-    correct picture: the LOWEST own-tile hist and layout (and margin) of its 9 slices
-    wrong pictures : the HIGHEST hist and layout (and margin) of any WRONG slice against the tile of its position
-A pair of thresholds (hist >= Th AND layout >= Tl) that accepts every correct slice and rejects every wrong one
-exists when each wrong slice is below the correct minimum in hist OR in layout ("gap").
-
-Everything here is SYNTHETIC: pictures re-drawn from the photo the tiles were cut from. It is NOT evidence for the
-real machine; real thresholds come only from real photos (step 6).
+Every picture is judged alone (one frame, no retries): the live check takes the median of 3 frames and retries, so
+this is the harder case. Half of all pictures are mirrored (or every case is done both ways).
 """
 import argparse
+import json
 import os
 import sys
 import time
-from datetime import date
 from multiprocessing import Pool
 from pathlib import Path
 
-import cv2
-import numpy as np
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")                  # one picture per process: more threads only fight each other
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from vision import matching as MT  # noqa: E402
-from vision import segmentation as S  # noqa: E402
-from vision import synth as Y  # noqa: E402
+from vision import card_synth as Y  # noqa: E402
+from vision import puzzle_validator as PV  # noqa: E402
 
-VISION_DIR = Path(__file__).resolve().parent
-SOURCE = VISION_DIR / "reference" / "machine_correct_01.jpg"
-DOC = VISION_DIR.parent / "docs" / "TOLERANCES.md"
-LEVELS = (0.5, 1.0, 1.5)
-UNSIGNED = {"blur_frac", "noise", "glare_area"}
-ARRANGEMENTS = [("correct", Y.correct(), [])] + [(n, a, c) for n, a, c, _ in Y.WRONG_SET]
-
+DOCS = Path(__file__).resolve().parent.parent / "docs"
+ALL = Y.REFLECTIONS + Y.CAMERA + Y.MOVES
+LEVELS = (0.25, 0.5, 0.75, 1.0)
+CURVE = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
+SEED0 = 50_000_000                                  # thresholds were chosen on pictures with other seeds
 _W = {}
 
 
-def _init(size):
-    cfg = S.load_config()
-    _W["cfg"] = cfg
-    _W["scene"] = Y.build_scene(cv2.imread(str(SOURCE)), cfg)
-    _W["ref"] = MT.Reference(MT.load_tiles(), cfg)
-    _W["size"] = size
+def _init():
+    cv2.setNumThreads(1)
+    _W["w"] = Y.World()
 
 
-def conditions():
-    out = [("none", 0.0, 1, 0)]
-    for lvl in LEVELS:
-        for name in Y.TARGETS:
-            for sign in ((1,) if name in UNSIGNED else (1, -1)):
-                out.append((name, lvl, sign, 0))
-        for seed in (1, 2, 3):
-            out.append(("combined", lvl, 1, seed))
+def _run(job):
+    """job = dict(set, arr, p, seed, plate, source, mirror). Returns the job's labels + the answer."""
+    w = _W["w"]
+    img = Y.render(w, job["arr"], job["p"], job["seed"], job["plate"], job["source"], job["mirror"])
+    prof = "camera_laptop_old" if job["plate"] == "old" else "camera"
+    out = PV.validate_frames([img], w.cfg, prof)
+    return dict(set=job["set"], key=job["key"], level=job["level"], correct=job["arr"] == Y.CORRECT, seed=job["seed"],
+                plate=job["plate"], source=job["source"], mirror=job["mirror"], result=out["result"],
+                mirrored=out.get("mirrored"), wrong=out.get("wrong_cells"), reason=out["reason"][:160])
+
+
+def jobs(scale=1.0):
+    rng = np.random.default_rng(1)
+    out = []
+
+    def add(name, key, arr, names, level, mirror=None, p=None):
+        seed = SEED0 + len(out)
+        g = np.random.default_rng(seed)
+        out.append(dict(set=name, key=key, arr=arr, level=level, seed=seed,
+                        p=Y.draw(g, names, level) if p is None else p,
+                        plate=("hw", "old", "random")[int(g.integers(3))], source=("tiles", "hw", "old")[int(g.integers(3))],
+                        mirror=bool(g.integers(2)) if mirror is None else mirror))
+
+    def n(k):
+        return max(1, int(round(k * scale)))
+    usual = Y.REFLECTIONS + Y.CAMERA
+    # 1. one card wrong: every tile x every cell x 4 turns x both orientations x 3 reflection strengths
+    for cell in range(1, 10):
+        for tile in range(1, 10):
+            for turn in (0, 90, 180, 270):
+                for mirror in (False, True):
+                    for level in (0.0, 0.5, 1.0):
+                        if scale >= 1 or rng.random() < scale:
+                            add("one cell: every card x 4 turns", "cell %d" % cell, Y.arrangement((cell, (tile, turn))),
+                                usual, level, mirror)
+    # 2. whole pictures, everything at once
+    for level in LEVELS:
+        for _ in range(n(1000)):
+            add("correct, all factors together", "up to %d%%" % (100 * level), Y.CORRECT, ALL, level)
+    for f in ALL:
+        for level in CURVE:
+            for _ in range(n(40)):
+                s = 1 if rng.random() < 0.5 else -1
+                add("correct, one factor", f, Y.CORRECT, (), level, p={f: s * level})
+    mixed = lambda: float(rng.uniform(0, 1))  # noqa: E731
+    for a in range(1, 10):
+        for b in range(a + 1, 10):
+            for mirror in (False, True):
+                for _ in range(n(10)):
+                    add("two cards swapped (all 36)", "%d-%d" % (a, b), Y.swap(a, b), ALL, mixed(), mirror)
+    for order in ((1, 3, 2), (2, 1, 3), (2, 3, 1), (3, 1, 2), (3, 2, 1)):
+        for mirror in (False, True):
+            for _ in range(n(40)):
+                name = "built in mirror order (columns 3 2 1)" if order == (3, 2, 1) else "columns in another order"
+                add(name, str(order), Y.columns(order), ALL, mixed(), mirror)
+    for c in range(1, 10):
+        for mirror in (False, True):
+            for k in range(n(16)):
+                arr = Y.arrangement((c, None))
+                add("one card missing", "cell %d" % c, Y.drop(arr) if k % 2 else arr, ALL, mixed(), mirror)
+    for e in ((0, 2, 3), (1, 0, 3), (1, 2, 0)):
+        for mirror in (False, True):
+            for _ in range(n(40)):
+                add("one column empty", str(e), Y.columns(e), ALL, mixed(), mirror)
+    for e in ((1, 0, 0), (0, 2, 0), (0, 0, 3)):
+        for mirror in (False, True):
+            for _ in range(n(40)):
+                add("two columns empty", str(e), Y.columns(e), ALL, mixed(), mirror)
+    for _ in range(n(200)):
+        add("empty board", "", [None] * 9, ALL, mixed())
+    for k in range(n(2400)):
+        while True:
+            arr = [(int(t) + 1, int(rng.choice([0, 0, 0, 90, 180, 270])) if k % 2 else 0) for t in rng.permutation(9)]
+            if arr != Y.CORRECT:
+                break
+        add("random order" + (", some cards turned" if k % 2 else ""), "", arr, ALL, mixed())
+    for k in range(n(1500)):
+        c = int(rng.integers(1, 10))
+        e = [("photo", int(rng.integers(10**6))), ("art", int(rng.integers(10**6))), ("blank",),
+             ("old", int(rng.choice([t for t in range(1, 10) if t != c])))][k % 4]
+        add("one foreign card", e[0], Y.arrangement((c, e)), ALL, mixed())
     return out
 
 
-def _job(args):
-    cond, k = args
-    name, lvl, sign, seed = cond
-    arr_name, arr, wrong = ARRANGEMENTS[k]
-    pert = {} if name == "none" else Y.perturbation(name, lvl, sign, seed)
-    img = Y.render(_W["scene"], arr, pert, _W["size"], seed=seed)
-    try:
-        seg = S.segment(img, _W["cfg"], "reference_photo")
-    except S.SegmentationError as e:
-        return cond, k, {"error": str(e)}
-    r = MT.score_slices(S.cut_slices(seg), _W["ref"])
-    sl = r["slices"]
-    return cond, k, {
-        "own": [(s["own_hist"], s["own_layout"], s["margin"]) for s in sl],
-        "wrong": [(sl[c - 1]["own_hist"], sl[c - 1]["own_layout"], sl[c - 1]["margin"]) for c in wrong],
-        "size": [tuple(x["size_px"]) for x in seg["slices"]],
-    }
+# ------------------------------------------------------------------ summary
+def count(rows):
+    c = {k: sum(r["result"] == k for r in rows) for k in ("valid", "invalid", "error")}
+    return len(rows), c["valid"], c["invalid"], c["error"]
 
 
-def run(size, workers):
-    conds = conditions()
-    jobs = [(c, k) for c in conds for k in range(len(ARRANGEMENTS))]
-    t0 = time.time()
-    with Pool(workers, initializer=_init, initargs=(size,)) as pool:
-        results = pool.map(_job, jobs, chunksize=4)
-    res = {}
-    for cond, k, out in results:
-        res.setdefault(cond, {})[k] = out
-    return conds, res, time.time() - t0
+def pct(a, b):
+    return "%.1f%%" % (100.0 * a / b) if b else "-"
 
 
-# ------------------------------------------------------------------ analysis
-def summarise(res_c):
-    """One condition: correct minima, wrong maxima, error counts."""
-    corr = res_c[0]
-    s = {"correct_error": corr.get("error")}
-    if "own" in corr:
-        own = np.array(corr["own"])
-        s.update(c_hist=own[:, 0].min(), c_layout=own[:, 1].min(), c_margin=own[:, 2].min())
-    wrong = [w for k, o in res_c.items() if k > 0 and "wrong" in o for w in o["wrong"]]
-    s["wrong_errors"] = sum(1 for k, o in res_c.items() if k > 0 and "error" in o)
-    if wrong:
-        w = np.array(wrong)
-        s.update(w_hist=w[:, 0].max(), w_layout=w[:, 1].max(), w_margin=w[:, 2].max(), wrong_slices=w)
-    return s
-
-
-def gap_at(summaries):
-    """Pooled over conditions: correct minima vs every wrong slice. Returns dict."""
-    ch = min(s["c_hist"] for s in summaries if "c_hist" in s)
-    cl = min(s["c_layout"] for s in summaries if "c_layout" in s)
-    cm = min(s["c_margin"] for s in summaries if "c_margin" in s)
-    w = np.vstack([s["wrong_slices"] for s in summaries if "wrong_slices" in s])
-    passes_both = (w[:, 0] >= ch) & (w[:, 1] >= cl)
-    return {"c_hist": ch, "c_layout": cl, "c_margin": cm, "w_hist": w[:, 0].max(), "w_layout": w[:, 1].max(),
-            "w_margin": w[:, 2].max(), "n_wrong": len(w), "n_inside": int(passes_both.sum()),
-            "gap": not passes_both.any(), "layout_alone": w[:, 1].max() < cl, "hist_alone": w[:, 0].max() < ch,
-            "correct_errors": sum(1 for s in summaries if s.get("correct_error")), "n": len(summaries)}
-
-
-def verdicts(res_c, th):
-    """Candidate SYNTHETIC verdict for the correct picture and how many wrong pictures would be accepted."""
-    corr = res_c[0]
-    v = "ERROR" if "error" in corr else ("VALID" if picture_accepted(corr, th) else "not valid")
-    accepted = sum(1 for k, o in res_c.items() if k > 0 and picture_accepted(o, th))
-    return v, accepted
-
-
-def picture_accepted(o, th):
-    return "own" in o and all(h >= th["hist"] and l >= th["layout"] and m >= th["margin"] for h, l, m in o["own"])
-
-
-def tradeoff(conds, res, hist_th, margin_th, grid=np.round(np.arange(0.20, 0.81, 0.05), 2)):
-    """For each layout threshold: per level, correct pictures accepted and wrong pictures accepted."""
-    rows = []
-    for tl in grid:
-        th = {"hist": hist_th, "layout": float(tl), "margin": margin_th}
-        row = {"layout": float(tl)}
-        for lvl in (0.0,) + LEVELS:
-            cs = [c for c in conds if c[1] == lvl]
-            ok = sum(1 for c in cs if picture_accepted(res[c][0], th))
-            bad = sum(1 for c in cs for k, o in res[c].items() if k > 0 and picture_accepted(o, th))
-            row[lvl] = (ok, len(cs), bad, len(cs) * (len(ARRANGEMENTS) - 1))
-        rows.append(row)
-    return rows
-
-
-def candidate_thresholds(conds, res, sums):
-    """SYNTHETIC candidates, safest first: a wrong picture must never be accepted, at ANY level (even 150%).
-    hist  = second guard: lowest correct hist over the single-factor conditions up to 100%, minus 0.05
-    margin = 0: the own tile must at least win
-    layout = smallest value on a 0.05 grid with zero wrong pictures accepted at every level, plus 0.05 safety"""
-    single = [c for c in conds if c[0] not in ("combined",) and c[1] <= 1.0 and "c_hist" in sums[c]]
-    hist_th = round(float(min(sums[c]["c_hist"] for c in single)) - 0.05, 2)
-    margin_th = 0.0
-    rows = tradeoff(conds, res, hist_th, margin_th)
-    safe = [r["layout"] for r in rows if all(r[l][2] == 0 for l in (0.0,) + LEVELS)]
-    layout_th = round(min(safe) + 0.05, 2) if safe else None
-    return {"hist": hist_th, "layout": layout_th, "margin": margin_th}, rows
-
-
-def fmt_cond(c):
-    name, lvl, sign, seed = c
-    if name == "none":
-        return "none (re-drawn, no change)"
-    tgt = Y.TARGETS.get(name)
-    if name == "combined":
-        return "combined mix %d" % seed
-    sg = "" if name in UNSIGNED else ("+" if sign > 0 else "-")
-    return "%s %s%.3g" % (name, sg, lvl * tgt)
-
-
-def report(conds, res, size, secs):
-    L = []
-    p = L.append
-    p("# Vision tolerances - SYNTHETIC (not evidence for the real machine)")
-    p("")
-    p("Made by `python vision\\tolerance_report.py` on %s. Pictures: re-drawn from `vision/reference/machine_correct_01.jpg`, "
-      "the SAME photo the reference tiles were cut from, perturbed in software and resized to %dx%d "
-      "(laptop-camera-like). %d pictures in %.0f s." % (date.today().isoformat(), size[0], size[1],
-                                                       len(conds) * len(ARRANGEMENTS), secs))
-    p("**SYNTHETIC: this shows what the code tolerates on computer-made pictures. It is NOT proof on the real machine,** "
-      "and the candidate thresholds below are NOT written to vision_config.json (step 6 takes thresholds only from real photos).")
-    p("")
-    p("Scores (vision/matching.py): `hist` colour histogram 0..1, `layout` 12x20 Lab grid correlation -1..1, "
-      "`margin` = own combined - best other tile. Correct = lowest of the 9 slices of the correct picture. "
-      "Wrong = highest of the wrong slices (vs the tile of their position) over the 14 wrong pictures "
-      "(7 swaps, 3 x 180 deg, 2 x 90 deg, 2 blank cards).")
-    p("")
-    p("Design targets at 100%%: %s." % ", ".join("%s %s" % (k, v) for k, v in Y.TARGETS.items()))
-    p("")
-    by_level = {}
-    for c in conds:
-        by_level.setdefault(c[1], []).append(c)
-    sums = {c: summarise(res[c]) for c in conds}
-    gaps = {lvl: gap_at([sums[c] for c in cs]) for lvl, cs in by_level.items()}
-    p("## 1. Gap per level (all conditions of the level pooled)")
-    p("")
-    p("| level | correct: min hist | min layout | min margin | wrong: max hist | max layout | max margin | wrong slices inside the correct box | gap? | layout alone? | correct picture errors |")
-    p("|---|---|---|---|---|---|---|---|---|---|---|")
-    for lvl in sorted(by_level):
-        g = gaps[lvl]
-        p("| %s | %.2f | %+.2f | %+.2f | %.2f | %+.2f | %+.2f | %d / %d | %s | %s | %d / %d |"
-          % ("none" if lvl == 0 else "%d%%" % (100 * lvl), g["c_hist"], g["c_layout"], g["c_margin"], g["w_hist"],
-             g["w_layout"], g["w_margin"], g["n_inside"], g["n_wrong"], "YES" if g["gap"] else "NO",
-             "yes" if g["layout_alone"] else "no", g["correct_errors"], g["n"]))
-    p("")
-    th, rows = candidate_thresholds(conds, res, sums)
-    p("## 2. Trade-off: layout threshold vs pictures accepted (hist >= %.2f, margin >= %+.2f)" % (th["hist"], th["margin"]))
-    p("")
-    p("Each cell: correct pictures accepted / pictures, then WRONG pictures accepted / wrong pictures. "
-      "Prefer a threshold with 0 wrong accepted everywhere; a correct picture that is not accepted costs a retry "
-      "(and ends as error after 3 retries), a wrong one accepted would be a false win.")
-    p("")
-    p("| layout >= | none | 50% | 100% | 150% |")
-    p("|---|---|---|---|---|")
+def groups(rows, key):
+    g = {}
     for r in rows:
-        p("| %+.2f | %s |" % (r["layout"], " | ".join("%d/%d, wrong %d/%d" % r[l] for l in (0.0,) + LEVELS)))
-    p("")
-    if th["layout"] is None:
-        p("**No layout threshold in the grid rejects every wrong picture at every level.**")
-        th["layout"] = 0.80
-    p("**Candidate SYNTHETIC thresholds (NOT verified, NOT in vision_config.json):** hist >= %.2f AND layout >= %+.2f "
-      "AND margin >= %+.2f (layout = lowest value with 0 wrong accepted at every level + 0.05 safety)."
-      % (th["hist"], th["layout"], th["margin"]))
-    p("")
-    p("## 3. Per perturbation: correct picture verdict and wrong pictures accepted (candidate thresholds above)")
-    p("")
-    p("| perturbation | 50% | 100% | 150% |")
-    p("|---|---|---|---|")
-    keys = []
-    for c in conds:
-        if c[1] == 0:
+        g.setdefault(r[key], []).append(r)
+    return g
+
+
+def summary(rows):
+    """Markdown tables. Correct puzzle: valid is right. Everything else: valid would be a FALSE VALID."""
+    L = ["## Wrong puzzles (a `valid` here would be the worst failure)", "",
+         "| Set | Pictures | false valid | invalid (right) | error |", "|---|---|---|---|---|"]
+    bad = [r for r in rows if not r["correct"]]
+    for name, rs in groups(bad, "set").items():
+        n, v, i, e = count(rs)
+        L.append("| %s | %d | **%d** | %d (%s) | %d (%s) |" % (name, n, v, i, pct(i, n), e, pct(e, n)))
+    n, v, i, e = count(bad)
+    L.append("| **all wrong puzzles** | %d | **%d** | %d (%s) | %d (%s) |" % (n, v, i, pct(i, n), e, pct(e, n)))
+    L += ["", "## Correct puzzle", "", "| Set | Pictures | valid (right) | false invalid | error |", "|---|---|---|---|---|"]
+    good = [r for r in rows if r["correct"]]
+    for name, rs in groups(good, "set").items():
+        if name == "correct, one factor":
             continue
-        key = (c[0], c[2], c[3])
-        if key not in keys:
-            keys.append(key)
-    base = sums[("none", 0.0, 1, 0)]
-    v0, a0 = verdicts(res[("none", 0.0, 1, 0)], th)
-    p("| none | %s, wrong accepted %d/14 (min layout %+.2f) | | |" % (v0, a0, base.get("c_layout", float("nan"))))
-    for name, sign, seed in keys:
-        cells = []
-        for lvl in LEVELS:
-            c = (name, lvl, sign, seed)
-            s = sums[c]
-            v, acc = verdicts(res[c], th)
-            extra = (" (min hist %.2f layout %+.2f)" % (s["c_hist"], s["c_layout"])) if "c_hist" in s else \
-                (" (%s)" % s["correct_error"][:60])
-            cells.append("%s%s, wrong accepted %d/14%s" % (v, extra, acc,
-                                                          (", %d wrong -> error" % s["wrong_errors"]) if s["wrong_errors"] else ""))
-        label = name + ("" if name in UNSIGNED or name == "combined" else (" +" if sign > 0 else " -")) + \
-            (" mix %d" % seed if name == "combined" else "")
-        p("| %s | %s |" % (label, " | ".join(cells)))
-    p("")
-    p("## 4. Achievable range with the candidate thresholds (SYNTHETIC)")
-    p("")
-    p("Highest tested level at which the correct picture is still VALID in every direction / mix, and no wrong picture "
-      "is accepted. Below 50%% = not valid even at half the design target.")
-    p("")
-    p("| perturbation | 100% target | highest level still VALID with 0 wrong accepted |")
-    p("|---|---|---|")
-    for name in list(Y.TARGETS) + ["combined"]:
-        best = "below 50%"
-        for lvl in LEVELS:
-            cs = [c for c in conds if c[0] == name and c[1] == lvl]
-            if cs and all(verdicts(res[c], th) == ("VALID", 0) for c in cs):
-                best = "%d%%" % (100 * lvl)
-            else:
-                break
-        p("| %s | %s | %s |" % (name, Y.TARGETS.get(name, "all at once"), best))
-    p("")
-    return "\n".join(L), gaps, th, sums
+        for lv, q in sorted(groups(rs, "level").items()):
+            n, v, i, e = count(q)
+            L.append("| %s, strength up to %d%% | %d | %d (%s) | %d (%s) | %d (%s) |" % (
+                name, 100 * lv, n, v, pct(v, n), i, pct(i, n), e, pct(e, n)))
+    one = [r for r in good if r["set"] == "correct, one factor"]
+    L += ["", "## Correct puzzle, one factor at a time", "",
+          "Cells: share of `valid` / number of false `invalid`. 100% = the design target in the second column.", "",
+          "| Factor | 100% means | " + " | ".join("%d%%" % (100 * c) for c in CURVE) + " | works up to |",
+          "|---|---|" + "---|" * (len(CURVE) + 1)]
+    for f, rs in groups(one, "key").items():
+        by, cells, last = groups(rs, "level"), [], 0
+        ok = True
+        for lv in CURVE:
+            n, v, i, e = count(by.get(lv, []))
+            cells.append("%.0f%% / %d" % (100.0 * v / n, i) if n else "-")
+            ok = ok and n and v >= 0.95 * n
+            last = lv if ok else last
+        L.append("| %s | %s | %s | %s |" % (f, Y.TARGETS[f], " | ".join(cells),
+                                         "%d%%%s" % (100 * last, " (end of the test)" if last == CURVE[-1] else "") if last else "below 25%"))
+    L += ["", "\"Works up to\" = the highest strength where at least 95% of the pictures, there and at every lower strength, are `valid`."]
+    seen = [r for r in rows if r["mirrored"] is not None]
+    L += ["", "Mirror flag: right in %d of %d pictures where cards were recognised." % (
+        sum(r["mirrored"] == r["mirror"] for r in seen), len(seen))]
+    return "\n".join(L)
+
+
+def curves_svg(rows):
+    """Small line charts, one per factor: share of valid (line) and of false invalid (dashed) against the strength."""
+    one = groups([r for r in rows if r["set"] == "correct, one factor"], "key")
+    W, H, cols = 250, 150, 4
+    n_rows = -(-len(one) // cols)
+    o = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" font-family="sans-serif" font-size="11">' % (W * cols, H * n_rows + 40),
+         '<rect width="100%" height="100%" fill="#ffffff"/>',
+         '<text x="10" y="20" font-size="14" fill="#222">Correct puzzle, SYNTHETIC pictures: share answered valid (solid) and '
+         'invalid (dashed) against the strength of one factor</text>']
+    for k, (f, rs) in enumerate(one.items()):
+        x0, y0 = (k % cols) * W + 40, (k // cols) * H + 62
+        w, h = W - 60, H - 60
+        by = groups(rs, "level")
+        px = lambda lv: x0 + w * lv / CURVE[-1]  # noqa: E731
+        py = lambda v: y0 + h * (1 - v)  # noqa: E731
+        o.append('<text x="%d" y="%d" fill="#222" font-weight="bold">%s</text>' % (x0, y0 - 8, f))
+        for v in (0, 0.5, 1):
+            o.append('<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" stroke="#ddd"/><text x="%d" y="%.1f" text-anchor="end" fill="#666">%d%%</text>'
+                     % (x0, x0 + w, py(v), py(v), x0 - 4, py(v) + 4, 100 * v))
+        for lv in (1, 2, 3):
+            o.append('<text x="%.1f" y="%d" text-anchor="middle" fill="#666">%d%%</text>' % (px(lv), y0 + h + 14, 100 * lv))
+        for which, style in ((1, 'stroke="#1f5fa8" stroke-width="2"'), (2, 'stroke="#b3401f" stroke-width="2" stroke-dasharray="4 3"')):
+            pts = [(lv, count(by[lv])) for lv in CURVE if lv in by]
+            o.append('<polyline fill="none" %s points="%s"/>' % (style, " ".join("%.1f,%.1f" % (px(lv), py(c[which] / c[0])) for lv, c in pts)))
+    return "\n".join(o + ["</svg>"])
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="SYNTHETIC tolerance report (step 5).")
-    ap.add_argument("--size", default="480x640", help="picture size WxH after perturbation (default 480x640)")
-    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
-    ap.add_argument("--no-doc", action="store_true")
+    ap = argparse.ArgumentParser(description="Measure the puzzle check on synthetic pictures.")
+    ap.add_argument("--quick", action="store_true", help="1/10 of the pictures, print only")
+    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 4) - 4))
+    ap.add_argument("--rows", default=None, help="also save the raw answers to this .json file")
     args = ap.parse_args(argv)
-    size = tuple(int(v) for v in args.size.lower().split("x"))
-    conds, res, secs = run(size, args.workers)
-    text, gaps, th, sums = report(conds, res, size, secs)
+    todo = jobs(0.1 if args.quick else 1.0)
+    t = time.time()
+    rows = []
+    with Pool(args.workers, _init) as pool:
+        for k, r in enumerate(pool.imap_unordered(_run, todo, chunksize=8), 1):
+            rows.append(r)
+            if k % 1000 == 0:
+                print("%d / %d pictures, %.0f s" % (k, len(todo), time.time() - t), flush=True)
+    rows.sort(key=lambda r: r["seed"])
+    if args.rows:
+        Path(args.rows).write_text(json.dumps(rows), encoding="utf-8")
+    text = summary(rows)
     print(text)
-    if not args.no_doc:
-        DOC.write_text(text + "\n", encoding="utf-8")
-        print("\nWrote %s" % DOC)
+    for r in [r for r in rows if not r["correct"] and r["result"] == "valid"][:20]:
+        print("FALSE VALID:", r)
+    if not args.quick:
+        cfg = PV.load_config()
+        th, label = PV.thresholds(cfg)
+        head = ["# Tolerances of the puzzle check (SYNTHETIC pictures, NOT VERIFIED on the real machine)", "",
+                "Written by `python vision\\tolerance_report.py`. %d computer-made pictures (vision/card_synth.py), one frame "
+                "each, no retries. Thresholds: %s: `%s`." % (len(rows), label, json.dumps({k: v for k, v in th.items() if not k.startswith("_")})),
+                "The thresholds were chosen on other random pictures (other seeds). Curves: "
+                "[tolerance_curves.svg](tolerance_curves.svg). Real photos: see the end of VISION_SUCCESS_CRITERIA.md.", ""]
+        (DOCS / "TOLERANCES.md").write_text("\n".join(head) + "\n" + text + "\n", encoding="utf-8", newline="\n")
+        (DOCS / "tolerance_curves.svg").write_text(curves_svg(rows), encoding="utf-8", newline="\n")
     return 0
 
 

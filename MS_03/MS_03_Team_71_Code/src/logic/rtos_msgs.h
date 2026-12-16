@@ -25,10 +25,26 @@ enum { WEB_ACK_FSM = 0, WEB_ACK_STALE_BOOT, WEB_ACK_DUPLICATE, WEB_ACK_BUSY,
 /* ---- qMotionCmd: Supervisor -> Motor (STOP also goes as a direct task notification) ---- */
 typedef enum { MCMD_NONE = 0, MCMD_MOVE_COLUMN, MCMD_HOME, MCMD_STOP, MCMD_CLEAR_FAULT,
                MCMD_REFERENCE, MCMD_ACK_ALIGN, MCMD_SENSOR_OBSERVE, MCMD_SET_SONAR_SIGN,
-               MCMD_MARK_COLUMN, MCMD_BENCH_ARM, MCMD_BENCH_A, MCMD_BENCH_B } mcmd_kind_t;
+               MCMD_MARK_COLUMN, MCMD_BENCH_ARM, MCMD_BENCH_A, MCMD_BENCH_B,
+               MCMD_AUTO_ARM, MCMD_AUTO_C1, MCMD_AUTO_C2, MCMD_AUTO_C3,
+                MCMD_AUTO_SEQUENCE, MCMD_AUTO_HOME_REF, MCMD_AUTO_HOME,
+                MCMD_AUTO_FULL_SEQUENCE, MCMD_AUTO_RETREAT,
+                MCMD_JOG_A, MCMD_JOG_B, MCMD_SUB_C1, MCMD_SUB_C2,
+                MCMD_SUB_C3, MCMD_SUB_SEQUENCE, MCMD_SUB_FULL,
+                MCMD_AUTO_CAL_APPROACH, MCMD_AUTO_CAL_CRUISE,
+                MCMD_AUTO_CAL_GUIDE, MCMD_AUTO_CAL_SAVE, MCMD_JOG_RELEASE,
+                MCMD_AUTO_MANUAL_HOME, MCMD_AUTO_MANUAL_C1,
+                MCMD_AUTO_MANUAL_C2, MCMD_AUTO_MANUAL_C3,
+                MCMD_AUTO_REVERSE_C2, MCMD_AUTO_LIMIT_SEEK,
+                MCMD_GAME_START, MCMD_GAME_DROP, MCMD_GAME_END } mcmd_kind_t;
 typedef struct { uint8_t kind; uint8_t column; } motion_cmd_t;
 #define MOTOR_NOTIFY_STOP_NOW  (1u << 0)   /* xTaskNotify(..., eSetBits) bypasses qMotionCmd */
+#define MOTOR_NOTIFY_JOG_RELEASE_NOW (1u << 1) /* release stops only jog; explicit STOP stays global */
+/* The game FSM entered FAULT: stops motion like STOP, but is not an operator STOP, so
+ * it must not cancel a GP18 automatic return that is waiting with the motor off. */
+#define MOTOR_NOTIFY_FSM_FAULT_STOP (1u << 2)
 #define ACT_NOTIFY_RESET_TEST_STOP (1u << 0) /* direct GP14 disarm; bypasses qRservoCmd */
+#define ACT_NOTIFY_AUTO_DROP_STOP (1u << 1) /* cancel auto subsystem GP15 cycle; no bench count */
 
 /* ---- qMotionEvt: Motor -> Supervisor ---- */
 typedef enum {
@@ -76,7 +92,8 @@ enum { SERVO_CMD_DROP_TEST = 100, SERVO_CMD_CAL_START, SERVO_CMD_STEP,
        SERVO_CMD_MARK_CLOSED, SERVO_CMD_MARK_OPEN, SERVO_CMD_CAL_FINISH, SERVO_CMD_CAL_ABORT,
        SERVO_CMD_RESET_OFF, SERVO_CMD_DEMO_ON = 108, SERVO_CMD_DEMO_OFF,
        SERVO_CMD_DEMO_SELECT, SERVO_CMD_DEMO_DROP, SERVO_CMD_DEMO_STATUS,
-       SERVO_CMD_RESET_TEST_START = 113, SERVO_CMD_RESET_TEST_STOP };
+       SERVO_CMD_RESET_TEST_START = 113, SERVO_CMD_RESET_TEST_STOP,
+       SERVO_CMD_AUTO_DROP, SERVO_CMD_AUTO_DROP_STOP, SERVO_CMD_GAME_DROP };
 typedef struct { uint8_t kind; uint16_t us; uint8_t gate; int16_t step; } rservo_cmd_t;
 
 /* ---- qCameraReq / qCameraResult ---- */
@@ -85,7 +102,7 @@ typedef struct { uint32_t request_id; uint32_t session_id; } cam_req_t;
 typedef struct { uint32_t request_id; uint32_t session_id; uint8_t result; char reason[40]; } cam_result_t;
 
 /* ---- qDiagCmd: Diagnostics (USB console) -> Supervisor ---- */
-typedef enum { DCMD_TONE_TEST = 1 } dcmd_kind_t;
+typedef enum { DCMD_TONE_TEST = 1, DCMD_TONE_WIN, DCMD_TONE_LOSE } dcmd_kind_t;
 typedef struct { uint8_t kind; } diag_cmd_t;
 
 /* ---- qStoreReq / qStoreResult: Diagnostics <-> MotorSafetyMotion (the only flash writer).
@@ -136,10 +153,16 @@ typedef struct { uint8_t src; uint8_t code; int16_t a; int32_t b; uint32_t t_ms;
 #define STATUS_RESET_TEST_ACTIVE (1u << 5) /* motor task hard-locks GP16 during GP14 bench cycle */
 #define STATUS_WIFI_RESET_OWNER (1u << 6) /* a Wi-Fi reset cycle aborts if its TCP session is lost */
 #define STATUS_WIFI_DASHBOARD (1u << 7) /* Wi-Fi TCP peer subscribed to dashboard telemetry */
+#define STATUS_DROP_ACTIVE    (1u << 8) /* GP15 gate moving/open/calibrating: motor PWM must stay zero */
 
 /* Complete newline-delimited Wi-Fi dashboard lines, handed off through static queues. */
 typedef struct { char s[192]; } wifi_cmd_line_t;
-typedef struct { char s[2048]; } wifi_tx_line_t;
+/* One complete Wi-Fi line. The full state JSON is ~4.0-4.3 KB (auto-rail + game + demo + reset): at 4096 it
+ * sometimes did not fit, every state line was then dropped on Wi-Fi only and the laptop timed the link out
+ * (no Wi-Fi telemetry for 6 s) while USB still printed it. Overflow is still dropped (never truncated)
+ * but counted: "wifi show" prints the longest line and the drops. */
+#define WIFI_TX_LINE_MAX 6144
+typedef struct { char s[WIFI_TX_LINE_MAX]; } wifi_tx_line_t;
 
 const char *fault_bit_name(uint32_t bit);   /* rtos_msgs.c */
 const char *mevt_name(uint8_t kind);

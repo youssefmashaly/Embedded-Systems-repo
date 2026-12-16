@@ -1,4 +1,4 @@
-/* hal_flash_store.c - two reserved record sectors at the end of flash (see hal.h).
+/* hal_flash_store.c - three reserved record sectors at the end of flash (see hal.h).
  * Uses flash_safe_execute (pico_flash). With PICO_FLASH_ASSUME_CORE1_SAFE=1 (set in CMake: core 1 is
  * never started in this firmware) it disables interrupts on core 0, runs erase+program from RAM-resident
  * SDK routines (XIP is off meanwhile) and restores interrupts. Nothing else in the system runs then. */

@@ -1,11 +1,9 @@
 """Phase 4: the backend runs the camera check on validation_requested.
 The camera is FAKED here (tests only): it either fails, returns a plain gray frame (no board),
-or returns OUR REAL board photos from vision/test_images/ (skipped until there are at least 5 correct and
-5 wrong REAL photos). The decision is vision/puzzle_validator.py (step 6)."""
+or returns a drawn (SYNTHETIC) board. The decision is vision/puzzle_validator.py (step 6)."""
 import json
 import time
 
-import cv2
 import numpy as np
 import pytest
 
@@ -15,8 +13,8 @@ from backend.sim_pico import SimPico
 from backend.state import MachineStore
 from tests.test_bridge import HELLO, REQ4, STATE, FakeTransport, run_bridge
 from vision import camera
+from vision import card_synth as Y
 from vision import puzzle_validator as PV
-from vision import segmentation as S
 
 
 def fake_camera(frame):
@@ -73,6 +71,9 @@ def test_simulated_game_with_camera_validator_never_wins_on_a_board_without_piec
     so the game must end in CAMERA_ERROR, never WIN."""
     gray = np.full((480, 640, 3), 120, np.uint8)
     v = CameraValidator(logs_dir=tmp_path, check=fake_camera(gray))
+    # Warm-up: the FIRST check in a process loads the vision modules (~0.4 s), longer than the simulator's
+    # 15 s timeout at speed 100 (0.15 s); without it the test fails when it runs alone (order-dependent).
+    assert v(0)["result"] == "error"
     store = MachineStore("sim")
     b = PicoBridge(store, lambda: SimPico(speed=100, loop=False, seed=13), validator=v)
     v.boot_id_source = lambda: store.boot_id
@@ -83,21 +84,8 @@ def test_simulated_game_with_camera_validator_never_wins_on_a_board_without_piec
     assert list(tmp_path.glob("*_req1.json"))
 
 
-# synthetic_* pictures are computer-made (vision/make_synthetic.py): NEVER treated as real photos here
-PHOTOS = sorted(p for p in (S.VISION_DIR / "test_images").glob("*.jpg") if not p.name.lower().startswith("synthetic_"))
-ENOUGH = (sum(p.stem.startswith("valid_") for p in PHOTOS) >= 5 and sum(p.stem.startswith("invalid_") for p in PHOTOS) >= 5)
-
-
-@pytest.mark.parametrize("photo", PHOTOS or [None], ids=[p.stem for p in PHOTOS] or ["no-photos"])
-def test_real_photo_through_backend(photo, tmp_path):
-    if photo is None:
-        pytest.skip("no real photos yet in vision/test_images/")
-    if not ENOUGH:
-        pytest.skip("fewer than 5 correct + 5 wrong REAL photos: thresholds NOT VERIFIED on real photos")
-    out = CameraValidator(logs_dir=tmp_path, check=fake_camera(cv2.imread(str(photo))))(1)
-    if photo.stem.startswith("valid_"):
-        assert out["result"] == "valid", out["reason"]
-    elif photo.stem.startswith("invalid_"):
-        assert out["result"] == "invalid", out["reason"]
-    elif photo.stem.startswith("error_"):
-        assert out["result"] == "error", out["reason"]
+@pytest.mark.parametrize("name,arr,want", [("correct", Y.CORRECT, "valid"), ("swapped", Y.swap(4, 8), "invalid")])
+def test_drawn_picture_through_backend(name, arr, want, tmp_path):
+    """SYNTHETIC picture -> the real validator -> the backend's answer + log (real photos: tests/test_real_photos.py)."""
+    out = CameraValidator(logs_dir=tmp_path, check=fake_camera(Y.render(Y.World(), arr)))(1)
+    assert out["result"] == want, out["reason"]

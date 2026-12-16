@@ -31,6 +31,7 @@ void task_sonar(void *arg)
     uint8_t prev_status = 0xFF;
     float accepted[3] = {0};
     uint8_t accepted_count = 0, accepted_next = 0;
+    uint64_t last_accepted_us = 0;
 
     TickType_t last = xTaskGetTickCount();
     for (;;) {
@@ -43,6 +44,7 @@ void task_sonar(void *arg)
         (void)ulTaskNotifyTake(pdTRUE, 0);                       /* drop any stale notification */
         if (!cap.line_high_before) {
             cap.trigger_ok = hal_echo_arm_and_trigger();
+            if (!cap.trigger_ok && hal_echo_line_high()) cap.line_high_before = true;
             if (cap.trigger_ok &&
                 ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(US_ECHO_WAIT_MS)) == 0)
                 hal_echo_disarm();                               /* timeout: stop accepting edges */
@@ -59,6 +61,10 @@ void task_sonar(void *arg)
         s.valid = (st == US_ST_OK);
         s.raw_cm = s.cm;
         if (s.valid) {
+            /* An isolated missed echo does not poison the median. After a stale
+             * gap, discard old-position echoes before admitting a new one. */
+            if (last_accepted_us && cap.now_us - last_accepted_us > (uint64_t)SONAR_STALE_MS * 1000u)
+                accepted_count = accepted_next = 0;
             accepted[accepted_next] = s.raw_cm;
             accepted_next = (uint8_t)((accepted_next + 1u) % 3u);
             if (accepted_count < 3) accepted_count++;
@@ -68,6 +74,7 @@ void task_sonar(void *arg)
                     if (sorted[b] < sorted[a]) { float t = sorted[a]; sorted[a] = sorted[b]; sorted[b] = t; }
             s.cm = accepted_count == 1 ? sorted[0] : accepted_count == 2 ?
                    0.5f * (sorted[0] + sorted[1]) : sorted[1];
+            last_accepted_us = cap.now_us;
         }
         s.sequence = ++seq;
         s.timestamp_us = cap.now_us;

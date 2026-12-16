@@ -57,6 +57,12 @@ static float configured_column_echo(uint8_t col)
     static const float echo[3] = { COLUMN1_SONAR_CM, COLUMN2_SONAR_CM, COLUMN3_SONAR_CM };
     return col >= 1 && col <= 3 ? echo[col - 1u] : NAN;
 }
+static float configured_tolerance(uint8_t col)
+{
+    return col == 1 ? MOTOR_SONAR_C1_TOLERANCE_CM :
+           col == 2 ? MOTOR_SONAR_C2_TOLERANCE_CM :
+           col == 3 ? MOTOR_SONAR_C3_TOLERANCE_CM : MOTOR_SONAR_HOME_TOLERANCE_CM;
+}
 
 static bool survey_matches_nominals(const motion_safety_t *m)
 {
@@ -102,7 +108,7 @@ static void start_move(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *
     }
     if (!fresh(m, in)) { refuse(m, o, MS_REFUSE_SONAR, col); return; }
     if (!in->gates_closed) { refuse(m, o, MS_REFUSE_GATES_OPEN, col); return; }
-    if (in->raw_right) { refuse(m, o, MS_REFUSE_INTO_LIMIT, col); return; }
+    if (in->raw_right || in->raw_left) { refuse(m, o, MS_REFUSE_INTO_LIMIT, col); return; }
     /* cal.x is relative to the captured HOME; columns are persisted ABSOLUTE echoes.
      * target-current == sign * (configured_echo-current_filtered_echo): no double HOME offset. */
     float target = col == 0 ? 0.0f : m->cal.sign * (configured_column_echo(col) - m->cal.home_raw);
@@ -110,6 +116,7 @@ static void start_move(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *
         refuse(m, o, MS_REFUSE_BAD_COLUMN, col); return;
     }
     m->target_x = target;
+    m->cal.tol = configured_tolerance(col);
     m->target_col = col;
     m->moving_home = col == 0;
     m->have_target = true;
@@ -154,7 +161,7 @@ static void home_capture(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t
     m->marks_mask = 0;
     m->cal.tol = MOTOR_SONAR_ALIGN_TOLERANCE_CM;
     m->cal.dir_right_level = MOTOR_DIR_LEVEL_RIGHT;
-    m->cal.x_grows_right = true;
+    m->cal.x_grows_right = false; /* installed MD10C: absolute echo grows toward physical LEFT */
     m->cal.rail_min_x = -MOTOR_TRAVEL_MARGIN_CM;
     m->cal.rail_max_x = MOTOR_SOFTWARE_MAX_CM + MOTOR_TRAVEL_MARGIN_CM;
     m->cal.valid = true;
@@ -237,12 +244,17 @@ void sonar_motion_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *
         }
     }
     if (in->raw_right && !m->prev_raw_right) m->right_raw_triggers++;
+    if (in->raw_left && !m->prev_raw_left) m->left_raw_triggers++;
     m->prev_raw_right = in->raw_right;
+    m->prev_raw_left = in->raw_left;
+    m->cond_left = in->raw_left;
     m->cond_right = in->raw_right;
     if (in->raw_right && m->st != MS_FAULT_LATCHED) {
         if (m->duty) { o->stop_cause = 'R'; emit(o, MEVT_LIMIT_HIT, m->target_col, 0, 0, m->x); }
         fault(m, o, now, FAULT_LIMIT_RIGHT); /* physical press and open NC wire are indistinguishable */
     }
+    if (in->raw_left && m->st != MS_FAULT_LATCHED)
+        fault(m, o, now, FAULT_LIMIT_LEFT); /* GP20 NC open wire is a fault, never an arrival */
     if (in->ext_faults && m->st != MS_FAULT_LATCHED) fault(m, o, now, in->ext_faults);
     if (m->st != MS_FAULT_LATCHED && m->cal.valid && m->x_valid &&
         (m->x < -MOTOR_TRAVEL_MARGIN_CM || m->x > MOTOR_SOFTWARE_MAX_CM + MOTOR_TRAVEL_MARGIN_CM))
@@ -307,6 +319,8 @@ void sonar_motion_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *
                     m->aligned_col = col; emit(o, MEVT_ALIGNED, col, 0, 0, m->x);
                 }
             }
+        } else if (fabsf(m->target_x - m->x) <= m->cal.tol + MOTOR_SONAR_HYSTERESIS_CM) {
+            /* Edge jitter preserves verification progress but never declares arrival. */
         } else if (m->corrections++ >= MOTION_MAX_CORRECTIONS) {
             fault(m, o, now, FAULT_NOT_ALIGNED);
         } else {
@@ -371,5 +385,5 @@ void sonar_motion_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *
     if (m->duty > MOTOR_MAX_DUTY_PCT) m->duty = MOTOR_MAX_DUTY_PCT;
     o->duty = m->duty;
     o->dir = m->duty ? m->dir : 0;
-    o->dir_level = m->duty ? (int8_t)(m->dir > 0 ? MOTOR_DIR_LEVEL_RIGHT : !MOTOR_DIR_LEVEL_RIGHT) : -1;
+    o->dir_level = m->duty ? (int8_t)(m->dir > 0 ? MOTOR_DIR_LEVEL_SONAR_INCREASE : !MOTOR_DIR_LEVEL_SONAR_INCREASE) : -1;
 }

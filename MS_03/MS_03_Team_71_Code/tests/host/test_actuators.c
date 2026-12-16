@@ -105,5 +105,38 @@ int main(int argc, char **argv)
     CHECK(tone_seq_update(&t, 6000 + TONE_CAMERA_MS + TONE_CAMERA_GAP_MS, &hz) && hz == TONE_CAMERA_HZ,
           "camera error second pulse");
     CHECK(TONE_WIN_F1_HZ != TONE_LOSE_F1_HZ && TONE_WIN_F2_HZ != TONE_LOSE_F2_HZ, "win and lose are distinct");
+    /* drop re-open kicks: OPEN except short back-offs toward CLOSED, never outside the range */
+    {
+        const uint16_t o = DROP_SERVO_OPEN_US, c = DROP_SERVO_CLOSED_US;
+        unsigned backs = 0; bool prev_back = false, in_range = true;
+        for (uint32_t t = 0; t < DROP_HOLD_MS; t += 10) {
+            uint16_t p = act_drop_kick_pulse_us(o, c, t);
+            bool back = p != o;
+            if (back && !prev_back) backs++;
+            prev_back = back;
+            if (p < (o < c ? o : c) || p > (o < c ? c : o)) in_range = false;
+        }
+        CHECK(backs == DROP_KICK_COUNT, "drop hold repeats OPEN with DROP_KICK_COUNT kicks");
+        CHECK(in_range, "kick pulses stay inside the verified CLOSED..OPEN range");
+        CHECK(act_drop_kick_pulse_us(o, c, 0) == o, "hold starts OPEN");
+        CHECK(act_drop_kick_pulse_us(o, c, DROP_KICK_FIRST_MS) == (uint16_t)(o + DROP_KICK_BACK_US),
+              "kick backs off toward CLOSED (higher pulse)");
+        CHECK(act_drop_kick_pulse_us(o, c, DROP_KICK_FIRST_MS + DROP_KICK_BACK_MS) == o, "then OPEN again");
+        CHECK(act_drop_kick_pulse_us(o, c, DROP_HOLD_MS - 1000u) == o, "gate ends the hold OPEN");
+        CHECK(act_drop_kick_pulse_us(2000, 1000, DROP_KICK_FIRST_MS) == 2000 - DROP_KICK_BACK_US,
+              "mirrored servo backs off the other way");
+        CHECK(act_drop_kick_pulse_us(1000, 1100, DROP_KICK_FIRST_MS) == 1050, "short span: back-off half the span");
+        unsigned pushes = 0; bool prev = false, toward_open = false;
+        for (uint32_t t = 0; t < 5000; t += 10) {
+            uint16_t p = act_drop_close_push_us(o, c, t);
+            if (p != c && !prev) pushes++;
+            prev = p != c;
+            if (p != c && p != c + DROP_CLOSE_PUSH_US) toward_open = true;
+        }
+        CHECK(pushes == DROP_CLOSE_PUSHES && !toward_open, "close pushes go only past CLOSED, away from OPEN");
+        CHECK(act_drop_close_push_us(o, c, 0) == c && act_drop_close_push_us(o, c, 5000) == c, "then CLOSED");
+        CHECK(act_drop_close_push_us(2000, 1000, DROP_CLOSE_PUSH_FIRST_MS) == 1000 - DROP_CLOSE_PUSH_US,
+              "mirrored servo pushes the other way");
+    }
     TT_END("test_actuators");
 }

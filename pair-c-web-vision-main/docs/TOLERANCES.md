@@ -1,90 +1,62 @@
-# Vision tolerances - SYNTHETIC (not evidence for the real machine)
+# Tolerances of the puzzle check (SYNTHETIC pictures, NOT VERIFIED on the real machine)
 
-Made by `python vision\tolerance_report.py` on 2026-12-12. Pictures: re-drawn from `vision/reference/machine_correct_01.jpg`, the SAME photo the reference tiles were cut from, perturbed in software and resized to 480x640 (laptop-camera-like). 1095 pictures in 307 s.
-**SYNTHETIC: this shows what the code tolerates on computer-made pictures. It is NOT proof on the real machine,** and the candidate thresholds below are NOT written to vision_config.json (step 6 takes thresholds only from real photos).
+Written by `python vision\tolerance_report.py`. 16972 computer-made pictures (vision/card_synth.py), one frame each, no retries. Thresholds: provisional_cards (NOT VERIFIED on real photos): `{"verified": false, "pass_min": 0.48, "pass_by_cell": {"5": 0.58}, "margin_min": 0.1, "visible_min": 0.3, "other_min": 0.55, "absent_max": 0.25, "absent_visible_min": 0.75, "absent_dark_max": 190, "min_identified": 3, "fit_min": 1.5, "min_brightness": 40, "frames": 3, "min_good_frames": 2, "max_retries": 3, "time_budget_s": 8.0, "absent_unsure_max": 2, "absent_clipped_max": 0.12}`.
+The thresholds were chosen on other random pictures (other seeds). Curves: [tolerance_curves.svg](tolerance_curves.svg). Real photos: see the end of VISION_SUCCESS_CRITERIA.md.
 
-Scores (vision/matching.py): `hist` colour histogram 0..1, `layout` 12x20 Lab grid correlation -1..1, `margin` = own combined - best other tile. Correct = lowest of the 9 slices of the correct picture. Wrong = highest of the wrong slices (vs the tile of their position) over the 14 wrong pictures (7 swaps, 3 x 180 deg, 2 x 90 deg, 2 blank cards).
+## Wrong puzzles (a `valid` here would be the worst failure)
 
-Design targets at 100%: tilt_deg 8.0, shift_x_frac 0.15, stack_y_frac 0.12, cut_frac 0.1, scale 0.1, perspective_frac 0.03, brightness 40.0, contrast 0.25, gamma 1.4, blur_frac 0.02, noise 8.0, glare_area 0.1.
-
-## 1. Gap per level (all conditions of the level pooled)
-
-| level | correct: min hist | min layout | min margin | wrong: max hist | max layout | max margin | wrong slices inside the correct box | gap? | layout alone? | correct picture errors |
-|---|---|---|---|---|---|---|---|---|---|---|
-| none | 0.93 | +0.88 | +0.37 | 0.96 | +0.42 | +0.25 | 0 / 21 | YES | yes | 0 / 1 |
-| 50% | 0.74 | +0.53 | +0.19 | 0.98 | +0.43 | +0.26 | 0 / 504 | YES | yes | 0 / 24 |
-| 100% | 0.65 | +0.22 | +0.01 | 0.98 | +0.44 | +0.26 | 186 / 504 | NO | no | 0 / 24 |
-| 150% | 0.58 | +0.08 | -0.11 | 0.98 | +0.43 | +0.26 | 375 / 460 | NO | no | 2 / 24 |
-
-## 2. Trade-off: layout threshold vs pictures accepted (hist >= 0.66, margin >= +0.00)
-
-Each cell: correct pictures accepted / pictures, then WRONG pictures accepted / wrong pictures. Prefer a threshold with 0 wrong accepted everywhere; a correct picture that is not accepted costs a retry (and ends as error after 3 retries), a wrong one accepted would be a false win.
-
-| layout >= | none | 50% | 100% | 150% |
+| Set | Pictures | false valid | invalid (right) | error |
 |---|---|---|---|---|
-| +0.20 | 1/1, wrong 4/14 | 24/24, wrong 93/336 | 23/24, wrong 87/336 | 20/24, wrong 70/336 |
-| +0.25 | 1/1, wrong 4/14 | 24/24, wrong 78/336 | 23/24, wrong 76/336 | 20/24, wrong 52/336 |
-| +0.30 | 1/1, wrong 1/14 | 24/24, wrong 24/336 | 23/24, wrong 23/336 | 19/24, wrong 22/336 |
-| +0.35 | 1/1, wrong 1/14 | 24/24, wrong 24/336 | 22/24, wrong 19/336 | 19/24, wrong 15/336 |
-| +0.40 | 1/1, wrong 1/14 | 24/24, wrong 8/336 | 22/24, wrong 8/336 | 19/24, wrong 6/336 |
-| +0.45 | 1/1, wrong 0/14 | 24/24, wrong 0/336 | 22/24, wrong 0/336 | 18/24, wrong 0/336 |
-| +0.50 | 1/1, wrong 0/14 | 24/24, wrong 0/336 | 22/24, wrong 0/336 | 17/24, wrong 0/336 |
-| +0.55 | 1/1, wrong 0/14 | 23/24, wrong 0/336 | 22/24, wrong 0/336 | 17/24, wrong 0/336 |
-| +0.60 | 1/1, wrong 0/14 | 23/24, wrong 0/336 | 22/24, wrong 0/336 | 17/24, wrong 0/336 |
-| +0.65 | 1/1, wrong 0/14 | 23/24, wrong 0/336 | 20/24, wrong 0/336 | 17/24, wrong 0/336 |
-| +0.70 | 1/1, wrong 0/14 | 21/24, wrong 0/336 | 20/24, wrong 0/336 | 15/24, wrong 0/336 |
-| +0.75 | 1/1, wrong 0/14 | 20/24, wrong 0/336 | 20/24, wrong 0/336 | 15/24, wrong 0/336 |
-| +0.80 | 1/1, wrong 0/14 | 20/24, wrong 0/336 | 20/24, wrong 0/336 | 13/24, wrong 0/336 |
+| one cell: every card x 4 turns | 1890 | **0** | 1690 (89.4%) | 200 (10.6%) |
+| two cards swapped (all 36) | 720 | **0** | 705 (97.9%) | 15 (2.1%) |
+| columns in another order | 320 | **0** | 280 (87.5%) | 40 (12.5%) |
+| built in mirror order (columns 3 2 1) | 80 | **0** | 71 (88.8%) | 9 (11.2%) |
+| one card missing | 288 | **0** | 226 (78.5%) | 62 (21.5%) |
+| one column empty | 240 | **0** | 177 (73.8%) | 63 (26.2%) |
+| two columns empty | 240 | **0** | 136 (56.7%) | 104 (43.3%) |
+| empty board | 200 | **0** | 0 (0.0%) | 200 (100.0%) |
+| random order | 1200 | **0** | 1120 (93.3%) | 80 (6.7%) |
+| random order, some cards turned | 1200 | **0** | 1006 (83.8%) | 194 (16.2%) |
+| one foreign card | 1500 | **0** | 846 (56.4%) | 654 (43.6%) |
+| **all wrong puzzles** | 7878 | **0** | 6257 (79.4%) | 1621 (20.6%) |
 
-**Candidate SYNTHETIC thresholds (NOT verified, NOT in vision_config.json):** hist >= 0.66 AND layout >= +0.50 AND margin >= +0.00 (layout = lowest value with 0 wrong accepted at every level + 0.05 safety).
+## Correct puzzle
 
-## 3. Per perturbation: correct picture verdict and wrong pictures accepted (candidate thresholds above)
+| Set | Pictures | valid (right) | false invalid | error |
+|---|---|---|---|---|
+| one cell: every card x 4 turns, strength up to 0% | 18 | 18 (100.0%) | 0 (0.0%) | 0 (0.0%) |
+| one cell: every card x 4 turns, strength up to 50% | 18 | 10 (55.6%) | 0 (0.0%) | 8 (44.4%) |
+| one cell: every card x 4 turns, strength up to 100% | 18 | 3 (16.7%) | 0 (0.0%) | 15 (83.3%) |
+| correct, all factors together, strength up to 25% | 1000 | 911 (91.1%) | 0 (0.0%) | 89 (8.9%) |
+| correct, all factors together, strength up to 50% | 1000 | 642 (64.2%) | 0 (0.0%) | 358 (35.8%) |
+| correct, all factors together, strength up to 75% | 1000 | 382 (38.2%) | 1 (0.1%) | 617 (61.7%) |
+| correct, all factors together, strength up to 100% | 1000 | 215 (21.5%) | 2 (0.2%) | 783 (78.3%) |
 
-| perturbation | 50% | 100% | 150% |
-|---|---|---|---|
-| none | VALID, wrong accepted 0/14 (min layout +0.88) | | |
-| tilt_deg + | VALID (min hist 0.92 layout +0.85), wrong accepted 0/14 | VALID (min hist 0.93 layout +0.91), wrong accepted 0/14 | VALID (min hist 0.91 layout +0.69), wrong accepted 0/14 |
-| tilt_deg - | VALID (min hist 0.93 layout +0.86), wrong accepted 0/14 | VALID (min hist 0.92 layout +0.87), wrong accepted 0/14 | VALID (min hist 0.92 layout +0.79), wrong accepted 0/14 |
-| shift_x_frac + | VALID (min hist 0.94 layout +0.86), wrong accepted 0/14 | VALID (min hist 0.92 layout +0.86), wrong accepted 0/14 | VALID (min hist 0.92 layout +0.87), wrong accepted 0/14 |
-| shift_x_frac - | VALID (min hist 0.94 layout +0.90), wrong accepted 0/14 | VALID (min hist 0.91 layout +0.94), wrong accepted 0/14 | VALID (min hist 0.91 layout +0.91), wrong accepted 0/14 |
-| stack_y_frac + | VALID (min hist 0.93 layout +0.91), wrong accepted 0/14 | VALID (min hist 0.90 layout +0.89), wrong accepted 0/14 | VALID (min hist 0.92 layout +0.88), wrong accepted 0/14 |
-| stack_y_frac - | VALID (min hist 0.93 layout +0.89), wrong accepted 0/14 | VALID (min hist 0.93 layout +0.88), wrong accepted 0/14 | VALID (min hist 0.92 layout +0.86), wrong accepted 0/14 |
-| cut_frac + | VALID (min hist 0.88 layout +0.87), wrong accepted 0/14 | VALID (min hist 0.91 layout +0.80), wrong accepted 0/14 | VALID (min hist 0.91 layout +0.65), wrong accepted 0/14 |
-| cut_frac - | VALID (min hist 0.93 layout +0.91), wrong accepted 0/14 | VALID (min hist 0.92 layout +0.91), wrong accepted 0/14 | VALID (min hist 0.93 layout +0.91), wrong accepted 0/14 |
-| scale + | VALID (min hist 0.87 layout +0.88), wrong accepted 0/14 | VALID (min hist 0.93 layout +0.82), wrong accepted 0/14 | VALID (min hist 0.90 layout +0.85), wrong accepted 0/14 |
-| scale - | VALID (min hist 0.92 layout +0.87), wrong accepted 0/14 | VALID (min hist 0.88 layout +0.88), wrong accepted 0/14 | ERROR (pieces missing: column 2 holds about 2.5 pieces, expected 3), wrong accepted 0/14, 14 wrong -> error |
-| perspective_frac + | VALID (min hist 0.93 layout +0.89), wrong accepted 0/14 | VALID (min hist 0.92 layout +0.87), wrong accepted 0/14 | VALID (min hist 0.91 layout +0.84), wrong accepted 0/14 |
-| perspective_frac - | VALID (min hist 0.90 layout +0.87), wrong accepted 0/14 | VALID (min hist 0.94 layout +0.85), wrong accepted 0/14 | VALID (min hist 0.90 layout +0.86), wrong accepted 0/14 |
-| brightness + | VALID (min hist 0.93 layout +0.88), wrong accepted 0/14 | VALID (min hist 0.83 layout +0.87), wrong accepted 0/14 | VALID (min hist 0.85 layout +0.85), wrong accepted 0/14 |
-| brightness - | VALID (min hist 0.90 layout +0.89), wrong accepted 0/14 | VALID (min hist 0.89 layout +0.87), wrong accepted 0/14 | VALID (min hist 0.83 layout +0.87), wrong accepted 0/14 |
-| contrast + | VALID (min hist 0.83 layout +0.88), wrong accepted 0/14 | VALID (min hist 0.71 layout +0.89), wrong accepted 0/14 | not valid (min hist 0.61 layout +0.88), wrong accepted 0/14 |
-| contrast - | VALID (min hist 0.83 layout +0.90), wrong accepted 0/14 | VALID (min hist 0.76 layout +0.90), wrong accepted 0/14 | VALID (min hist 0.71 layout +0.87), wrong accepted 0/14 |
-| gamma + | VALID (min hist 0.87 layout +0.89), wrong accepted 0/14 | VALID (min hist 0.83 layout +0.82), wrong accepted 0/14 | VALID (min hist 0.73 layout +0.84), wrong accepted 0/14, 2 wrong -> error |
-| gamma - | VALID (min hist 0.82 layout +0.82), wrong accepted 0/14 | VALID (min hist 0.87 layout +0.88), wrong accepted 0/14 | VALID (min hist 0.75 layout +0.88), wrong accepted 0/14 |
-| blur_frac | VALID (min hist 0.94 layout +0.88), wrong accepted 0/14 | VALID (min hist 0.91 layout +0.86), wrong accepted 0/14 | VALID (min hist 0.88 layout +0.76), wrong accepted 0/14 |
-| noise | VALID (min hist 0.87 layout +0.84), wrong accepted 0/14 | VALID (min hist 0.81 layout +0.83), wrong accepted 0/14 | not valid (min hist 0.67 layout +0.48), wrong accepted 0/14 |
-| glare_area | VALID (min hist 0.92 layout +0.71), wrong accepted 0/14 | VALID (min hist 0.86 layout +0.61), wrong accepted 0/14 | not valid (min hist 0.79 layout +0.43), wrong accepted 0/14 |
-| combined mix 1 | VALID (min hist 0.74 layout +0.69), wrong accepted 0/14 | VALID (min hist 0.78 layout +0.64), wrong accepted 0/14 | not valid (min hist 0.78 layout +0.29), wrong accepted 0/14 |
-| combined mix 2 | VALID (min hist 0.86 layout +0.53), wrong accepted 0/14 | not valid (min hist 0.65 layout +0.22), wrong accepted 0/14 | not valid (min hist 0.58 layout +0.08), wrong accepted 0/14 |
-| combined mix 3 | VALID (min hist 0.77 layout +0.70), wrong accepted 0/14 | not valid (min hist 0.81 layout +0.34), wrong accepted 0/14 | ERROR (pieces look +51% wider than calibrated (0.377 vs 0.249 of th), wrong accepted 0/14, 14 wrong -> error |
+## Correct puzzle, one factor at a time
 
-## 4. Achievable range with the candidate thresholds (SYNTHETIC)
+Cells: share of `valid` / number of false `invalid`. 100% = the design target in the second column.
 
-Highest tested level at which the correct picture is still VALID in every direction / mix, and no wrong picture is accepted. Below 50%% = not valid even at half the design target.
+| Factor | 100% means | 25% | 50% | 75% | 100% | 150% | 200% | 300% | works up to |
+|---|---|---|---|---|---|---|---|---|---|
+| haze | 0.6 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 8% / 0 | 0% / 0 | 0% / 0 | 100% |
+| veil | 0.25 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 98% / 0 | 2% / 0 | 200% |
+| windows | 0.35 | 72% / 1 | 48% / 0 | 22% / 0 | 20% / 0 | 10% / 0 | 5% / 0 | 0% / 0 | below 25% |
+| streaks | 0.6 | 100% / 0 | 100% / 0 | 98% / 0 | 95% / 0 | 70% / 3 | 55% / 1 | 40% / 0 | 100% |
+| spots | 3 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 300% (end of the test) |
+| tint | 0.18 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 300% (end of the test) |
+| brightness | 40.0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 12% / 0 | 200% |
+| contrast | 0.3 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 98% / 0 | 300% (end of the test) |
+| gamma | 1.4 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 300% (end of the test) |
+| blur | 3.0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 30% / 0 | 0% / 0 | 150% |
+| noise | 8.0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 300% (end of the test) |
+| shift_x | 230.0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 55% / 0 | 200% |
+| shift_y | 130.0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 50% / 0 | 0% / 0 | 0% / 0 | 100% |
+| roll | 4.0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 300% (end of the test) |
+| scale | 0.1 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 58% / 3 | 200% |
+| perspective | 0.04 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 62% / 6 | 200% |
+| card_tilt | 8.0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 100% / 0 | 0% / 0 | 200% |
+| card_shift | 0.12 | 100% / 0 | 100% / 0 | 100% / 0 | 98% / 1 | 62% / 12 | 30% / 23 | 0% / 37 | 100% |
 
-| perturbation | 100% target | highest level still VALID with 0 wrong accepted |
-|---|---|---|
-| tilt_deg | 8.0 | 150% |
-| shift_x_frac | 0.15 | 150% |
-| stack_y_frac | 0.12 | 150% |
-| cut_frac | 0.1 | 150% |
-| scale | 0.1 | 100% |
-| perspective_frac | 0.03 | 150% |
-| brightness | 40.0 | 150% |
-| contrast | 0.25 | 100% |
-| gamma | 1.4 | 150% |
-| blur_frac | 0.02 | 150% |
-| noise | 8.0 | 100% |
-| glare_area | 0.1 | 100% |
-| combined | all at once | 50% |
+"Works up to" = the highest strength where at least 95% of the pictures, there and at every lower strength, are `valid`.
 
+Mirror flag: right in 16253 of 16253 pictures where cards were recognised.

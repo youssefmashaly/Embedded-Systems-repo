@@ -49,6 +49,12 @@ uint16_t act_logic_reset_closed_us(const act_logic_t *a);
 uint16_t act_logic_reset_open_us(const act_logic_t *a);
 uint16_t act_logic_drop_closed_us(const act_logic_t *a);
 uint16_t act_logic_drop_open_us(const act_logic_t *a);
+/* Drop pulse to output `hold_ms` into the open hold: OPEN, or a short back-off toward CLOSED
+ * during each re-open kick (DROP_KICK_* in tuning.h). Always between open_us and closed_us. */
+uint16_t act_drop_kick_pulse_us(uint16_t open_us, uint16_t closed_us, uint32_t hold_ms);
+/* Drop pulse `since_close_ms` after a CLOSE command: CLOSED, or CLOSED pushed DROP_CLOSE_PUSH_US
+ * further away from OPEN during each close push (DROP_CLOSE_PUSH_* in tuning.h). */
+uint16_t act_drop_close_push_us(uint16_t open_us, uint16_t closed_us, uint32_t since_close_ms);
 bool act_logic_calibrate_gate(act_logic_t *a, act_gate_t gate, uint16_t closed_us, uint16_t open_us);
 bool act_logic_gate_calibrated(const act_logic_t *a, act_gate_t gate);
 const char *act_op_name(act_op_t op);

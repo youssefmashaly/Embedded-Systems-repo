@@ -1,0 +1,136 @@
+{
+  "_note": "SYNTHETIC pictures made by vision/make_synthetic.py from machine_correct_01.jpg on 2026-12-12. NOT real photos; the reference tiles come from the same photo, so they are NOT evidence for the real machine.",
+  "images": [
+    {
+      "file": "synthetic_valid_recomposed.jpg",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle re-drawn (pieces lifted and put back)"
+    },
+    {
+      "file": "synthetic_invalid_swap-in-column_2-5.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        2,
+        5
+      ],
+      "how": "cells 2 and 5 swapped (same column)"
+    },
+    {
+      "file": "synthetic_invalid_swap-in-column_1-4.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        1,
+        4
+      ],
+      "how": "cells 1 and 4 swapped (same column)"
+    },
+    {
+      "file": "synthetic_invalid_swap-in-column_6-9.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        6,
+        9
+      ],
+      "how": "cells 6 and 9 swapped (same column)"
+    },
+    {
+      "file": "synthetic_invalid_swap-in-column_5-8.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        5,
+        8
+      ],
+      "how": "cells 5 and 8 swapped (same column)"
+    },
+    {
+      "file": "synthetic_invalid_swap-between-columns_2-4.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        2,
+        4
+      ],
+      "how": "cells 2 and 4 swapped (different columns; the most similar pair in step 4)"
+    },
+    {
+      "file": "synthetic_invalid_swap-between-columns_1-9.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        1,
+        9
+      ],
+      "how": "cells 1 and 9 swapped (different columns)"
+    },
+    {
+      "file": "synthetic_invalid_swap-between-columns_4-6.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        4,
+        6
+      ],
+      "how": "cells 4 and 6 swapped (different columns)"
+    },
+    {
+      "file": "synthetic_invalid_rot180_5.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        5
+      ],
+      "how": "cell 5 turned 180 degrees"
+    },
+    {
+      "file": "synthetic_invalid_rot180_9.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        9
+      ],
+      "how": "cell 9 turned 180 degrees"
+    },
+    {
+      "file": "synthetic_invalid_rot180_4.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        4
+      ],
+      "how": "cell 4 turned 180 degrees"
+    },
+    {
+      "file": "synthetic_invalid_rot90_1.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        1
+      ],
+      "how": "cell 1 turned 90 degrees, squeezed into its slot"
+    },
+    {
+      "file": "synthetic_invalid_rot90_5.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        5
+      ],
+      "how": "cell 5 turned 90 degrees, squeezed into its slot"
+    },
+    {
+      "file": "synthetic_invalid_blank_7.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        7
+      ],
+      "how": "cell 7 replaced by a blank grey card"
+    },
+    {
+      "file": "synthetic_invalid_blank_5.jpg",
+      "expected": "invalid",
+      "wrong_cells": [
+        5
+      ],
+      "how": "cell 5 replaced by a blank grey card"
+    },
+    {
+      "file": "synthetic_error_black-frame.jpg",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "all-black frame (camera covered / no picture)"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+# MD10C attached-carriage direction commissioning
+
+This mode is separate from AUTO RAIL and the game FSM. It does not certify full rail travel. GP17 level 0 is **A** and level 1 is **B**; observe carriage displacement and sonar change before assigning physical directions. GP20 is absent in the single-far-limit build.
+
+## Before applying 12 V
+
+1. Use the physical 12 V cutoff. With 12 V **OFF**, place the carriage manually near C2, where filtered sonar reads 7–12 cm. Inspect clearance on both sides, belt, gate, wiring, and GP18 LOW. Keep hands clear of the belt and retain immediate access to the cutoff.
+2. Start the LIVE USB website and confirm the real Pico status, valid fresh sonar, no fault, motor PWM 0, and DROP/RESET inactive. Exit the manual sonar demo if active. Check the cutoff physically; the checkbox cannot measure it.
+3. On the dashboard MOTOR DIRECTION TEST section, select 20% and check the operator confirmation. Switch 12 V ON only after the path is clear.
+4. Hold A briefly and release. Observe actual carriage displacement and record starting/ending filtered sonar. PWM ramps upward while held; release sends `jog release`, stopping the jog without cancelling a guided rail calibration capture. The separate STOP MOTOR button sends the global `jog stop`. Repeat with B only after PWM returns to zero. Increase in 5% steps, up to 40%, only if the previous attempt produced no movement and the driver and supply remain healthy. Never infer physical motion from a `sent` web response or commanded PWM alone.
+5. For each direction, record GP17 level, actual direction, signed sonar change, effective duty, and coast distance after release. Cut 12 V immediately on collision, buzz, unexpected direction, or failure to stop. The web STOP is an additional command, not a physical cutoff.
+
+The Pico accepts a start only with fresh valid sonar in 7–12 cm, GP18 LOW, motor stopped, gates idle, no latched fault, and live control link. It limits travel to 6–13.5 cm and 2.0 cm change per hold, stops after 4 seconds or 2.5 seconds without measured progress, and stops on sustained wrong-way sonar change, stale echo, fault, GP18 HIGH, or lost link. A single 0.3 cm opposite fluctuation no longer latches a fault; three consecutive fresh filtered echoes at least 0.60 cm opposite the commanded direction are required. The hold renews approximately every 80 ms; without renewal firmware stops within 400 ms. Each new hold requires a release and new operator action. There is no HOME-end switch or independent automatic cutoff. Keep the carriage in the central window for this supervised test.
+
+Do not use manual jogging to mark automatic direction, coast, targets, or HOME-end protection verified. The limited supervised LEFT-only C1/C2 trial remains separate from the full bidirectional route. Full bidirectional automatic travel requires independent HOME-side motor cutoff/limit, tested direction and stopping behavior, stable sonar near HOME/C1, and the existing commissioning checks.

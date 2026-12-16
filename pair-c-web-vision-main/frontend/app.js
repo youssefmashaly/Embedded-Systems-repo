@@ -8,8 +8,25 @@
   to show) and the light/dark theme (localStorage). Neither is machine data.
 */
 
-const VIEWS = ["view-loading", "view-noconfig", "view-login", "view-welcome", "view-dashboard"];
+const VIEWS = ["view-loading", "view-noconfig", "view-login", "view-welcome", "view-dashboard", "view-play"];
 const RECONNECT_MS = 1000;
+// GP14 energized blocks the rail, except when it only holds the verified CLOSED pulse after a
+// reset cycle (firmware reset_test.holding_closed; the Pico enforces the same rule).
+function resetBlocksRail(st) {
+  const r = st?.reset_test;
+  return r?.pwm_active === true && r?.holding_closed !== true;
+}
+
+// Request ids. crypto.randomUUID exists only in a "secure context" (https or localhost): on a phone
+// opening the page by the laptop LAN IP over plain http it is undefined, the call threw and admin buttons silently did
+// nothing. getRandomValues works everywhere, so fall back to a v4 UUID built from it.
+function adminRequestId() {
+  if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+}
 const WS_CLOSE_NOT_LOGGED_IN = 4401;      // same number as in backend/app.py
 const STARTED_KEY = "pairc_started";
 const THEME_KEY = "pairc_theme";
@@ -22,6 +39,7 @@ let ws = null;
 let wsOpen = false;
 let reconnectTimer = null;
 let dashboardOpen = false;
+let playOpen = false;       // PLAY tab (play.js) is showing; it also needs the live WebSocket
 let prevCounts = null;      // to animate a slot only when a piece is newly counted
 let prevBoardMode = null;   // reset animation baseline when switching game/bench counters
 let board = null;           // DOM references of the picture board (built once)
@@ -31,6 +49,7 @@ let localControlResult = null;
 let hardwarePending = false;
 let localHardwareResult = null;
 let lastBootId = null;
+let lastTimedTerminalKey = null;
 
 // What each Pico phase looks like. step = position in the game stepper (-1 = none).
 // Text for the phase itself comes from the backend (snap.phase_text); these are only icon / colour / hint.
@@ -66,6 +85,9 @@ function setIcon(useId, name) { $(useId).setAttribute("href", "#i-" + name); }
 function yesNo(v) { return v === true ? "yes" : v === false ? "no" : null; }
 
 function cm(v) { return typeof v === "number" ? v.toFixed(1) + " cm" : "--"; }   // null -> "--"
+function cm2(v) { return typeof v === "number" && Number.isFinite(v) ? v.toFixed(2) + " cm" : "--"; }
+function deltaCm(v) { return typeof v === "number" && Number.isFinite(v) ?
+  (v >= 0 ? "+" : "") + v.toFixed(2) + " cm" : "--"; }
 function picoFault(st) {
   const m = st?.motion || {};
   return st?.phase === "FAULT" || m.fault === true ||
@@ -82,7 +104,9 @@ function setChip(el, tone) {
 
 function showView(name) {
   for (const v of VIEWS) $(v).hidden = (v !== name);
-  $("logout").hidden = !(name === "view-welcome" || name === "view-dashboard");
+  const inApp = name === "view-welcome" || name === "view-dashboard" || name === "view-play";
+  $("logout").hidden = !inApp;
+  $("tabs").hidden = !inApp;
   $("view-loading").setAttribute("aria-busy", name === "view-loading" ? "true" : "false");
 }
 
@@ -128,7 +152,7 @@ async function boot() {
   renderBadge();
   if (!auth.configured) { showView("view-noconfig"); return; }
   if (!auth.logged_in) { showView("view-login"); $("code").focus(); return; }
-  if (getStarted()) openDashboard(); else { showView("view-welcome"); $("start").focus(); }
+  enterApp();   // play.js: tabs (PLAY = game, ADMIN = this dashboard)
 }
 
 // ------------------------------------------------------------------ access code
@@ -168,7 +192,7 @@ $("login-form").addEventListener("submit", async (ev) => {
   }
   setLoginBusy(false);
   $("code").value = "";
-  if (r.status === 200) { $("login-msg").textContent = ""; showView("view-welcome"); $("start").focus(); }
+  if (r.status === 200) { $("login-msg").textContent = ""; enterApp(); }
   else if (r.status === 503) { showView("view-noconfig"); }
   else { loginError("Wrong access code."); $("code").focus(); }
 });
@@ -225,6 +249,7 @@ function openDashboard() {
 
 function closeDashboard() {
   dashboardOpen = false;
+  playOpen = false;
   clearTimeout(reconnectTimer);
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
   wsOpen = false;
@@ -236,7 +261,7 @@ function closeDashboard() {
 }
 
 function connectWs() {
-  if (ws || !dashboardOpen) return;
+  if (ws || !(dashboardOpen || playOpen)) return;
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(proto + "://" + location.host + "/ws");
   ws.onopen = () => { wsOpen = true; render(); };
@@ -261,7 +286,7 @@ function connectWs() {
       return;
     }
     render();
-    if (dashboardOpen) reconnectTimer = setTimeout(connectWs, RECONNECT_MS);
+    if (dashboardOpen || playOpen) reconnectTimer = setTimeout(connectWs, RECONNECT_MS);
   };
 }
 
@@ -269,6 +294,7 @@ function connectWs() {
 function render() {
   renderBadge();
   if (dashboardOpen) renderDashboard();
+  if (playOpen) renderPlay();
 }
 
 function renderBadge() {
@@ -277,7 +303,7 @@ function renderBadge() {
   if (source === "pico") { text = "LIVE · real Pico · " + (snap?.transport === "wifi" ? "WI-FI" : "USB"); cls = "badge-live"; }
   else if (source === "sim") { text = "SIMULATED · no Pico"; cls = "badge-sim"; }
   else { text = "SOURCE UNKNOWN"; cls = "badge-unknown"; }
-  if (dashboardOpen && !isLive()) { text += " · DISCONNECTED"; cls += " badge-down"; }
+  if ((dashboardOpen || playOpen) && !isLive()) { text += " · DISCONNECTED"; cls += " badge-down"; }
   $("badge-text").textContent = text;
   b.className = "badge " + cls;
 }
@@ -309,6 +335,7 @@ function renderDashboard() {
   renderMotion(st);
   renderHardware(st);
   renderCamera(last);
+  renderLiveCamera();
 
   setText("c-ws", wsOpen ? "connected" : "reconnecting…");
   setText("c-connected", snap ? (snap.connected ? "connected" : "DISCONNECTED") : null);
@@ -358,7 +385,7 @@ function renderHero(st, last) {
 
   // pieces ring
   const shownCounts = boardCounts(st);
-  const manual = source === "pico" && st?.manual_demo?.active === true;
+  const manual = source === "pico" && (st?.manual_demo?.active === true || st?.auto_rail?.subsystem_mode === true);
   const total = shownCounts ? shownCounts.reduce((sum, n) => sum + n, 0) : null;
   setText("total", total);
   setText("ring-count-label", manual ? "of 9 BENCH drops" : "of 9 pieces");
@@ -371,7 +398,9 @@ function renderHero(st, last) {
   renderResult(st, last);
 
   // tab title: readable from a background tab
-  document.title = st && phaseText ? phaseText + (manual ? " · MANUAL DEMO " : " · ") + total + "/9 · " + TITLE : TITLE;
+  document.title = st && phaseText ? phaseText +
+    (st?.auto_rail?.subsystem_mode ? " · AUTO SUBSYSTEM " : manual ? " · MANUAL DEMO " : " · ") +
+    total + "/9 · " + TITLE : TITLE;
 }
 
 function renderStepper(st, last, meta) {
@@ -396,7 +425,8 @@ function renderStepper(st, last, meta) {
   }
   const counts = boardCounts(st);
   const total = counts ? counts.reduce((sum, n) => sum + n, 0) : null;
-  setText("step-sub-0", total === null ? null : total + (source === "pico" && st?.manual_demo?.active ? " of 9 BENCH drops" : " of 9 pieces"));
+  setText("step-sub-0", total === null ? null : total + (source === "pico" &&
+    (st?.manual_demo?.active || st?.auto_rail?.subsystem_mode) ? " of 9 BENCH drops" : " of 9 pieces"));
   setText("step-sub-3", !st ? null : st.phase === "WIN" ? "correct" : st.phase === "CAMERA_ERROR" ? "error"
     : invalid ? "no match" : "waiting");
 }
@@ -431,7 +461,7 @@ function renderResult(st, last) {
 // ---- picture board: built once, then only updated (so the "piece lands" animation plays once)
 function boardCounts(st) {
   if (!st) return null;
-  const manual = source === "pico" && st.manual_demo?.active === true;
+  const manual = source === "pico" && (st.manual_demo?.active === true || st.auto_rail?.subsystem_mode === true);
   const counts = manual ? st.manual_demo.counts : st.counts;
   return Array.isArray(counts) && counts.length === 3 &&
     counts.every(n => Number.isInteger(n) && n >= 0 && n <= 3) ? counts : null;
@@ -484,14 +514,15 @@ function buildBoard() {
 function renderBoard(st, last) {
   if (!board) buildBoard();
   const demo = st?.manual_demo;
-  const manual = source === "pico" && demo?.active === true;
-  const mode = manual ? "manual" : "game";
+  const autoSub = source === "pico" && st?.auto_rail?.subsystem_mode === true;
+  const manual = source === "pico" && (demo?.active === true || autoSub);
+  const mode = autoSub ? "auto-sub" : manual ? "manual" : "game";
   const counts = boardCounts(st);
   if (mode !== prevBoardMode) { prevCounts = null; prevBoardMode = mode; }
   document.querySelector(".board-card").classList.toggle("is-manual", manual);
-  $("board-mode").textContent = manual ? "MANUAL DEMO · BENCH COUNTS" : "GAME COUNTS";
+  $("board-mode").textContent = autoSub ? "AUTO SUBSYSTEM · BENCH COUNTS" : manual ? "MANUAL DEMO · BENCH COUNTS" : "GAME COUNTS";
   const wrong = new Set(!manual && last && last.result === "invalid" && Array.isArray(last.wrong_cells) ? last.wrong_cells : []);
-  const sel = st ? (demo?.active ? demo.selected_column : st.selected_column) : null;
+  const sel = st ? (autoSub ? st.auto_rail.column : demo?.active ? demo.selected_column : st.selected_column) : null;
   const m = (st && st.motion) || {};
 
   for (let c = 0; c < 3; c++) {
@@ -647,7 +678,7 @@ async function sendControl(action) {
   localControlResult = null;
   renderFlags(snap.state);
   try {
-    const requestId = crypto.randomUUID();
+    const requestId = adminRequestId();
     const response = await fetch("/api/control", {
       method: "POST", headers: { "Content-Type": "application/json" },
       credentials: "same-origin", cache: "no-store",
@@ -681,14 +712,17 @@ function renderMotion(st) {
   setText("m-distance", cm(m.distance_cm) + (m.position_estimated ? " (estimate)" : ""));
   setText("m-sonar-raw", isLive() && m.sonar_valid ? cm(m.sonar_raw_cm) : "--");
   setText("m-sonar-filtered", isLive() && m.sonar_valid ? cm(m.sonar_filtered_cm) : "--");
-  setText("m-target", cm(m.target_cm));
+  setText("m-target", cm(m.target_cm) + (typeof m.target_cm === "number" &&
+          typeof m.tolerance_cm === "number" ? " ± " + cm(m.tolerance_cm) : ""));
   setText("m-position-status", m.home_estimated ? "HOME_ESTIMATED by sonar; no HOME switch" :
           m.position_estimated ? "Sonar position; verify physical alignment" :
           st && m.distance_cm !== null && m.distance_cm !== undefined ? "Operator reference" : "Unreferenced");
 }
 
 // ---- real Pico bench checks and unreferenced sonar (never game controls)
-const SONAR_TARGETS = [["HOME", 2.30], ["C1", 2.90], ["C2", 9.90], ["C3", 16.20]];
+const SONAR_TARGETS = [["HOME", 2.30, 0.10], ["C1", 2.90, 0.10],
+                       ["C2", 9.90, 0.50], ["C3", 16.20, 0.10]];
+let jogHold = null, jogTimer = null, jogRenewInFlight = false, jogLastRequest = null;
 function renderHardware(st) {
   const m = (st && st.motion) || {};
   const livePico = isLive() && source === "pico" && snap.control_ready;
@@ -714,7 +748,7 @@ function renderHardware(st) {
   $("reset-cal-start").disabled = !resetCalSafe || resetTest.calibration_active === true ||
     resetTest.pwm_active === true || !$("reset-cal-confirm").checked;
   $("reset-step-down").disabled = !resetCalSafe || resetTest.calibration_active !== true ||
-    resetTest.pwm_active !== true || !Number.isInteger(resetTest.pulse_us) || resetTest.pulse_us <= 600;
+    resetTest.pwm_active !== true || !Number.isInteger(resetTest.pulse_us) || resetTest.pulse_us <= 500;
   $("reset-step-up").disabled = !resetCalSafe || resetTest.calibration_active !== true ||
     resetTest.pwm_active !== true || !Number.isInteger(resetTest.pulse_us) || resetTest.pulse_us >= 1150;
   const resetMissing = [];
@@ -726,13 +760,13 @@ function renderHardware(st) {
   if (resetTest.pwm_active && resetTest.pulse_us !== 1150) resetMissing.push("GP14 is not at 1150 µs CLOSED");
   if (!resetMissing.length) resetMissing.push("Pico gate, USB or other safety interlock not clear");
   setText("ht-reset-test-ready", !livePico ? "No live Pico" : resetTest.ready ?
-    "READY FOR SUPERVISED TEST · 600 µs DOWN observed; full return not yet physically verified" :
+    "READY FOR SUPERVISED TEST · 500 µs DOWN observed; full return not yet physically verified" :
     "NOT READY · " + resetMissing.join("; "));
-  const resetSteps = Number.isInteger(resetTest.pulse_us) && resetTest.pulse_us >= 600 &&
-    resetTest.pulse_us <= 1150 ? (1150 - resetTest.pulse_us) / 50 : null;
+  const resetSteps = Number.isInteger(resetTest.pulse_us) && resetTest.pulse_us >= 500 &&
+    resetTest.pulse_us <= 1150 ? (1150 - resetTest.pulse_us) / 5 : null;
   const resetProgress = resetRunning && resetSteps !== null ?
-    " · " + (resetTest.phase === "CLOSING" ? "return step " + (11 - resetSteps) :
-              "down step " + resetSteps) + "/11" : "";
+    " · " + (resetTest.phase === "CLOSING" ? "return step " + (120 - resetSteps) :
+              "down step " + resetSteps) + "/120" : "";
   setText("ht-reset-test-phase", livePico ? (resetTest.phase || "IDLE") + resetProgress +
     " · " + (resetTest.last_reason || "no Pico result") : "--");
   setText("ht-reset-test-pulse", livePico ? resetTest.pwm_active ?
@@ -766,20 +800,45 @@ function renderHardware(st) {
   setText("motor-bench-limit", !livePico ? "--" : m.gp18_high === true ? "FAIL · HIGH (pressed/wire open)" :
     m.gp18_high === false ? "PASS · LOW (released)" : "UNKNOWN · no trusted reading");
 
+  const jog = st?.manual_jog || {};
+  const jogRunning = jog.phase === "MOVING";
+  if (jogHold && (jog.result_seq ?? 0) > jogHold.baselineSeq &&
+      ["REFUSED", "FAULT", "STOPPED", "SETTLING"].includes(jog.phase)) releaseJog();
+  const jogStartAllowed = livePico && !hardwarePending && !jogHold &&
+    $("jog-confirm").checked && m.moving === false && m.pwm_pct === 0 &&
+    m.fault === false && m.gp18_high === false && m.sonar_valid === true &&
+    Number.isFinite(m.sonar_filtered_cm) && m.sonar_filtered_cm >= 7 && m.sonar_filtered_cm <= 12 &&
+    !st?.manual_demo?.active && !resetRunning && !benchRunning;
+  $("jog-a").disabled = jogHold ? jogHold.letter !== "a" : !jogStartAllowed;
+  $("jog-b").disabled = jogHold ? jogHold.letter !== "b" : !jogStartAllowed;
+  $("jog-duty").disabled = !!jogHold || jogRunning;
+  $("jog-stop").disabled = !livePico;
+  setText("jog-phase", livePico ? jog.phase || "NO FIRMWARE JOG STATUS" : "DISCONNECTED");
+  setText("jog-pwm", livePico ? (jog.requested_pwm_pct ?? 0) + "% requested / " +
+    (m.pwm_pct ?? jog.actual_pwm_pct ?? 0) + "% actual" : "--");
+  setText("jog-sonar", livePico ? cm(m.sonar_raw_cm) + " raw / " + cm(m.sonar_filtered_cm) + " filtered" : "--");
+  setText("jog-start-end", livePico && jog.start_cm > 0 ? cm(jog.start_cm) + " / " + cm(jog.end_cm) : "--");
+  setText("jog-delta", livePico && jog.start_cm > 0 ? (jog.delta_cm >= 0 ? "+" : "") + cm(jog.delta_cm) : "--");
+  setText("jog-gp18", !livePico ? "--" : m.gp18_high ? "HIGH · STOP / WIRE OPEN" : "LOW · released");
+  setText("jog-result", !livePico ? "No live Pico" : (jog.reason || "No Pico result") +
+    " · seq " + (jog.result_seq ?? "--") +
+    (jogLastRequest ? " · request " + jogLastRequest.status + "/" + jogLastRequest.reason : ""));
+
   const raw = livePico && m.sonar_valid ? m.sonar_raw_cm : null;
   const filtered = livePico && m.sonar_valid ? m.sonar_filtered_cm : null;
   setText("ht-sonar-raw", cm(raw));
   setText("ht-sonar-filtered", cm(filtered));
   setText("ht-sonar-health", !livePico ? "No live Pico reading" :
     m.sonar_valid ? "VALID · age " + m.sonar_age_ms + " ms" : "INVALID / STALE — check echo and reflector");
-  const near = typeof filtered === "number" ? SONAR_TARGETS.filter(([name, target]) =>
-    name === "C3" ? filtered >= 16.00 && filtered <= 16.30 : Math.abs(filtered - target) <= 0.15) : [];
+  const near = typeof filtered === "number" ? SONAR_TARGETS.filter(([name, target, tol]) =>
+    name === "HOME" ? filtered >= 2.00 && filtered <= 2.30 :
+    name === "C3" ? filtered >= 16.00 && filtered <= 16.30 : Math.abs(filtered - target) <= tol) : [];
   setText("ht-sonar-near", filtered === null ? "No valid echo" :
     near.length ? near.map(([name]) => name).join(", ") + " (echo only; GP18 must remain LOW)" : "No target band matched");
   setText("ht-reset-pwm", !livePico ? "No live Pico status" :
     reset.pwm ? reset.pwm + (reset.pulse_us ? " · " + reset.pulse_us + " µs" : "") : "Press TEST RESET STATUS");
   setText("ht-reset-cal", !livePico ? "--" : resetTest.calibration_active ?
-    "ACTIVE · manual 50 µs steps; 600–999 µs EXPERIMENTAL" : "INACTIVE · first 1150 µs pulse can still jump");
+    "ACTIVE · manual 50 µs steps; 500–999 µs EXPERIMENTAL" : "INACTIVE · first 1150 µs pulse can still jump");
 
   const reported = snap && snap.last_hardware_test;
   const result = reported && (reported.status === "completed" || reported.status === "refused" ||
@@ -792,9 +851,17 @@ function renderHardware(st) {
       "Pico accepted " + result.action + ": " + result.detail + ". Actual gate angle is unmeasured." :
     result.status === "accepted" && result.action?.startsWith("demo_select_") ?
       "Pico accepted " + result.action + ". Move the carriage by hand; await 3 fresh sonar readings." :
-    result.status === "accepted" ? "Pico accepted " + result.action + ". Watch the actuator; cycle not complete yet." :
-    result.status === "completed" ? "Pico reported commanded cycle COMPLETE: " + result.detail + " Verify the gate physically returned CLOSED." :
-    result.status === "aborted" ? "Pico ABORTED: " + result.reason + ". GP14 PWM OFF; gate position is not guaranteed." :
+    result.status === "accepted" ? "Pico accepted " + result.action + ". Await live sonar and terminal result." :
+    result.status === "completed" ? "Pico reported COMPLETE: " + result.reason + ". " +
+      (result.action?.startsWith("sub_") ? "Bench count follows Pico gate-closure report; inspect the real gate." :
+       result.reason === "TIMED_RUN_COMPLETE_POSITION_UNVERIFIED" ?
+         "Only the timed PWM run completed. Check actual carriage position; DROP remains blocked." :
+       ["MANUAL_HOME_OPERATOR_CONFIRMED_POSITION_UNVERIFIED",
+        "MANUAL_COLUMN_OPERATOR_CONFIRMED_POSITION_UNVERIFIED"].includes(result.reason) ?
+         "Starting position is operator-confirmed only; the Pico did not measure or prove it." :
+       result.action?.startsWith("rail_") ? "Arrival is sonar-confirmed; inspect the real rail." :
+       "Verify the gate physically returned CLOSED.") :
+    result.status === "aborted" ? "Pico ABORTED: " + result.reason + ". Motor PWM commanded OFF; inspect the mechanism." :
     "Refused or unconfirmed: " + result.reason + (result.detail ? " · " + result.detail : ""));
 
   setText("safe-pwm", livePico && typeof m.pwm_pct === "number" ? m.pwm_pct + "%" : "--");
@@ -819,10 +886,286 @@ function renderHardware(st) {
     (Number.isInteger(m.fault_bits) ? " bits 0x" + m.fault_bits.toString(16) : ""));
   setText("safe-reason", reasons.length ? reasons.join("; ") :
     !snap || !snap.motor_safety ? "Awaiting Pico motion status" : "Refer to Pico FSM enable flags");
+  const rail = st?.auto_rail || {};
+  if (livePico && rail.move_id > 0 && ["TIMED_DONE", "FAULT", "STOPPED"].includes(rail.phase)) {
+    const key = String(st?.boot_id) + ":" + String(rail.move_id);
+    if (key !== lastTimedTerminalKey) {
+      lastTimedTerminalKey = key;
+      $("rail-home-confirm").checked = false;
+      $("rail-column-confirm").checked = false;
+      $("rail-confirm").checked = false;
+      $("rail-retreat-confirm").checked = false;
+    }
+  }
+  const railRunning = ["DEADTIME", "MOVING", "APPROACHING", "SENSOR_PAUSE", "STOPPING", "VERIFY", "PAUSE", "DROP_WAIT", "TIMED_DEADTIME", "TIMED_MOVING"].includes(rail.phase);
+  const calibration = Array.isArray(rail.calibration) ? rail.calibration : [];
+  const calLeftReady = calibration[1]?.[3] === 1;
+  const calBothReady = calLeftReady && calibration[3]?.[3] === 1;
+  const singleFar = rail.limit_mode === "SINGLE_FAR_LIMIT";
+  const refPositions = [2.30, 2.90, 9.90, 16.20];
+  const refValid = rail.manual_ref_valid === true;
+  const refColumn = Number.isInteger(rail.manual_ref_column) ? rail.manual_ref_column : 0;
+  // The firmware computes every timed route from the current (confirmed or tracked)
+  // position with its own timing model (auto_rail.c); the page only displays it.
+  const routeMs = Array.isArray(rail.route_ms) ? rail.route_ms : null;
+  const posName = c => c === 0 ? "HOME" : "C" + c;
+  const timedPlan = targetColumn => {
+    if (!refValid) return {reason: "Confirm a physical starting reference with 12 V OFF"};
+    if (!routeMs) return {reason: "Firmware update required (no route plans in telemetry)"};
+    const milliseconds = routeMs[targetColumn];
+    if (!(milliseconds > 0)) return {reason: ((rail.route_block || [])[targetColumn] || "ROUTE_UNAVAILABLE")};
+    const adjustment = (rail.route_adj_ms || [])[targetColumn] || 0;
+    const level = (rail.route_dir || [])[targetColumn];
+    const profile = calibration[1];
+    const travel = refColumn >= 0 && refColumn <= 3 ? Math.abs(refPositions[targetColumn] - refPositions[refColumn]) : null;
+    return {level, travel, baseMilliseconds: milliseconds - adjustment, adjustment,
+            adjustmentText: (adjustment < 0 ? "− " + (-adjustment) : "+ " + adjustment), milliseconds,
+            duty: Array.isArray(profile) ? profile[0] : "--", mirror: targetColumn === 0 && level === 1};
+  };
+  const railBasicReady = (singleFar || rail.home_limit_installed === true && rail.gp20_high === false) &&
+    (rail.home_witnessed === true || refValid) && rail.direction_verified === true &&
+    m.gp18_high === false && (refValid || m.sonar_valid === true) && m.fault === false &&
+    m.pwm_pct === 0 && st?.manual_demo?.active !== true && !resetBlocksRail(st) &&
+    st?.auto_drop?.running !== true;
+  const railReady = railBasicReady && !refValid && rail.home_witnessed === true && rail.end_verified === true &&
+    rail.targets_verified === true && rail.coast_verified === true && calBothReady;
+  $("rail-reference").disabled = !livePico || hardwarePending || railRunning ||
+    !$("rail-home-confirm").checked || m.moving !== false || m.pwm_pct !== 0 ||
+    m.gp18_high !== false || m.fault !== false || st?.manual_demo?.active === true ||
+    resetBlocksRail(st) || st?.auto_drop?.running === true;
+  for (const id of ["rail-manual-c1", "rail-manual-c2", "rail-manual-c3"])
+    $(id).disabled = !livePico || hardwarePending || railRunning ||
+      !$("rail-column-confirm").checked || m.moving !== false || m.pwm_pct !== 0 ||
+      m.gp18_high !== false || m.fault !== false || st?.manual_demo?.active === true ||
+      resetBlocksRail(st) || st?.auto_drop?.running === true;
+  $("rail-arm").disabled = !livePico || hardwarePending || !railBasicReady || !$("rail-confirm").checked || railRunning;
+  $("rail-arm").title = !refValid ? "Confirm the physical starting reference with motor 12 V OFF" :
+    m.gp18_high ? "GP18 HIGH: limit pressed or NC wire open" :
+    m.fault ? "Clear the Pico's latched fault" :
+    st?.manual_demo?.active ? "Turn MANUAL SONAR DEMO OFF" :
+    !$("rail-confirm").checked ? "Confirm clear rail and accessible 12 V cutoff" :
+    "Arm one timed movement from the confirmed reference";
+  const railSession = rail.phase === "ARMED" || (rail.phase === "ARRIVED" && rail.left_only === true);
+  for (const [id, targetColumn] of [["rail-c1", 1], ["rail-c2", 2], ["rail-c3", 3], ["rail-home", 0]]) {
+    const plan = timedPlan(targetColumn);
+    const timed = refValid && (rail.timed_only === true || ["IDLE", "TIMED_DONE", "REFUSED"].includes(rail.phase));
+    $(id).disabled = !livePico || hardwarePending || (timed ?
+      !["IDLE", "ARMED", "TIMED_DONE", "REFUSED"].includes(rail.phase) ||
+      !$("rail-confirm").checked || !!plan.reason || m.gp18_high !== false ||
+      m.fault !== false || m.pwm_pct !== 0 || st?.manual_demo?.active === true ||
+      resetBlocksRail(st) || st?.auto_drop?.running === true :
+      !railSession || !railReady || (targetColumn <= 1 && rail.near_verified !== true));
+    $(id).title = timed ? (plan.reason || "GP17=" + plan.level + " · " + plan.duty +
+      "% · base " + plan.baseMilliseconds + " ms " + plan.adjustmentText +
+      " ms = " + plan.milliseconds + " ms; position unverified") :
+      "Confirm a physical reference and arm timed mode; full sonar route requires commissioning";
+  }
+  const reverseMs = rail.last_home_c2_on_ms || 0;
+  const rightCal = calibration[3];
+  const reverseBlock = !livePico ? "Live Pico disconnected" :
+    rail.end_verified !== true ? "Independent HOME-end motor cutoff not verified" :
+    rail.reverse_c2_ready !== true ? "Complete a timed HOME→C2 move first; then physically check C2" :
+    !Array.isArray(rightCal) || rightCal[3] !== 1 ? "Measured RIGHT cruise profile required" :
+    reverseMs <= 0 || reverseMs > 9000 ? "Outbound time exceeds 9,000 ms RIGHT watchdog" :
+    Math.abs(Number(rightCal[1]) * reverseMs / 1000 + Number(rightCal[2]) - 7.60) > 0.10 ?
+      "Equal-time RIGHT profile does not predict a HOME stop" :
+    !$("rail-reverse-confirm").checked ? "Confirm the carriage is physically at C2 and the cutoff is accessible" :
+    !$("rail-confirm").checked ? "Confirm GP18, clear rail and accessible 12 V cutoff" :
+    m.gp18_high !== false || m.fault !== false || m.pwm_pct !== 0 ||
+    st?.manual_demo?.active === true || resetBlocksRail(st) ||
+    st?.auto_drop?.running === true ? "Motor or actuator safety interlock" : "";
+  $("rail-reverse-c2").disabled = !!reverseBlock || hardwarePending || railRunning;
+  $("rail-reverse-c2").title = reverseBlock || "GP17=1 RIGHT for " + reverseMs + " ms PWM-on; HOME position unverified";
+  setText("rail-reverse-reason", "REVERSE C2: " + (reverseBlock ||
+    "READY TO REQUEST") + " · last HOME→C2 PWM-on " + reverseMs +
+    " ms · RIGHT limit 9,000 ms · equal time does not verify HOME arrival");
+  for (const id of ["rail-sequence", "rail-full"])
+    $(id).disabled = !livePico || hardwarePending || rail.phase !== "ARMED" || !railReady;
+  setText("rail-plan-preview", !livePico ? "No live Pico" : refValid ?
+    (rail.position_tracked === true ? "TRACKED POSITION " : "OPERATOR REFERENCE ") + (rail.position || posName(refColumn)) +
+      " (time estimate, not sensor-verified) · " +
+    [1, 2, 3, 0].map(c => {
+      const plan = timedPlan(c);
+      return (c ? "C" + c : "HOME") + ": " + (plan.reason ||
+        "GP17=" + plan.level + " · " + plan.duty + "% · " + (plan.travel === null ? "" : cm(plan.travel) + " · ") +
+        " · base " + plan.baseMilliseconds + " ms " + plan.adjustmentText +
+        " ms = " + plan.milliseconds + " ms PWM-on");
+    }).join(" | ") : "Confirm a physical reference to preview timed movement.");
+  const gp18Return = rail.gp18_return || {};
+  const gp18Text = gp18Return.state && gp18Return.state !== "NONE" ?
+    " · GP18 AUTO-RETURN: " + gp18Return.state + " (tripped near " + (gp18Return.trip_at || "?") +
+    (gp18Return.past_c3_ms > 0 ? ", " + gp18Return.past_c3_ms + " ms past C3" : "") +
+    ", RIGHT " + (gp18Return.return_ms || 0) + " ms; fault stays latched until you clear it)" : "";
+  setText("rail-timed-readiness", !livePico ? "No live Pico" : !refValid ?
+    "AUTO WAITING: confirm the carriage position (HOME/C1/C2/C3) with 12 V OFF; await Pico confirmation. " +
+    (rail.reason || "") + gp18Text :
+    "Pico position: " + (rail.position || posName(refColumn)) + (rail.position_tracked === true ? " (tracked)" : " (operator)") +
+    [0, 1, 2, 3].filter(c => c !== refColumn).map(c => " · " + (c === 0 ? "RETURN HOME" : "AUTO C" + c) + ": " +
+      (timedPlan(c).reason || "READY")).join("") +
+    " · no HOME-end switch: hold the 12 V cutoff · GP18/STOP and motor interlocks still apply" + gp18Text);
+  // LEFT RETREAT: firmware plan from the known position -> LEFT past C3 onto GP18, then the
+  // automatic RIGHT return (C3->HOME time + measured time past C3).
+  const seekMs = rail.seek_ms > 0 ? rail.seek_ms : 0;
+  const seekBlock = !livePico ? "Live Pico disconnected" :
+    !refValid ? "Confirm or reach a known position (HOME/C1/C2/C3) first" :
+    !("seek_ms" in rail) ? "Firmware update required (no LEFT RETREAT plan in telemetry)" :
+    !seekMs ? (rail.seek_block || "LEFT RETREAT unavailable") :
+    !["IDLE", "ARMED", "TIMED_DONE", "REFUSED"].includes(rail.phase) ? "Rail busy or faulted" :
+    m.gp18_high !== false ? "GP18 HIGH: release the switch / check the NC wire" :
+    m.fault !== false ? "Clear the Pico's latched fault" :
+    m.pwm_pct !== 0 || st?.manual_demo?.active === true || resetBlocksRail(st) ||
+    st?.auto_drop?.running === true ? "Motor or actuator safety interlock" :
+    !$("rail-confirm").checked ? "Confirm clear rail and accessible 12 V cutoff" :
+    !$("rail-retreat-confirm").checked ? "Confirm the GP18 LEFT RETREAT checkbox" : "";
+  $("rail-retreat").disabled = !!seekBlock || hardwarePending;
+  $("rail-retreat").title = seekBlock || "GP17=0 LEFT from " + (rail.position || posName(refColumn)) +
+    " for at most " + seekMs + " ms (to C3 + ≤6000 ms search) until GP18; then RIGHT C3→HOME + time past C3";
+  setText("rail-retreat-reason", "LEFT RETREAT: " + (seekBlock || "READY") +
+    (seekMs ? " · from " + (rail.position || posName(refColumn)) + " LEFT ≤ " + seekMs +
+      " ms until GP18, then automatic RIGHT C3→HOME + measured time past C3 (fault stays latched)" : "") +
+    (rail.seeking === true ? " · SEEKING GP18 NOW" : ""));
+  $("rail-stop").disabled = !livePico;
+  const jogForCal = st?.manual_jog || {};
+  const calBlocks = [];
+  if (!livePico) calBlocks.push("live Pico disconnected");
+  if (!$("rail-confirm").checked) calBlocks.push("confirm GP18, clear rail and accessible 12 V cutoff");
+  if (railRunning) calBlocks.push("rail movement active");
+  if (st?.manual_demo?.active) calBlocks.push("turn manual sonar demo off");
+  if (m.pwm_pct !== 0) calBlocks.push("motor PWM must be zero");
+  if (m.gp18_high !== false) calBlocks.push("GP18 must be LOW");
+  if (m.fault !== false) calBlocks.push("clear the actual Pico fault");
+  if (m.sonar_valid !== true) calBlocks.push("fresh valid sonar required");
+  const calReady = calBlocks.length === 0 && !hardwarePending;
+  $("rail-cal-guide").disabled = !calReady;
+  const calSaveBlocks = [];
+  if (!livePico) calSaveBlocks.push("live Pico disconnected");
+  if (!$("rail-confirm").checked) calSaveBlocks.push("confirm physical cutoff and clear rail");
+  if (hardwarePending || railRunning) calSaveBlocks.push("wait for active command or rail movement");
+  if (m.pwm_pct !== 0 || jogForCal.phase === "MOVING" || jogForCal.phase === "SETTLING")
+    calSaveBlocks.push("motor output and jog must be stopped");
+  if (m.gp18_high !== false) calSaveBlocks.push("GP18 must be LOW");
+  if (m.fault !== false) calSaveBlocks.push("clear the actual Pico fault");
+  if (st?.auto_drop?.running || ["OPENING", "HOLDING", "CLOSING"].includes(st?.reset_test?.phase))
+    calSaveBlocks.push("wait for actuator cycle to finish");
+  if (!calibration.some(c => c?.[3] === 1)) calSaveBlocks.push("measured speed profile required");
+  if (rail.calibration_saved === true) calSaveBlocks.push("profile already saved");
+  $("rail-cal-save").disabled = calSaveBlocks.length !== 0;
+  $("rail-cal-save").title = calSaveBlocks.length ? calSaveBlocks.join("; ") : "Save measured speed to Pico flash";
+  const jogCapture = jogForCal.phase === "STOPPED" ?
+    "Last settled jog: GP17=" + jogForCal.dir_level + ", " + (jogForCal.motor_on_ms ?? 0) +
+    " ms, " + deltaCm(jogForCal.delta_cm) + ", " + (jogForCal.settle_echoes ?? 0) +
+    " settled echoes, spread " + cm2(jogForCal.settle_spread_cm) + ". " : "";
+  setText("rail-cal-eligibility", calBlocks.length ? "CALIBRATION BLOCKED: " + calBlocks.join("; ") :
+    (rail.calibration_armed ? "CAPTURE ARMED. " : "Capture disarmed. ") + jogCapture +
+    "Pico: " + (rail.calibration_reason || "NO_MEASURED_JOG") +
+    (rail.calibration_saved ? " · SAVED IN FLASH" : " · UNSAVED"));
+  $("rail-cal-eligibility").textContent += calSaveBlocks.length ?
+    " | SAVE BLOCKED: " + calSaveBlocks.join("; ") : " | SAVE READY";
+  setText("rail-phase", livePico ? rail.phase || "--" : "DISCONNECTED");
+  setText("rail-distance", livePico && m.sonar_valid ? cm(m.sonar_filtered_cm) : "--");
+  setText("rail-target", livePico && rail.target_cm > 0 ? cm(rail.target_cm) + " ± " + cm(rail.tolerance_cm) : "--");
+  setText("rail-error", livePico && rail.target_cm > 0 && m.sonar_valid ? cm(rail.error_cm) : "--");
+  setText("rail-output", livePico ? (m.pwm_pct ? "GP17=" + (m.direction > 0 ? "1 RIGHT" : "0 LEFT") : "OFF") +
+    " · " + (m.pwm_pct ?? 0) + "%" : "--");
+  const railMissing = [];
+  if (!singleFar && !rail.home_limit_installed) railMissing.push("GP20 missing in TWO LIMIT mode");
+  if (!rail.home_witnessed) railMissing.push("fresh HOME sonar witness missing");
+  if (!rail.direction_verified) railMissing.push("rail direction unverified");
+  if (!rail.end_verified) railMissing.push("independent end cutoff unverified");
+  if (!rail.targets_verified) railMissing.push("sonar targets unverified");
+  if (!rail.coast_verified) railMissing.push("stopping distance unverified");
+  if (!rail.near_verified) railMissing.push("HOME/C1 near-range stopping unverified");
+  if (!calLeftReady) railMissing.push("measured LEFT cruise time calibration missing");
+  if (!calBothReady) railMissing.push("full route also needs measured RIGHT speed calibration");
+  const requestedFullRoute = ["rail_sequence", "rail_full",
+    "rail_retreat", "sub_arm", "sub_c1", "sub_c2", "sub_c3",
+    "sub_sequence", "sub_full"].includes(snap?.last_hardware_test?.action);
+  const railArmMissing = [];
+  if (st?.manual_demo?.active) railArmMissing.push("turn MANUAL SONAR DEMO OFF");
+  if (resetBlocksRail(st)) railArmMissing.push("disarm GP14 reset calibration after its test");
+  if (st?.auto_drop?.running) railArmMissing.push("wait for DROP closure");
+  if (m.pwm_pct !== 0) railArmMissing.push("motor PWM must be zero");
+  setText("rail-reason", livePico ? (rail.reason || "IDLE") +
+    (railArmMissing.length ? " · ARM BLOCKED: " + railArmMissing.join("; ") : "") +
+    (requestedFullRoute && railMissing.length ? " · FULL ROUTES BLOCKED: " + railMissing.join("; ") : "") : "No live Pico");
+  setText("rail-home-switch", !livePico ? "--" : singleFar ? "SINGLE FAR LIMIT · GP18 only" :
+    rail.gp20_high ? "TWO LIMITS · GP20 HIGH" : "TWO LIMITS · GP20 LOW");
+  setText("rail-home-ref", !livePico ? "--" : refValid ?
+    "MANUALLY CONFIRMED " + (refColumn ? "C" + refColumn : "HOME") +
+    " at nominal " + cm(refPositions[refColumn]) + " (not sensor-verified); one timed move only" : rail.home_witnessed ?
+    "SONAR WITNESSED " + cm(rail.home_ref_cm) + " · accepted HOME band 2.00–2.30 cm (not switch confirmed)" :
+    "NOT RECORDED · accepted HOME band 2.00–2.30 cm");
+  setText("rail-coast", livePico && Number.isFinite(rail.post_stop_change_cm) ?
+    cm(rail.post_stop_change_cm) + " (includes sonar noise; measure repeatedly)" : "--");
+  const sonar = st?.sonar_detail || {};
+  setText("rail-sonar-quality", livePico ?
+    (sonar.status || "UNKNOWN") + " · raw " + cm2(sonar.raw_cm) +
+    " / filtered " + cm2(sonar.filtered_cm) + " · age " +
+    (Number.isFinite(sonar.age_ms) ? sonar.age_ms + " ms" : "--") : "--");
+  setText("rail-home-window", livePico ?
+    "baseline " + cm2(sonar.home_baseline_cm) + " · " +
+    (rail.home_inliers ?? 0) + "/" + (rail.home_samples ?? 0) +
+    " inliers · spread " + cm2(rail.home_spread_cm) : "--");
+  const origin = !rail.last_reason ? "NONE" : rail.last_reason === "STOP_COMMAND_FROM_LINK" ?
+    "LINK STOP (operator or backend; see web request)" : rail.last_reason === "FAR_LIMIT_TRIGGERED" ?
+    "GP18 LIMIT" : ["MOVE_TIMEOUT"].includes(rail.last_reason) ? "MOTOR WATCHDOG" :
+    /SONAR|DIRECTION|PROGRESS/.test(rail.last_reason) ? "SONAR / MOTION SAFETY" : "AUTO RAIL";
+  setText("rail-last-move", livePico && rail.move_id ?
+    "Pico #" + rail.move_id + " C" + rail.column + " · " +
+    (rail.move_start_cm > 0 ? cm2(rail.move_start_cm) : "sonar unavailable") +
+    " → " + (rail.move_end_cm > 0 ? cm2(rail.move_end_cm) : "sonar unavailable") +
+    " (" + (rail.move_start_cm > 0 && rail.move_end_cm > 0 ? deltaCm(rail.move_delta_cm) : "change unavailable") + ") · target " +
+    cm2(rail.target_cm) + " · GP17=" + rail.move_dir_gp17 + " · " +
+    (rail.last_phase || "--") + " / " + (rail.last_reason || "IN PROGRESS") +
+    " · " + origin : "No automatic move yet");
+  setText("rail-duty-history", livePico ?
+    "cruise " + (rail.cruise_pwm_pct ?? "--") + "% / approach " +
+    (rail.approach_pwm_pct ?? "--") + "% · max actual " +
+    (rail.max_actual_pwm_pct ?? "--") + "% · motor on " +
+    (rail.motor_on_ms ?? "--") + " ms" : "--");
+  setText("rail-time-position", livePico ?
+    "REAL " + (m.sonar_valid ? cm2(m.sonar_filtered_cm) : "UNAVAILABLE") +
+    " / TIME ESTIMATE " + cm2(rail.estimated_time_position_cm) +
+    " (unverified estimate)" + (rail.timed_only || rail.phase === "TIMED_DONE" ?
+      " | TIME-ONLY TRIAL; position unverified; no DROP" : "") : "--");
+  setText("rail-time-plan", livePico ?
+    "travel " + cm2(rail.planned_travel_cm) + " · base " + (rail.planned_cruise_ms ?? "--") +
+    " ms · approach " + (rail.planned_approach_ms ?? "--") +
+    " ms · ramp reserve " + (rail.planned_ramp_ms ?? "--") +
+    " ms · adjustment +" + (rail.planned_adjustment_ms ?? "--") +
+    " ms = " + (rail.planned_motor_on_ms ?? "--") + " ms / watchdog " +
+    (rail.watchdog_ms ?? "--") + " ms; actual " + (rail.motor_on_ms ?? "--") +
+    " ms; coast " + cm2(rail.planned_coast_cm) +
+    (rail.timed_only || rail.phase === "TIMED_DONE" ?
+      " · ramp included in measured effective speed" :
+      rail.approach_profile_used ? " · measured approach profile" :
+      " · measured cruise duty throughout") : "--");
+  setText("rail-calibration", livePico ? [0, 1].map(level =>
+    "GP17=" + level + " " + ["approach", "cruise"].map(role => {
+      const c = calibration[level * 2 + (role === "cruise" ? 1 : 0)];
+      return role + " " + (Array.isArray(c) && c[3] === 1 ? c[0] + "% / " + c[1].toFixed(2) +
+        " cm/s / coast " + cm2(c[2]) : "UNMEASURED");
+    }).join(", ")).join(" · ") + (rail.calibration_saved ? " · SAVED FLASH" : " · UNSAVED") +
+    " · single-run estimates; repeat to check consistency" : "--");
+  const webRail = snap?.last_hardware_test;
+  setText("rail-web-request", livePico && webRail?.action?.startsWith("rail_") ?
+    (webRail.request_id || "no browser ID") + " · " + (webRail.source || "BACKEND") +
+    " · " + (webRail.reason || webRail.status || "--") : "--");
+  $("sub-arm").disabled = !livePico || hardwarePending || !railReady || !$('rail-confirm').checked || railRunning;
+  for (const id of ["sub-c1", "sub-c2", "sub-c3", "sub-sequence", "sub-full"])
+    $(id).disabled = !livePico || hardwarePending || rail.phase !== "ARMED" ||
+      (["sub-c1", "sub-full"].includes(id) && rail.near_verified !== true);
+  $("sub-stop").disabled = !livePico;
+  setText("sub-phase", livePico ? rail.phase || "IDLE" : "DISCONNECTED");
+  setText("sub-progress", livePico ? (rail.sequence_step || 0) + " / " + (rail.sequence_kind === 4 ? 5 : rail.sequence_kind === 3 ? 3 : 1) : "--");
+  setText("sub-drop", livePico ? (st?.auto_drop?.running ? st.auto_drop.phase : st?.auto_drop?.ok ? "CLOSED AND COUNTED" : st?.auto_drop?.reason || "IDLE") : "--");
+  setText("sub-sonar", livePico ? cm(m.sonar_filtered_cm) + " / " + cm(rail.target_cm) + " ± " + cm(rail.tolerance_cm) : "--");
+  setText("sub-output", livePico ? (m.pwm_pct ? "GP17=" + (m.direction > 0 ? "1 RIGHT" : "0 LEFT") : "OFF") + " · " + (m.pwm_pct ?? 0) + "%" : "--");
+  setText("sub-reason", livePico ? rail.reason || "IDLE" : "No live Pico");
 }
 
 async function sendHardwareTest(action) {
-  if ((hardwarePending && action !== "motor_stop" && action !== "reset_stop") || !isLive() || source !== "pico") return;
+  if ((hardwarePending && action !== "motor_stop" && action !== "reset_stop" && action !== "rail_stop" && action !== "sub_stop") || !isLive() || source !== "pico") return;
   const requestTicket = {};
   hardwarePending = requestTicket;
   localHardwareResult = null;
@@ -832,12 +1175,21 @@ async function sendHardwareTest(action) {
     const response = await fetch("/api/hardware-test", {
       method: "POST", headers: { "Content-Type": "application/json" },
       credentials: "same-origin", cache: "no-store",
-      body: JSON.stringify({ action, request_id: crypto.randomUUID(), strength: Number($("motor-strength").value),
+      body: JSON.stringify({ action, request_id: adminRequestId(), strength: Number($("motor-strength").value),
         confirmed_unloaded: action === "motor_arm" && $("motor-unloaded-confirm").checked,
         confirmed_no_movement: action === "motor_arm" && $("motor-no-movement-confirm").checked,
         confirmed_manual: action === "demo_on" && $("manual-demo-confirm").checked,
         confirmed_reset: action === "reset_test" ? $("test-reset-confirm").checked :
-          action === "reset_cal_start" && $("reset-cal-confirm").checked })
+          action === "reset_cal_start" && $("reset-cal-confirm").checked,
+        confirmed_rail: (action === "rail_reference" || action === "rail_manual_home") ? $("rail-home-confirm").checked :
+          (["rail_manual_c1", "rail_manual_c2", "rail_manual_c3"].includes(action) ?
+            $("rail-column-confirm").checked :
+          ((action === "rail_arm" || action === "rail_c1" || action === "rail_c2" ||
+            action === "rail_c3" || action === "rail_home" || action === "sub_arm" ||
+            action === "rail_reverse_c2" && $("rail-reverse-confirm").checked ||
+            action === "rail_cal_approach" || action === "rail_cal_cruise" ||
+            action === "rail_calibrate" || action === "rail_cal_save") && $("rail-confirm").checked ||
+           action === "rail_retreat" && $("rail-retreat-confirm").checked && $("rail-confirm").checked)) })
     });
     const result = await response.json();
     if (hardwarePending === requestTicket) localHardwareResult = result;
@@ -868,6 +1220,85 @@ $("motor-arm").addEventListener("click", () => sendHardwareTest("motor_arm"));
 $("motor-a").addEventListener("click", () => sendHardwareTest("motor_a"));
 $("motor-b").addEventListener("click", () => sendHardwareTest("motor_b"));
 $("motor-stop").addEventListener("click", () => sendHardwareTest("motor_stop"));
+async function postJog(action, hold, duty = 0, confirmed = false) {
+  try {
+    const response = await fetch("/api/jog", { method: "POST", credentials: "same-origin",
+      cache: "no-store", keepalive: action === "stop" || action === "release",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({action, hold_id: hold, duty, confirmed}) });
+    const result = await response.json();
+    jogLastRequest = result;
+    renderHardware(snap ? snap.state : null);
+    return result;
+  } catch (_) {
+    jogLastRequest = {status: "unconfirmed", reason: "BACKEND_UNREACHABLE"};
+    renderHardware(snap ? snap.state : null);
+    return jogLastRequest;
+  }
+}
+function releaseJog() {
+  const hold = jogHold;
+  if (jogTimer) { clearInterval(jogTimer); jogTimer = null; }
+  jogHold = null;
+  if (hold) void postJog("release", hold.id);
+  renderHardware(snap ? snap.state : null);
+}
+async function beginJog(letter, event) {
+  const button = $("jog-" + letter);
+  if (button.disabled || jogHold) return;
+  event.preventDefault();
+  button.setPointerCapture(event.pointerId);
+  const hold = {id: adminRequestId(), letter, duty: Number($("jog-duty").value),
+    baselineSeq: snap?.state?.manual_jog?.result_seq ?? 0};
+  jogHold = hold;
+  renderHardware(snap ? snap.state : null);
+  const started = await postJog("start_" + letter, hold.id, hold.duty, $("jog-confirm").checked);
+  if (jogHold !== hold) { void postJog("release", hold.id); return; }
+  if (started.status !== "sent") { releaseJog(); return; }
+  jogTimer = setInterval(async () => {
+    if (jogHold !== hold || jogRenewInFlight) return;
+    jogRenewInFlight = true;
+    const renewed = await postJog("renew", hold.id);
+    jogRenewInFlight = false;
+    if (jogHold === hold && renewed.status !== "sent" && renewed.status !== "throttled") releaseJog();
+  }, 80);
+}
+for (const letter of ["a", "b"]) {
+  $("jog-" + letter).addEventListener("pointerdown", event => void beginJog(letter, event));
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+    $("jog-" + letter).addEventListener(name, releaseJog);
+}
+$("jog-stop").addEventListener("click", () => {
+  const hold = jogHold;
+  if (jogTimer) { clearInterval(jogTimer); jogTimer = null; }
+  jogHold = null;
+  void postJog("stop", hold?.id || adminRequestId());
+  renderHardware(snap ? snap.state : null);
+});
+$("jog-confirm").addEventListener("change", () => renderHardware(snap ? snap.state : null));
+window.addEventListener("blur", releaseJog);
+window.addEventListener("pagehide", releaseJog);
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseJog(); });
+$("rail-confirm").addEventListener("change", () => renderHardware(snap ? snap.state : null));
+$("rail-reverse-confirm").addEventListener("change", () => renderHardware(snap ? snap.state : null));
+$("rail-home-confirm").addEventListener("change", () => renderHardware(snap ? snap.state : null));
+$("rail-column-confirm").addEventListener("change", () => renderHardware(snap ? snap.state : null));
+$("rail-retreat-confirm").addEventListener("change", () => renderHardware(snap ? snap.state : null));
+for (const [id, action] of [["rail-arm", "rail_arm"], ["rail-c1", "rail_c1"],
+                           ["rail-cal-guide", "rail_calibrate"],
+                           ["rail-cal-save", "rail_cal_save"],
+                           ["rail-c2", "rail_c2"], ["rail-reverse-c2", "rail_reverse_c2"], ["rail-c3", "rail_c3"],
+                           ["rail-sequence", "rail_sequence"], ["rail-stop", "rail_stop"],
+                           ["rail-reference", "rail_manual_home"], ["rail-home", "rail_home"],
+                           ["rail-manual-c1", "rail_manual_c1"], ["rail-manual-c2", "rail_manual_c2"],
+                           ["rail-manual-c3", "rail_manual_c3"],
+                           ["rail-full", "rail_full"], ["rail-retreat", "rail_retreat"]])
+  $(id).addEventListener("click", () => sendHardwareTest(action));
+for (const [id, action] of [["sub-arm", "sub_arm"], ["sub-c1", "sub_c1"],
+                           ["sub-c2", "sub_c2"], ["sub-c3", "sub_c3"],
+                           ["sub-sequence", "sub_sequence"], ["sub-full", "sub_full"],
+                           ["sub-stop", "sub_stop"]])
+  $(id).addEventListener("click", () => sendHardwareTest(action));
 $("manual-demo-confirm").addEventListener("change", () => renderFlags(snap ? snap.state : null));
 $("manual-demo-toggle").addEventListener("click", () => sendHardwareTest(snap?.state?.manual_demo?.active ? "demo_off" : "demo_on"));
 
@@ -895,4 +1326,52 @@ function renderCamera(last) {
   setText("v-last-sent", last ? yesNo(last.sent) : null);
 }
 
-boot();
+// play.js loads after this file; start once both are in.
+window.addEventListener("DOMContentLoaded", boot);
+
+// ---- live camera (backend/camera_watch.py). Display only: the machine gets its answer from the camera check.
+const LIVE_STATE = {
+  CORRECT:      ["Puzzle looks CORRECT", "ok"],
+  NOT_CORRECT:  ["Puzzle is NOT correct", "warn"],
+  UNCERTAIN:    ["Not sure", ""],
+  CAMERA_ERROR: ["Camera problem", "err"],
+};
+const LIVE_CELL = { pass: ["right card", "is-pass"], wrong: ["wrong or missing", "is-wrong"], uncertain: ["not sure", "is-unsure"] };
+let liveCells = null;
+
+function renderLiveCamera() {
+  const v = wsOpen && snap ? snap.vision : null;             // no connection: show nothing old
+  if (!liveCells) {
+    liveCells = [];
+    for (let i = 1; i <= 9; i++) {
+      const li = document.createElement("li");
+      const n = document.createElement("b");
+      const t = document.createElement("span");
+      n.textContent = String(i);
+      li.append(n, t);
+      $("lv-cells").append(li);
+      liveCells.push({ li, t });
+    }
+  }
+  const cam = $("lv-camera");
+  cam.textContent = !wsOpen ? "no connection" : !snap ? "--" : !v ? "live camera off"
+    : v.camera === "LIVE" ? "camera live" : "camera " + v.camera.toLowerCase();
+  setChip(cam, !v ? "" : v.camera === "LIVE" ? "ok" : v.camera === "OPENING" ? "info" : "err");
+  $("lv-unverified").hidden = !v || v.verified === true;
+  const meta = (v && LIVE_STATE[v.state]) || ["--", ""];
+  $("lv-state").textContent = meta[0];
+  $("lv-state").className = "live-state" + (meta[1] ? " is-" + meta[1] : "");
+  setText("lv-reason", v ? v.reason : null);
+  const covered = v ? v.cells.filter(c => c.visible < 0.75).map(c => c.cell + " (" + Math.round(100 * (1 - c.visible)) + "% covered)") : [];
+  $("lv-glare").hidden = !(v && v.glare);
+  $("lv-glare-text").textContent = "Strong reflection on cell " + covered.join(", ");
+  setText("lv-mirrored", !v || v.mirrored === null ? null : yesNo(v.mirrored));
+  setText("lv-speed", !v || !v.fps ? null : v.fps + " per second, " + v.ms_per_picture + " ms each");
+  for (let i = 0; i < 9; i++) {
+    const c = v ? v.cells.find(x => x.cell === i + 1) : null;
+    const m = (c && LIVE_CELL[c.status]) || ["--", ""];
+    liveCells[i].li.className = m[1];
+    liveCells[i].li.title = c ? c.reason : "";
+    liveCells[i].t.textContent = m[0];
+  }
+}

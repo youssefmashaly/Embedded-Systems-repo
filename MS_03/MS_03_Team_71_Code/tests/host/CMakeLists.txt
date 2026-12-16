@@ -52,16 +52,16 @@ team71_host_test(test_motion_safety test_motion_safety.c motion_safety.c rtos_ms
 team71_host_test(test_motion_safety_servocr test_motion_safety.c motion_safety.c rtos_msgs.c calib.c store_rec.c
                  DEFS TEAM71_MOTOR_DRIVER=MOTOR_DRV_SERVO_CR)
 team71_host_test(test_sonar_motion test_sonar_motion.c motion_safety.c rtos_msgs.c calib.c store_rec.c
-                 DEFS MOTOR_DIRECTION_VERIFIED=1 MOTOR_END_PROTECTION_VERIFIED=1 MOTOR_SONAR_TARGETS_VERIFIED=1 MOTOR_SONAR_NEAR_TARGETS_VERIFIED=1)
+                 DEFS MOTOR_DIRECTION_VERIFIED=1 MOTOR_END_PROTECTION_VERIFIED=1 MOTOR_HOME_LIMIT_INSTALLED=1 MOTOR_SONAR_TARGETS_VERIFIED=1 MOTOR_SONAR_NEAR_TARGETS_VERIFIED=1)
 team71_host_test(test_sonar_motion_reverse_sensor test_sonar_motion.c motion_safety.c rtos_msgs.c calib.c store_rec.c
-                 DEFS MOTOR_DIRECTION_VERIFIED=1 MOTOR_END_PROTECTION_VERIFIED=1 MOTOR_SONAR_TARGETS_VERIFIED=1 MOTOR_SONAR_NEAR_TARGETS_VERIFIED=1
+                 DEFS MOTOR_DIRECTION_VERIFIED=1 MOTOR_END_PROTECTION_VERIFIED=1 MOTOR_HOME_LIMIT_INSTALLED=1 MOTOR_SONAR_TARGETS_VERIFIED=1 MOTOR_SONAR_NEAR_TARGETS_VERIFIED=1
                       TEST_SONAR_SIGN=-1 HOME_SONAR_CM=30.0f COLUMN1_SONAR_CM=29.4f
                       COLUMN2_SONAR_CM=22.4f COLUMN3_SONAR_CM=15.4f)
 team71_host_test(test_sonar_motion_unconfigured test_sonar_motion.c motion_safety.c rtos_msgs.c calib.c store_rec.c)
 team71_host_test(test_sonar_motion_missing_end test_sonar_motion.c motion_safety.c rtos_msgs.c calib.c store_rec.c
                  DEFS MOTOR_DIRECTION_VERIFIED=1)
 team71_host_test(test_sonar_motion_targets_unverified test_sonar_motion.c motion_safety.c rtos_msgs.c calib.c store_rec.c
-                 DEFS MOTOR_DIRECTION_VERIFIED=1 MOTOR_END_PROTECTION_VERIFIED=1)
+                 DEFS MOTOR_DIRECTION_VERIFIED=1 MOTOR_END_PROTECTION_VERIFIED=1 MOTOR_HOME_LIMIT_INSTALLED=1)
 team71_host_test(test_sonar_targets test_sonar_targets.c motion_safety.c rtos_msgs.c calib.c store_rec.c)
 team71_host_test(test_e2e       test_e2e.c       fsm.c counters.c supervisor_logic.c motion_safety.c actuator_logic.c rtos_msgs.c calib.c store_rec.c
                  DEFS TEAM71_MOTOR_DRIVER=MOTOR_DRV_SERVO_CR)
@@ -72,6 +72,9 @@ team71_host_test(test_console   test_console.c   console.c calib.c store_rec.c n
 team71_host_test(test_motor_bench test_motor_bench.c motor_bench.c)
 team71_host_test(test_manual_demo test_manual_demo.c manual_demo.c)
 team71_host_test(test_reset_test test_reset_test.c reset_test.c servo_cal.c)
+team71_host_test(test_auto_rail test_auto_rail.c auto_rail.c)
+team71_host_test(test_rail_cal_store test_rail_cal_store.c auto_rail.c rail_cal_store.c store_rec.c)
+team71_host_test(test_manual_jog test_manual_jog.c manual_jog.c)
 team71_host_test(test_reset_test_verified test_reset_test.c reset_test.c servo_cal.c
                  DEFS RESET_SERVO_TEST_CYCLE_VERIFIED=1 RESET_SERVO_POSITIONAL_VERIFIED=1 RESET_SERVO_DOWN_TRAVEL_VERIFIED=1)
 team71_host_test(test_diag_output test_diag_output.c diag_output.c)

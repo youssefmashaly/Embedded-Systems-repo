@@ -11,4 +11,9 @@ void gpio_pull_down(uint pin);
 void gpio_put(uint pin, bool value);
 uint32_t gpio_get_all(void);
 void gpio_set_function(uint pin, uint fn);
+enum { GPIO_DRIVE_STRENGTH_2MA = 0, GPIO_DRIVE_STRENGTH_4MA = 1, GPIO_DRIVE_STRENGTH_8MA = 2,
+       GPIO_DRIVE_STRENGTH_12MA = 3 };
+enum { GPIO_SLEW_RATE_SLOW = 0, GPIO_SLEW_RATE_FAST = 1 };
+void gpio_set_drive_strength(uint pin, int strength);
+void gpio_set_slew_rate(uint pin, int slew);
 #endif

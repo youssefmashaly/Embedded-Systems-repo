@@ -1,0 +1,75 @@
+CSEN701 TEAM 71 — V4 STATEFLOW / PICO W FIRMWARE INTERFACE CONTRACT
+Based on uploaded MS_03_Team_71_Diagram_V4.slx, reviewed 2026-12-09.
+STATUS: DRAFT interface contract. The .slx passed the user's MATLAB Update Model check; runtime simulation and Pico hardware behaviour are NOT verified.
+
+WHAT THE CHART CURRENTLY MODELS
+- Top level: ACTIVE ↔ FAULT.
+- Inside ACTIVE: ROUTE_START, PLAYING, VALIDATION, RESET_CYCLE.
+- PLAYING: IDLE -> MOVING -> READY -> DROP_CYCLE (OPENING/HOLDING/CLOSING).
+- VALIDATION: FULL -> VALIDATING -> WIN or CAMERA_ERROR.
+- RESET_CYCLE: OPENING -> HOLDING -> CLOSING.
+- Hardware GPIO control, position measurements, counters, and camera inference remain in external Pico/laptop code, not in Stateflow.
+
+EVENT INPUT (uint8 event_code; input should be a ONE-TICK validated event)
+0   NONE
+1   COLUMN_SELECTED: requires column_allowed and valid column_id
+2   MOTION_ALIGNED: requires alignment_ok, motor actually stopped and position stable
+3   DROP_PRESSED: requires drop_allowed and gate/motor safe
+4   DROP_GATE_OPENED: timed or sensed travel completion
+5   DROP_HOLD_FINISHED: required open duration elapsed
+6   DROP_CYCLE_DONE: only AFTER gate closed, selected column count incremented exactly ONCE
+8   CONFIRM_PRESSED: accepted only when puzzle complete
+9   CAMERA_VALID: matching, current validation request ID
+10  CAMERA_INVALID: matching current validation ID; MUST cause reset_request=1 and reset_is_loss=1; V4 chart does not consume code 10 directly
+11  CAMERA_ERROR: processing/transport failure
+12  CAMERA_TIMEOUT: validation timeout
+13  START_OVER_PRESSED: allowed by project rules, and safe_to_recover for FAULT recovery
+14  RESET_GATE_OPENED: travel completion
+15  RESET_HOLD_FINISHED: hold duration elapsed
+16  RESET_CYCLE_DONE: only AFTER reset gate closed and counts cleared/confirmed logically
+
+OTHER REQUIRED INPUTS
+- puzzle_completed: pulsed ONLY after the ninth successful drop has been counted; should coincide with code 6, not drop button press.
+- reset_request: asserted for a correctly matched CAMERA_INVALID response (event code 10), or a permitted Start Over. Must be FALSE for errors, timeouts, stale camera responses and disallowed reset presses.
+- reset_is_loss: TRUE only when reset_request results from a genuine CAMERA_INVALID (not a camera error).
+- safety_fault: high-priority safety fault; motor must be stopped by motor-safety task regardless of chart tick.
+- safe_to_recover: true only when fault is cleared, motor is stopped, gates are safe and recovery procedure is permitted.
+- alignment_ok and already_aligned: must be based on validated position measurements; current V4 does NOT implement homing or position estimation.
+- drop_allowed, column_allowed: calculated and enforced by FSM/controller, never trusted as raw UI flags.
+
+CHART OUTPUTS (COMMANDS / REQUESTS; these are NOT wired GPIO by themselves)
+- motor_stop_cmd
+- move_request
+- move_target_column
+- drop_gate_open_cmd
+- reset_gate_open_cmd
+- camera_request
+- buzzer_pattern: 0 quiet; 1 win; 2 lose; 3 error/fault; all use real hardware driver only when wiring verified.
+
+BOUNDARIES / GAPS THAT MUST BE RECONCILED WITH FINAL FIRMWARE
+1. CAMERA_INVALID (event_code 10) is NOT directly consumed by the V4 chart. RTOS supervisor must translate a verified invalid response into reset_request and reset_is_loss; otherwise the machine may stay in VALIDATING. Add direct Stateflow handling only if firmware design requires it, with matching reset semantics.
+2. COUNTERS are NOT inside V4. The RTOS FSM or count module must increment once after successful gate closure; signal puzzle_completed must be issued only after counts are [3,3,3].
+3. STARTUP/HOMING is NOT shown in V4. Confirm whether the final firmware has BOOT/CALIBRATION/HOMING states, and then update V4 to match. Never pretend calibrated position exists before homing/validation.
+4. A Stateflow model-update pass does not establish simulation correctness, code generation, or agreement with FreeRTOS.
+5. Validate whether Start Over is allowed during PLAYING, WIN, CAMERA_ERROR, and FAULT. Follow the official project rules and actual firmware. Do not add unconditional reset paths.
+6. Verify correct handling of physical limits, ultrasonic stale/no-echo, motion timeout, and cancellation; those are enforced by safety/motion tasks and surfaced through safety_fault.
+7. The project's camera recognition is run on a laptop. Define the Pico W ↔ laptop protocol and request IDs; Wi-Fi is not implemented by this SLX.
+
+WHAT YOUSSEF/CLAUDE SHOULD RETURN FOR CROSS-CHECK
+A. The names of all C enum FSM states and their entry/exit actions.
+B. The list of accepted button/sensor/camera events, numeric IDs if applicable.
+C. The actual sequence from gate close to counters increment to puzzle-full notification.
+D. The exact path for camera VALID, INVALID, ERROR, TIMEOUT and reset.
+E. The boot/home/calibration states and conditions for enabling motion.
+F. The task producing each V4 input, the task consuming each V4 output, and the FreeRTOS queue/event-group ownership.
+G. The RTOS task creation code, priorities, periods, queue setup, stack high-watermarks, and safety test results.
+
+FINAL STATEFLOW SUBMISSION CHECKLIST
+[ ] MATLAB Model Update passes for the version being submitted.
+[ ] Simulated test sequences checked: valid full game, invalid result reset, camera error retry, motor fault and recovery, early/drop-full input reject, reset.
+[ ] All guards, event IDs and outputs agree with Youssef's actual final C code.
+[ ] Opening/holding/closing servo phases and counter timing match implementation.
+[ ] Completed chart stored as MS_03/MS_03_Team_71_Diagram.slx.
+[ ] Version backed up; code and diagram match before video/demo.
+
+NOTE: Do NOT overwrite the already validated V4 file until Youssef's C code has been reconciled. Retain a copy of MS_03_Team_71_Diagram_V4.slx.

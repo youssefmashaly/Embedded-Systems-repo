@@ -94,7 +94,7 @@ static void drive(sim_t *s, int col)
     assert(s->m.target_x == goal);
     assert(fabsf((goal - before) - (s->m.target_x - s->m.x)) < 0.01f);
     if (s->m.duty)
-        assert(s->out.dir_level == (int8_t)(s->m.dir > 0 ? MOTOR_DIR_LEVEL_RIGHT : !MOTOR_DIR_LEVEL_RIGHT));
+        assert(s->out.dir_level == (int8_t)(s->m.dir > 0 ? MOTOR_DIR_LEVEL_SONAR_INCREASE : !MOTOR_DIR_LEVEL_SONAR_INCREASE));
     if (fabsf(goal - before) <= MOTOR_SONAR_ALIGN_TOLERANCE_CM) assert(s->m.duty == 0);
     for (int k = 0; k < 180 && s->m.have_target && s->m.st != MS_FAULT_LATCHED; ++k) {
         if (s->m.duty) {
@@ -105,7 +105,7 @@ static void drive(sim_t *s, int col)
         }
         tick(s, 1, 0, 0);
         if (s->m.duty)
-            assert(s->out.dir_level == (int8_t)(s->m.dir > 0 ? MOTOR_DIR_LEVEL_RIGHT : !MOTOR_DIR_LEVEL_RIGHT));
+            assert(s->out.dir_level == (int8_t)(s->m.dir > 0 ? MOTOR_DIR_LEVEL_SONAR_INCREASE : !MOTOR_DIR_LEVEL_SONAR_INCREASE));
     }
     assert(s->m.st == MS_IDLE && !s->m.have_target && s->m.duty == 0);
     assert(fabsf(s->m.x - goal) <= MOTOR_SONAR_ALIGN_TOLERANCE_CM);

@@ -18,7 +18,7 @@ The dashboard only DISPLAYS this. Nothing in here can change the machine.
 import json
 from collections import deque
 
-MAX_LINE_BYTES = 2048         # USB state telemetry includes detailed sonar and motor bench fields
+MAX_LINE_BYTES = 8192         # full Pico state includes rail (route plans, GP18 return), jog, sonar, demo and reset snapshots
 DISCONNECT_AFTER_S = 3.0      # protocol section 4.2
 ALLOWED_RESULTS = ("valid", "invalid", "error")
 
@@ -101,6 +101,7 @@ class MachineStore:
         self.reset_status = None
         self.motor_safety = None
         self.camera_readiness = "NOT_VERIFIED"
+        self.vision_source = None       # function -> live camera state (backend/camera_watch.py), or None = no live camera
         self.malformed = 0
         self.stale = 0                  # messages dropped because of an old boot_id
         self.last_malformed = None
@@ -282,6 +283,7 @@ class MachineStore:
             "reset_status": self.reset_status,
             "motor_safety": self.motor_safety,
             "camera_readiness": self.camera_readiness,
+            "vision": self.vision_source() if self.vision_source else None,   # information only, never sent to the Pico
             "phase_text": self.phase_text(),
             "validation": {
                 "busy_request": self.busy_request,

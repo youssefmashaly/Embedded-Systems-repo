@@ -20,89 +20,354 @@
     "mismatch_threshold": null
   },
   "regions": {
-    "_comment": "Written by vision/pick_regions.py from the user's clicks. One entry per camera set-up (profile). Not physical sizes: pixel positions in one picture.",
-    "reference_photo": {
-      "source": "vision/reference/machine_correct_01.jpg",
+    "_comment": "Written by vision/pick_regions.py from the user's clicks. One entry per camera set-up (profile). Not physical sizes: pixel positions in one picture. EMPTY since 2026-12-13 (new cards): the next profile is 'camera', 1920x1080, picked on vision/reference/machine_correct_new_01.jpg.",
+    "camera": {
+      "source": "vision/reference/machine_correct_hw_01.jpg",
       "image_size": [
-        1512,
-        2016
+        1920,
+        1080
       ],
       "corner_source": "clicks",
       "panel_corners_px": [
         [
-          430.1,
-          633.9
+          504.3,
+          117.8
         ],
         [
-          1077.4,
-          638.4
+          1135.4,
+          117.8
         ],
         [
-          1061.8,
-          1420.2
+          1144.3,
+          860.2
         ],
         [
-          454.7,
-          1415.7
+          528.6,
+          869.1
         ]
       ],
       "divider_clicks_px": [
         [
-          645.1,
-          1048.3
+          720.6,
+          504.3
         ],
         [
-          860.2,
-          1055.0
+          940.8,
+          501.8
         ]
       ],
       "divider_u": [
-        0.3228,
-        0.6663
+        0.3243,
+        0.6777
       ],
       "column_u": [
         [
           0.0,
-          0.3228
+          0.3243
         ],
         [
-          0.3228,
-          0.6663
+          0.3243,
+          0.6777
         ],
         [
-          0.6663,
+          0.6777,
           1.0
         ]
       ],
-      "roi_extend_below_frac": 0.06,
-      "picked_on": "2026-12-12",
+      "roi_extend_below_frac": 0.0,
+      "picked_on": "2026-12-16",
       "_note": "Pixel positions belong to image_size and THIS camera position. Move the camera = pick again. u = 0 left edge .. 1 right edge of the panel; the ROI runs from v = 0 to v = 1 + roi_extend_below_frac.",
-      "piece_width_u": 0.2488,
-      "_piece_width_u": "shared piece width as a fraction of the panel width = median of the 3 columns measured on machine_correct_01.jpg (python vision\\segmentation.py --calibrate)"
+      "piece_width_u": 0.2392,
+      "_piece_width_u": "shared piece width as a fraction of the panel width = median of the 3 columns measured on machine_correct_hw_01.jpg (python vision\\segmentation.py --calibrate)",
+      "card_h_u": 0.3262,
+      "_card_h_u": "card height as a fraction of the panel height = median of (stack height / 3) of the 3 columns on machine_correct_hw_01.jpg (--calibrate); used with piece_width_u for the seam search",
+      "stack_u": [
+        [
+          0.0356,
+          0.2844
+        ],
+        [
+          0.3598,
+          0.6006
+        ],
+        [
+          0.7435,
+          0.9842
+        ]
+      ],
+      "_stack_u": "x-range of each stack as fractions of the panel width on machine_correct_hw_01.jpg (--calibrate): prior for finding a stack whose art looks partly like plywood",
+      "plywood_ref_bgr": [
+        145.0,
+        153.0,
+        160.0
+      ],
+      "_plywood_ref_bgr": "median B, G, R of the plywood outside the stacks on machine_correct_hw_01.jpg (--calibrate): every picture is white-balanced to it before the plywood mask",
+      "cell_quads_px": [
+        [
+          [
+            516.3,
+            133.8
+          ],
+          [
+            674.6,
+            133.8
+          ],
+          [
+            681.4,
+            387.2
+          ],
+          [
+            524.4,
+            388.0
+          ]
+        ],
+        [
+          [
+            732.6,
+            133.7
+          ],
+          [
+            885.5,
+            133.7
+          ],
+          [
+            890.6,
+            386.1
+          ],
+          [
+            738.9,
+            386.9
+          ]
+        ],
+        [
+          [
+            975.4,
+            140.8
+          ],
+          [
+            1128.9,
+            140.7
+          ],
+          [
+            1131.8,
+            381.9
+          ],
+          [
+            979.5,
+            382.7
+          ]
+        ],
+        [
+          [
+            535.6,
+            388.0
+          ],
+          [
+            697.5,
+            387.1
+          ],
+          [
+            704.2,
+            639.4
+          ],
+          [
+            543.6,
+            641.0
+          ]
+        ],
+        [
+          [
+            741.9,
+            386.9
+          ],
+          [
+            893.6,
+            386.1
+          ],
+          [
+            898.3,
+            623.6
+          ],
+          [
+            747.8,
+            625.1
+          ]
+        ],
+        [
+          [
+            964.5,
+            382.7
+          ],
+          [
+            1111.9,
+            382.0
+          ],
+          [
+            1115.1,
+            625.4
+          ],
+          [
+            968.8,
+            626.8
+          ]
+        ],
+        [
+          [
+            546.6,
+            641.0
+          ],
+          [
+            699.2,
+            639.4
+          ],
+          [
+            705.2,
+            866.1
+          ],
+          [
+            553.8,
+            868.3
+          ]
+        ],
+        [
+          [
+            744.8,
+            625.1
+          ],
+          [
+            893.3,
+            623.6
+          ],
+          [
+            898.2,
+            863.3
+          ],
+          [
+            750.8,
+            865.4
+          ]
+        ],
+        [
+          [
+            988.6,
+            626.7
+          ],
+          [
+            1132.8,
+            625.2
+          ],
+          [
+            1135.7,
+            859.9
+          ],
+          [
+            992.6,
+            862.0
+          ]
+        ]
+      ],
+      "_cell_quads_px": "corners (TL TR BR BL) of cells 1-9 in the reference photo, written by make_tiles.py: where vision/cards.py expects the cards"
+    }
+  },
+  "archive_old_cards": {
+    "_note": "ARCHIVED 2026-12-13: the 9 cards were physically replaced. This profile and the old segmentation numbers belong to the OLD cards and the old phone photo (archive_old_cards/). Never used by the code.",
+    "regions": {
+      "reference_photo": {
+        "source": "archive_old_cards/reference/machine_correct_01.jpg",
+        "image_size": [
+          1512,
+          2016
+        ],
+        "corner_source": "clicks",
+        "panel_corners_px": [
+          [
+            430.1,
+            633.9
+          ],
+          [
+            1077.4,
+            638.4
+          ],
+          [
+            1061.8,
+            1420.2
+          ],
+          [
+            454.7,
+            1415.7
+          ]
+        ],
+        "divider_clicks_px": [
+          [
+            645.1,
+            1048.3
+          ],
+          [
+            860.2,
+            1055.0
+          ]
+        ],
+        "divider_u": [
+          0.3228,
+          0.6663
+        ],
+        "column_u": [
+          [
+            0.0,
+            0.3228
+          ],
+          [
+            0.3228,
+            0.6663
+          ],
+          [
+            0.6663,
+            1.0
+          ]
+        ],
+        "roi_extend_below_frac": 0.06,
+        "picked_on": "2026-12-12",
+        "_note": "Pixel positions belong to image_size and THIS camera position. Move the camera = pick again. u = 0 left edge .. 1 right edge of the panel; the ROI runs from v = 0 to v = 1 + roi_extend_below_frac.",
+        "piece_width_u": 0.2488,
+        "_piece_width_u": "shared piece width as a fraction of the panel width = median of the 3 columns measured on machine_correct_01.jpg (python vision\\segmentation.py --calibrate)"
+      }
     }
   },
   "segmentation": {
-    "_comment": "Step 2 (vision/segmentation.py). Processing settings, NOT decision thresholds. Starting values checked only on vision/reference/machine_correct_01.jpg (phone photo, 2026-12-12); re-check on laptop-camera photos.",
+    "_comment": "Step 2 (vision/segmentation.py). Processing settings, NOT decision thresholds. Card- and plywood-dependent values re-measured 2026-12-13 for the NEW cards on vision/reference/machine_correct_new_01.jpg (laptop camera 1920x1080, PROVISIONAL reference: glare rectangle not explained yet).",
     "side_margin_outer_col_frac": 0.14,
     "side_margin_divider_col_frac": 0.03,
     "_side_margin": "search window beyond the clicked box: 14% of a column width at the OUTER box edges (user asked 8% on 2026-12-12; raised to 14% in step 5 because the +-15% sideways-shift target is ~23 px = 11% of a column on the phone photo), 3% at a divider (a piece cannot pass through the acrylic divider)",
     "pieces_per_column": 3,
-    "piece_aspect_w_over_h": 0.6,
-    "_piece_aspect": "5 cm / 8.33 cm printed piece. Pieces counted as stack height / (SHARED piece width / aspect). Shared width = regions -> <profile> -> piece_width_u (python vision\\segmentation.py --calibrate on a correct photo), else the median of the 3 columns. machine_correct_01.jpg: counts 2.96 / 2.91 / 2.95",
+    "piece_aspect_w_over_h": 0.61,
+    "_piece_aspect": "NEW cards, measured 2026-12-13: width/height from the single-card photos 3,4,6,7,8 (clean outlines) 0.583-0.625, median 0.613; cards 1,2,5,9 ~0.60 by eye; in the machine column 1 ~0.62. Phone photos at a slight angle: +-3%. Pieces counted as stack height / (SHARED piece width / aspect).",
     "piece_count_tolerance": 0.5,
-    "_piece_count": "accepted count = 3 +- this; edited copies with one piece removed gave 1.9-2.1",
-    "boundary_search_frac": 0.1,
+    "_piece_count": "accepted count = 3 +- piece_count_tolerance. 0.5 kept for the new cards until the counts on machine_correct_new_01.jpg are measured after the 'camera' profile is clicked (Phase B step 5).",
+    "boundary_search_frac": 0.15,
+    "_boundary_search_frac": "0.15 approved by Youssef 2026-12-13: real seams sit up to 8% off an even split. Synthetic tests: real offset + test shift must stay within 0.15 at 100% of the margin target; at 150% it may exceed the window (documented).",
+    "seam_equal_height_tol": 0.08,
+    "seam_height_agree_tol": 0.04,
+    "seam_max_tilt_deg": 10.0,
+    "_seam": "Seams (2026-12-13, Youssef's rule): all cards have the same size, so the seams are anchored from the stack BOTTOM with one card height h and every slice must be within +-seam_equal_height_tol of h. h = stack height / 3 when it agrees (+-seam_height_agree_tol) with the card height from the piece width measured now x the calibrated card_h_u / piece_width_u; otherwise that card height (stack top not trusted). Overlap rule: the seam is the visible TOP EDGE OF THE LOWER CARD, read along the lower card's tilt (from its side edges, up to seam_max_tilt_deg). Real overlaps on machine_correct_new_01.jpg: 0-8 px.",
     "plywood_hue_search": [
       5,
-      35
+      45
     ],
-    "plywood_hue_tol": 5,
+    "plywood_hue_tol": 10,
     "plywood_sat_range": [
-      12,
+      8,
       140
     ],
     "plywood_min_value": 60,
-    "_plywood": "background = hue within plywood_hue_tol of the plywood hue peak found in each picture (OpenCV hue 0-180; 19 on the phone photo), saturation in range, value >= min",
+    "plywood_hue_bands": 6,
+    "_plywood_hue_bands": "the plywood hue peak is found separately in this many vertical bands of the panel (2 per column). NEW photo: plywood above the stacks is hue 21 / sat 35 over column 1, 26 / 16 over column 2, 35 / 9 over column 3 (light drifts left -> right); one global peak marked all of columns 2-3 as card. 1 = one peak for the whole picture (old behaviour).",
+    "plywood_grey": {
+      "max_sat": 20,
+      "min_value": 120,
+      "min_value_frac_of_plywood": 0.8
+    },
+    "_plywood_grey": "also background: very pale bright pixels (sat <= max_sat, value >= min_value) whatever their hue. NEW photo: plywood over column 3 is sat 7-9 (hue meaningless), column 2 sat 12-28. Card colours are more saturated (logo letters sat >= 26); pale spots inside a card are filled as enclosed holes. 2026-12-13: max_sat 15 -> 20: the pale plywood above column 2 measures S 15-20 (it flipped to 'card' with a 1% colour change); card pixels with S<=20 and V 120-212: 3.6% (filled by the stack hole filling). 2026-12-13 later: a pixel counts as pale if its sat <= max_sat in the raw picture OR after the white balance (SYNTHETIC dim picture: the white balance turned plywood of sat 15 into a bluish sat 26 -> taken as card, stack top at row 0). The value limit is min(min_value, 0.8 x median value of this picture's plywood): unchanged on the reference (0.8 x 160 = 128 > 120); on a SYNTHETIC dim picture the pale plywood above column 2 is V 115 (plywood median 116) and was taken as card. NOT VERIFIED.",
+    "_plywood": "background = hue within plywood_hue_tol of the plywood hue peak found in each picture (OpenCV hue 0-180), saturation in range, value >= min. NEW plywood 2026-12-13 (5/50/95 percentiles): hue 16/21/30, sat 9/32/75, value 129/160/178 (old phone photo: sat median 48). hue_tol 10 (was 5): the plywood in the SHADOW next to the dividers is redder (hue 10-19, sat 31-51); with +-6 column 1 measured 176 px wide instead of ~147 and counted 2.5 pieces; +-10 gives 2.96 / 2.95 / 2.94 (dry run 2026-12-13). sat >= 8 and 0% of the logo card (white letters hue ~119 sat ~31; orange hue 1-10). Plywood BEHIND the glare rectangle turns pinkish grey (hue 5-11 / 156-176) and is NOT recognised as plywood.",
     "min_stack_width_col_frac": 0.35,
     "top_margin_slice_frac": 0.05,
     "_top_margin": "search area starts this fraction of a slice height ABOVE the clicked top edge (user, 2026-12-12)",
@@ -120,18 +385,28 @@
     "_rows": "a row belongs to the stack if mask > 50% of the stack width, or edges > row_edge_frac_min with mask > row_mask_frac_with_edges",
     "max_hole_fill_slice_frac": 0.5,
     "min_end_segment_slice_frac": 0.1,
-    "_clean_up": "holes fully enclosed by piece pixels (up to 0.5 slice area) are filled; bits shorter than 10% of a slice height hanging at a stack end are dropped"
+    "trim_keep_gap_cover": 0.15,
+    "seam_uncertain_frac": 0.06,
+    "slice_x_bridge_card_frac": 0.2,
+    "_slice_x_bridge_card_frac": "2026-12-13: when finding a slice's left/right edges, gaps up to 20% of a card width are bridged, so a hole in pale art does not split one card into two halves (SYNTHETIC all-factors-50% mix 2: cell 2 cut to half its width). NOT VERIFIED.",
+    "_seam_uncertain_frac": "2026-12-13: a slice whose height differs more than 6% from the card height (reference photo: up to 4.7%) has an UNCERTAIN cut; if such a cell fails, the validator calls it borderline (retry, then error), never invalid. Found on the SYNTHETIC all-factors-100% picture (cut short by 8% -> layout +0.41 on a correct card). NOT VERIFIED.",
+    "_trim_keep_gap_cover": "2026-12-13: a short end bit is kept (not dropped) when the gap before it is still >= 15% card on average: a washed-out pale card (combined 50% synthetic picture), not a thin highlight across clean plywood. SYNTHETIC only, NOT VERIFIED.",
+    "_clean_up": "holes fully enclosed by piece pixels (up to 0.5 slice area) are filled; bits shorter than 10% of a slice height hanging at a stack end are dropped",
+    "max_piece_offset_frac": 0.3,
+    "_max_piece_offset_frac": "2026-12-13: a card's centre may be at most 30% of a card width from its column's calibrated centre (stack_u). Measured on machine_correct_new_01.jpg: up to 9.9% (cell 7); the margin allows +-15% shift on top; a card shifted 40% sideways -> error.",
+    "plywood_max_value_above_median": 42,
+    "_plywood_max_value_above_median": "2026-12-13: plywood is never brighter than (median plywood V in THIS picture) + 42. Measured on machine_correct_new_01.jpg outside the stacks: median V 170, pale-grey plywood p99.9 206 (cap 212). It moves with the light (a fixed cap broke brighter pictures). A blank / white card (V ~222 on the reference) is a card, not plywood."
   },
   "decision": {
-    "thresholds": "provisional_synthetic",
+    "thresholds": "provisional_cards",
     "_note": "Which section the step-6 decision (vision/puzzle_validator.py) uses. Switch to a section built from REAL photos once at least 5 correct + 5 wrong real photos exist."
   },
   "provisional_synthetic": {
-    "_note": "NOT VERIFIED on real photos. Chosen from SYNTHETIC pictures only (docs/TOLERANCES.md, 2026-12-12): 0 wrong synthetic pictures accepted at every level with these values.",
+    "_note": "NOT VERIFIED on real photos: PROVISIONAL thresholds for the NEW cards, chosen from SYNTHETIC pictures only (docs/TOLERANCES.md, 2026-12-13: candidate = lowest layout with 0 wrong accepted at every level + 0.05 safety; hist 0.65: hist never separates a wrong card in the synthetic set (wrong cards reach hist 0.98-0.99), the lowest correct hist at every level is 0.72, so 0.65 keeps correct pictures out of the 0.03 borderline band; the report's candidate 0.71 put the all-factors-50% mix 1 picture (hist 0.73) in the band -> error). The tiles and the synthetic pictures come from the same reference photo (machine_correct_new_01.jpg, PROVISIONAL), so these numbers must be redone from 5 correct + 5 wrong REAL photos. verified stays false, so live camera checks still answer error (Ahmed's guard).",
     "verified": false,
-    "source": "docs/TOLERANCES.md synthetic 2026-12-12",
-    "hist_min": 0.66,
-    "layout_min": 0.5,
+    "source": "docs/TOLERANCES.md synthetic 2026-12-13 (new cards, profile camera, 1920x1080)",
+    "hist_min": 0.65,
+    "layout_min": 0.55,
     "margin_min": 0.0,
     "borderline_band": {
       "hist": 0.03,
@@ -147,5 +422,424 @@
     "max_retries": 3,
     "time_budget_s": 8.0,
     "_timing_note": "3 frames per attempt (3-5 allowed), median per cell; up to 3 retries inside 8 s (backend bridge deadline 10 s, Pico timeout 15 s)"
+  },
+  "rectify": {
+    "_note": "Moving camera (2026-12-13): 4 ArUco markers on the front of the two outer channels (TL=0, TR=1 high; BL=3, BR=2 low). Each picture is straightened to the reference geometry by the marker homography, then the normal pipeline runs (profile camera). enabled = false until the REAL markers are on the machine and a real reference photo with them is stored: today the reference markers are SYNTHETIC (drawn). All gates are starting values, NOT VERIFIED. vision/rectify.py.",
+    "enabled": false,
+    "profile": "camera",
+    "aruco_dict": "DICT_4X4_50",
+    "hfov_deg": 70.0,
+    "_hfov_deg": "ASSUMED horizontal field of view of the laptop camera, only used to estimate the camera angles and distance (the wide gates). NOT VERIFIED: the real camera was not measured.",
+    "targets": {
+      "pitch_deg": 15.0,
+      "yaw_deg": 10.0,
+      "roll_deg": 5.0,
+      "distance_frac": 0.25,
+      "_note": "camera moves the check must tolerate (correct puzzle -> valid). The user's starting values, NOT VERIFIED; tested on SYNTHETIC pictures only."
+    },
+    "gates": {
+      "min_marker_side_px": 60.0,
+      "max_residual_px": 3.0,
+      "max_upscale": 1.7,
+      "min_sharpness": 8.0,
+      "max_pitch_deg": 30.0,
+      "max_yaw_deg": 25.0,
+      "max_roll_deg": 15.0,
+      "distance_ratio": [
+        0.6,
+        1.6
+      ],
+      "max_frame_motion_px": 3.0,
+      "panel_margin_px": 5.0,
+      "_note": "HARD gates: all 4 markers found; smallest marker side >= 60 px ('camera too far: markers too small'); residual of the 16 marker corners after the fit <= 3 px (markers on one plane); panel + ROI inside the picture; straightening enlarges at most x1.45 (resolution); sharpness of the straightened panel >= 8 (same scale as provisional_synthetic min_sharpness). WIDE gates (assumed field of view): pitch 30, yaw 25, roll 15 degrees, distance 0.6-1.6 x the reference. 3 frames: median marker corners; a corner moving > 3 px = 'camera moving' -> retry, error after the retries. All NOT VERIFIED.",
+      "_max_upscale": "2026-12-13: x1.45 -> x1.7. Inside the targets the far edge of the panel is enlarged up to x1.56 (pitch 15 + yaw 10 + roll 5 + 25% farther, SYNTHETIC). SYNTHETIC matching still gave the right answers up to x2.45 (correct valid, swap / rot180 / blank invalid with the exact cells), but a computer warp has no real sensor noise or focus loss, so x1.7 is a cautious starting value. NOT VERIFIED: re-measure with real photos.",
+      "_min_marker_side_px": "Measured in the RAW picture. A 30 mm marker is about 105 px on the reference (35 px/cm, docs/MACHINE_MEASUREMENTS.md); at the target corner (25% farther + 15 degrees pitch) about 72 px. NOT VERIFIED.",
+      "_max_residual_px": "Catches a bent or misread marker (corners that do not fit one plane). A sticker re-glued elsewhere after the reference photo is caught only if it moved about 32 px (0.9 cm) or more; up to about 25 px (0.7 cm) it still fits (SYNTHETIC, 30 mm markers). Re-run --store-reference whenever a sticker is re-glued."
+    },
+    "reference": {
+      "image": "reference/synthetic_markers/machine_correct_new_01_SYNTHETIC_markers.png",
+      "image_size": [
+        1920,
+        1080
+      ],
+      "synthetic": true,
+      "marker_corners_px": {
+        "0": [
+          [
+            511.55999755859375,
+            207.55999755859375
+          ],
+          [
+            616.4400024414062,
+            207.55999755859375
+          ],
+          [
+            616.4400024414062,
+            312.44000244140625
+          ],
+          [
+            511.55999755859375,
+            312.44000244140625
+          ]
+        ],
+        "1": [
+          [
+            1279.56005859375,
+            207.55999755859375
+          ],
+          [
+            1384.43994140625,
+            207.55999755859375
+          ],
+          [
+            1384.43994140625,
+            312.44000244140625
+          ],
+          [
+            1279.56005859375,
+            312.44000244140625
+          ]
+        ],
+        "2": [
+          [
+            1279.56005859375,
+            787.5599975585938
+          ],
+          [
+            1384.43994140625,
+            787.5599975585938
+          ],
+          [
+            1384.43994140625,
+            892.4400024414062
+          ],
+          [
+            1279.56005859375,
+            892.4400024414062
+          ]
+        ],
+        "3": [
+          [
+            511.55999755859375,
+            787.5599975585938
+          ],
+          [
+            616.4400024414062,
+            787.5599975585938
+          ],
+          [
+            616.4400024414062,
+            892.4400024414062
+          ],
+          [
+            511.55999755859375,
+            892.4400024414062
+          ]
+        ]
+      },
+      "_note": "SYNTHETIC markers drawn on the reference photo (no real markers exist yet): replace by a real photo with the printed markers (docs/VISION_SUCCESS_CRITERIA.md, rebuild plan)"
+    }
+  },
+  "machine": {
+    "_note": "From Ahmed, 2026-12-13, not measured by Youssef (docs/MACHINE_MEASUREMENTS.md). Used as sanity checks and for the SYNTHETIC sticker size; the segmentation keeps the ratio measured on the photo (piece_aspect_w_over_h 0.61).",
+    "card_cm": [
+      4.0,
+      7.0
+    ],
+    "outer_column_cm": [
+      5.0,
+      29.5
+    ],
+    "sticker_cm": 4.0,
+    "marker_cm": 3.0,
+    "marker_border_cm": 0.5,
+    "reference_px_per_cm": 35.0,
+    "_reference_px_per_cm": "Computed by Claude on machine_correct_new_01.jpg from the cards: width 145.0 px / 4 cm = 36.3 px/cm, height 236.7 px / 7 cm = 33.8 px/cm, mean 35.0. The 7% difference: see docs/MACHINE_MEASUREMENTS.md.",
+    "_final": "Final numbers from Ahmed, 2026-12-13, APPROXIMATE, not measured by Youssef: acrylic panel 29-30 x 29-30 cm, 3 channels of 5.5 cm, 1 cm walls between channels. 5 + 3 x 5.5 + 2 x 1 + 5 = 28.5 cm, 0.5-1.5 cm less than the panel width (docs/MACHINE_MEASUREMENTS.md).",
+    "panel_cm": [
+      29.5,
+      29.5
+    ],
+    "channel_cm": 5.5,
+    "divider_cm": 1.0,
+    "sticker_placement": {
+      "_note": "docs/MARKER_PLACEMENT.png / .md: stickers centred in each 5 cm outer strip; top stickers' top edge 3 cm below the top edge of the acrylic, bottom stickers' bottom edge 3 cm above its bottom edge. Not glued yet.",
+      "top_gap_cm": 3.0,
+      "bottom_gap_cm": 3.0
+    }
+  },
+  "archived_regions": {
+    "_comment": "Old region profiles, kept for old photos and tests. Never used by the live camera.",
+    "camera_laptop_old": {
+      "source": "vision/reference/machine_correct_new_01.jpg",
+      "image_size": [
+        1920,
+        1080
+      ],
+      "corner_source": "clicks",
+      "panel_corners_px": [
+        [
+          651.5,
+          172.8
+        ],
+        [
+          1245.4,
+          177.9
+        ],
+        [
+          1253.1,
+          928.0
+        ],
+        [
+          652.8,
+          926.7
+        ]
+      ],
+      "divider_clicks_px": [
+        [
+          846.1,
+          555.5
+        ],
+        [
+          1057.3,
+          561.9
+        ]
+      ],
+      "divider_u": [
+        0.3236,
+        0.6772
+      ],
+      "column_u": [
+        [
+          0.0,
+          0.3236
+        ],
+        [
+          0.3236,
+          0.6772
+        ],
+        [
+          0.6772,
+          1.0
+        ]
+      ],
+      "roi_extend_below_frac": 0.02,
+      "picked_on": "2026-12-13",
+      "_note": "Pixel positions belong to image_size and THIS camera position. Move the camera = pick again. u = 0 left edge .. 1 right edge of the panel; the ROI runs from v = 0 to v = 1 + roi_extend_below_frac.",
+      "piece_width_u": 0.2429,
+      "_piece_width_u": "shared piece width as a fraction of the panel width = median of the 3 columns measured on machine_correct_new_01.jpg (python vision\\segmentation.py --calibrate)",
+      "card_h_u": 0.3147,
+      "_card_h_u": "card height as a fraction of the panel height = median of (stack height / 3) of the 3 columns on machine_correct_new_01.jpg (--calibrate); used with piece_width_u for the seam search",
+      "stack_u": [
+        [
+          0.0158,
+          0.2738
+        ],
+        [
+          0.3877,
+          0.6289
+        ],
+        [
+          0.7361,
+          0.9739
+        ]
+      ],
+      "_stack_u": "x-range of each stack as fractions of the panel width on machine_correct_new_01.jpg (--calibrate): prior for finding a stack whose art looks partly like plywood",
+      "plywood_ref_bgr": [
+        146.0,
+        160.0,
+        170.0
+      ],
+      "_plywood_ref_bgr": "median B, G, R of the plywood outside the stacks on machine_correct_new_01.jpg (--calibrate): every picture is white-balanced to it before the plywood mask",
+      "cell_quads_px": [
+        [
+          [
+            662.0,
+            207.1
+          ],
+          [
+            809.8,
+            208.3
+          ],
+          [
+            810.8,
+            445.1
+          ],
+          [
+            662.5,
+            444.1
+          ]
+        ],
+        [
+          [
+            871.7,
+            211.8
+          ],
+          [
+            1016.0,
+            213.0
+          ],
+          [
+            1017.6,
+            443.4
+          ],
+          [
+            872.8,
+            442.5
+          ]
+        ],
+        [
+          [
+            1089.6,
+            216.6
+          ],
+          [
+            1232.4,
+            217.7
+          ],
+          [
+            1234.7,
+            444.8
+          ],
+          [
+            1091.4,
+            443.9
+          ]
+        ],
+        [
+          [
+            661.4,
+            444.1
+          ],
+          [
+            818.8,
+            445.1
+          ],
+          [
+            819.8,
+            683.5
+          ],
+          [
+            661.9,
+            682.8
+          ]
+        ],
+        [
+          [
+            882.8,
+            442.5
+          ],
+          [
+            1027.6,
+            443.4
+          ],
+          [
+            1029.3,
+            680.4
+          ],
+          [
+            884.0,
+            679.7
+          ]
+        ],
+        [
+          [
+            1082.4,
+            443.8
+          ],
+          [
+            1225.7,
+            444.7
+          ],
+          [
+            1228.0,
+            676.2
+          ],
+          [
+            1084.3,
+            675.6
+          ]
+        ],
+        [
+          [
+            680.0,
+            682.9
+          ],
+          [
+            826.8,
+            683.5
+          ],
+          [
+            827.8,
+            921.5
+          ],
+          [
+            680.5,
+            921.2
+          ]
+        ],
+        [
+          [
+            891.0,
+            679.8
+          ],
+          [
+            1039.3,
+            680.4
+          ],
+          [
+            1041.0,
+            923.0
+          ],
+          [
+            892.3,
+            922.6
+          ]
+        ],
+        [
+          [
+            1095.3,
+            675.6
+          ],
+          [
+            1238.0,
+            676.3
+          ],
+          [
+            1240.5,
+            924.4
+          ],
+          [
+            1097.2,
+            924.1
+          ]
+        ]
+      ],
+      "_cell_quads_px": "corners (TL TR BR BL) of cells 1-9 in the reference photo, written by make_tiles.py: where vision/cards.py expects the cards"
+    }
+  },
+  "provisional_cards": {
+    "_source": "vision/card_synth.py pictures (SYNTHETIC), docs/TOLERANCES.md; NOT VERIFIED on real photos",
+    "verified": false,
+    "pass_min": 0.48,
+    "pass_by_cell": {
+      "5": 0.58
+    },
+    "margin_min": 0.1,
+    "visible_min": 0.3,
+    "other_min": 0.55,
+    "absent_max": 0.25,
+    "absent_visible_min": 0.75,
+    "absent_dark_max": 190,
+    "min_identified": 3,
+    "fit_min": 1.5,
+    "min_brightness": 40,
+    "frames": 3,
+    "min_good_frames": 2,
+    "max_retries": 3,
+    "time_budget_s": 8.0,
+    "absent_unsure_max": 2,
+    "_note": "own = correlation of the visible part x sqrt(visible share). Chosen on SYNTHETIC pictures: a wrong card never reached more than 0.40 on a cell (0.53 for a mirrored card 5, the logo), the right card is at 0.83 in the middle. verified stays false: the live camera answers error (Ahmed's guard) until the team confirms on enough REAL photos.",
+    "absent_clipped_max": 0.12
   }
 }

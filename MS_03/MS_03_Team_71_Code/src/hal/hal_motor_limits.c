@@ -78,6 +78,7 @@ const char *hal_motor_driver_name(void) { return "MD10C"; }
 #endif /* TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C */
 
 static volatile uint64_t s_right_edge_us;
+static volatile uint64_t s_left_edge_us;
 
 /* Timestamp-only ISR (shared raw handler, coexists with CYW43 and the echo ISR). */
 static void __not_in_flash_func(limits_isr)(void)
@@ -85,11 +86,15 @@ static void __not_in_flash_func(limits_isr)(void)
     uint64_t t = time_us_64();
     uint32_t er = gpio_get_irq_event_mask(PIN_LIMIT_RIGHT) & GPIO_IRQ_EDGE_RISE;
     if (er) { gpio_acknowledge_irq(PIN_LIMIT_RIGHT, er); s_right_edge_us = t; }
+#if MOTOR_HOME_LIMIT_INSTALLED && RAIL_LIMIT_CONFIGURATION == RAIL_TWO_LIMITS
+    uint32_t el = gpio_get_irq_event_mask(PIN_LIMIT_LEFT) & GPIO_IRQ_EDGE_RISE;
+    if (el) { gpio_acknowledge_irq(PIN_LIMIT_LEFT, el); s_left_edge_us = t; }
+#endif
 }
 
 uint64_t hal_limit_last_activation_us(char side)
 {
-    return side == 'R' ? s_right_edge_us : 0;   /* only the far-end switch exists */
+    return side == 'R' ? s_right_edge_us : side == 'L' ? s_left_edge_us : 0;
 }
 
 void hal_limits_init(void)
@@ -97,10 +102,24 @@ void hal_limits_init(void)
     gpio_init(PIN_LIMIT_RIGHT);
     gpio_set_dir(PIN_LIMIT_RIGHT, GPIO_IN);
     gpio_pull_up(PIN_LIMIT_RIGHT);
-    gpio_add_raw_irq_handler_masked(1u << PIN_LIMIT_RIGHT, limits_isr);
+    uint32_t limit_mask = 1u << PIN_LIMIT_RIGHT;
+#if MOTOR_HOME_LIMIT_INSTALLED && RAIL_LIMIT_CONFIGURATION == RAIL_TWO_LIMITS
+    gpio_init(PIN_LIMIT_LEFT);
+    gpio_set_dir(PIN_LIMIT_LEFT, GPIO_IN);
+    gpio_pull_up(PIN_LIMIT_LEFT);
+    limit_mask |= 1u << PIN_LIMIT_LEFT;
+    gpio_set_irq_enabled(PIN_LIMIT_LEFT, GPIO_IRQ_EDGE_RISE, true);
+#endif
+    gpio_add_raw_irq_handler_masked(limit_mask, limits_isr);
     gpio_set_irq_enabled(PIN_LIMIT_RIGHT, GPIO_IRQ_EDGE_RISE, true);
     irq_set_enabled(IO_IRQ_BANK0, true);
 }
 
 bool hal_limit_right_raw(void) { return gpio_get(PIN_LIMIT_RIGHT) != 0; }
-bool hal_limit_left_raw(void)  { return false; } /* legacy API: no HOME switch is fitted */
+bool hal_limit_left_raw(void)  {
+#if MOTOR_HOME_LIMIT_INSTALLED && RAIL_LIMIT_CONFIGURATION == RAIL_TWO_LIMITS
+    return gpio_get(PIN_LIMIT_LEFT) != 0;
+#else
+    return false; /* SINGLE_FAR_LIMIT: GP20 is neither configured nor sampled */
+#endif
+}

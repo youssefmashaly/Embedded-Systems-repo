@@ -16,9 +16,11 @@ import re
 import sys
 from pathlib import Path
 
-import cv2
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "vision" imports
+import vision  # noqa: E402,F401  (sets the OpenCV camera variables: must come before cv2)
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "vision.camera" imports
+import cv2  # noqa: E402
+
 from vision.camera import CameraError, DEFAULT_WARMUP, open_camera, read_frame  # noqa: E402
 
 VISION_DIR = Path(__file__).resolve().parent

@@ -8,7 +8,8 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="color-scheme" content="dark light">
   <title>Pair C Dashboard</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cg fill='%2367e8f9'%3E%3Crect x='6' y='6' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='13' y='6' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='20' y='6' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='6' y='13' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='13' y='13' width='6' height='6' rx='1.5'/%3E%3Crect x='20' y='13' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='6' y='20' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='13' y='20' width='6' height='6' rx='1.5' opacity='.45'/%3E%3Crect x='20' y='20' width='6' height='6' rx='1.5' opacity='.45'/%3E%3C/g%3E%3C/svg%3E">
@@ -86,6 +87,11 @@
       </button>
     </div>
   </header>
+
+  <nav id="tabs" class="tabs" role="tablist" aria-label="Pages" hidden>
+    <button id="tab-play" class="tab" type="button" role="tab" aria-selected="true">PLAY</button>
+    <button id="tab-admin" class="tab" type="button" role="tab" aria-selected="false">ADMIN &middot; DEBUG</button>
+  </nav>
 
   <main id="main" tabindex="-1">
     <!-- 1. Loading -->
@@ -253,20 +259,20 @@ python -m backend.app</pre>
               <button type="button" id="reset-step-up" class="flag game-control">RESET STEP UP · +50 µs</button>
             </div>
             <label class="hint"><input type="checkbox" id="reset-cal-confirm"> For manual calibration, the gate is at its observed CLOSED position and I have the servo 5 V cutoff ready. I understand the first 1150 µs pulse can still cause a jump.</label>
-            <label class="hint"><input type="checkbox" id="test-reset-confirm"> I confirm motor 12 V is physically OFF, the gate path is clear, 600 µs moved DOWN in my manual test, and the servo 5 V cutoff is reachable. I will supervise the unverified return. The first 1150 µs pulse can still cause a jump.</label>
+            <label class="hint"><input type="checkbox" id="test-reset-confirm"> I confirm motor 12 V is physically OFF, the gate path is clear, 500 µs moved DOWN in my manual test, and the servo 5 V cutoff is reachable. I will supervise the return. The first 1150 µs pulse can still cause a jump.</label>
             <p id="hardware-test-result" class="hint" role="status" aria-live="polite">No bench command sent.</p>
             <dl class="kv">
               <dt>Raw sonar echo</dt><dd id="ht-sonar-raw" class="num">--</dd>
               <dt>Filtered echo</dt><dd id="ht-sonar-filtered" class="num">--</dd>
               <dt>Echo health</dt><dd id="ht-sonar-health">--</dd>
-              <dt>Configured echoes</dt><dd>HOME 2.30 · C1 2.90 · C2 9.90 · C3 16.20 cm (manual C3 band 16.00–16.30)</dd>
+              <dt>Configured echoes</dt><dd>HOME accepted 2.00–2.30 cm · C1 2.90 · C2 9.90 · C3 16.20 cm (manual C3 band 16.00–16.30)</dd>
               <dt>Near configured target</dt><dd id="ht-sonar-near">--</dd>
               <dt>GP14 reset PWM</dt><dd id="ht-reset-pwm">Press TEST RESET STATUS</dd>
               <dt>Reset calibration</dt><dd id="ht-reset-cal">--</dd>
               <dt>Reset test readiness</dt><dd id="ht-reset-test-ready">Awaiting Pico safety state</dd>
               <dt>Reset test sequence</dt><dd id="ht-reset-test-phase">IDLE</dd>
               <dt>GP14 commanded pulse</dt><dd id="ht-reset-test-pulse">PWM OFF</dd>
-              <dt>Reset test endpoints</dt><dd>1150 µs CLOSED · 600 µs requested DOWN/OPEN · 5 s hold</dd>
+              <dt>Reset test endpoints</dt><dd>1150 µs CLOSED · 500 µs DOWN/OPEN · smooth down, slow lift + 50 µs seat + 2 short pushes to 1150 · 6 s hold · interrupted cycle returns UP · then holds 1150</dd>
             </dl>
             <p class="hint">Near means echo proximity only; it does not verify carriage alignment or authorize movement.</p>
             <div class="hardware-motor-bench">
@@ -292,6 +298,102 @@ python -m backend.app</pre>
                 <dt>GP18 limit</dt><dd id="motor-bench-limit">--</dd>
               </dl>
               <p class="hint">A Pico acknowledgement confirms the PWM command, not visible motor rotation or safe rail direction. Record the shaft direction by eye.</p>
+            </div>
+            <div class="hardware-motor-bench" aria-labelledby="jog-h">
+              <h4 id="jog-h">MOTOR DIRECTION TEST · ATTACHED CARRIAGE</h4>
+                <p class="hint">Manually place the carriage near C2 with 12 V OFF first. Hold keeps PWM active while the Pico receives renewals, up to 2.0 cm or 4 seconds, within the 6–13.5 cm envelope. GP18, sonar loss and faults stop it sooner. A lost hold stops PWM within 400 ms. Keep the physical 12 V cutoff in hand. GP20 is not required.</p>
+              <label><input id="jog-confirm" type="checkbox"> Carriage starts in the clear central window, belt attached, gate path clear, and physical 12 V cutoff accessible.</label>
+              <label for="jog-duty">Requested PWM duty</label>
+              <select id="jog-duty"><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option><option value="35">35%</option><option value="40">40% maximum</option></select>
+              <div class="hardware-test-actions">
+                <button type="button" id="jog-a" class="flag game-control" style="touch-action:none">HOLD MOTOR A · GP17=0</button>
+                <button type="button" id="jog-b" class="flag game-control" style="touch-action:none">HOLD MOTOR B · GP17=1</button>
+                <button type="button" id="jog-stop" class="flag game-control">STOP MOTOR</button>
+              </div>
+              <dl class="kv">
+                <dt>Firmware phase</dt><dd id="jog-phase">--</dd>
+                <dt>Requested / actual PWM</dt><dd id="jog-pwm">--</dd>
+                <dt>Raw / filtered sonar</dt><dd id="jog-sonar">--</dd>
+                <dt>Start / end sonar</dt><dd id="jog-start-end">--</dd>
+                <dt>Signed distance change</dt><dd id="jog-delta">--</dd>
+                <dt>GP18</dt><dd id="jog-gp18">--</dd>
+                <dt>Real Pico result</dt><dd id="jog-result">--</dd>
+              </dl>
+            </div>
+            <div class="hardware-motor-bench" aria-labelledby="auto-rail-h">
+              <h4 id="auto-rail-h">AUTOMATIC RAIL TEST · LIVE PICO</h4>
+              <p class="hint">TIME ASSISTED · REAL SONAR VERIFIED. Arm guided calibration once, then use the existing protected central A/B jog. The Pico evaluates each settled run automatically. A measured LEFT cruise run permits supervised C1/C2; a lower duty run adds an approach profile. Save only after reviewing the real measurements.</p>
+              <div class="hardware-test-actions">
+                <button type="button" id="rail-cal-guide" class="flag game-control">CALIBRATE MOTOR · ARM CAPTURE</button>
+                <button type="button" id="rail-cal-save" class="flag game-control">SAVE MEASURED CALIBRATION</button>
+              </div>
+              <p id="rail-cal-eligibility" class="hint">Awaiting live Pico calibration status.</p>
+              <p class="hint">POSITIONING MODE: TIMED. ULTRASONIC: LIVE MONITORING ONLY. Confirm the physical starting reference with motor 12 V OFF, check the rail/cutoff confirmation, then click AUTO MOVE C1 or C2 once. No separate ARM click is needed. Elapsed PWM time cannot prove physical arrival. C3 and powered RIGHT return remain blocked until their physical protection and speed requirements pass.</p>
+              <label><input id="rail-home-confirm" type="checkbox"> Motor 12 V OFF; I placed the carriage at HOME, GP18 is released, and the path is clear.</label>
+              <label><input id="rail-column-confirm" type="checkbox"> Motor 12 V OFF; I physically checked the carriage at the column I am confirming. This is an operator reference, not a sensor measurement.</label>
+              <label><input id="rail-confirm" type="checkbox"> I checked GP18 LOW/HIGH behavior, cleared the rail, and can immediately cut motor 12 V. I will supervise this movement.</label>
+              <label><input id="rail-retreat-confirm" type="checkbox"> For LEFT RETREAT only: GP18 is mounted just past C3 and working. The carriage will be driven LEFT onto it, then automatically back HOME. I am holding the 12 V cutoff.</label>
+              <div class="hardware-test-actions">
+                <button type="button" id="rail-reference" class="flag game-control">CONFIRM MANUAL HOME (12 V OFF)</button>
+                <button type="button" id="rail-manual-c1" class="flag game-control">CONFIRM MANUAL C1</button>
+                <button type="button" id="rail-manual-c2" class="flag game-control">CONFIRM MANUAL C2</button>
+                <button type="button" id="rail-manual-c3" class="flag game-control">CONFIRM MANUAL C3</button>
+                <button type="button" id="rail-arm" class="flag game-control">ARM RAIL TEST</button>
+                <button type="button" id="rail-c1" class="flag game-control">AUTO MOVE C1</button>
+                <button type="button" id="rail-c2" class="flag game-control">AUTO MOVE C2</button>
+                  <button type="button" id="rail-reverse-c2" class="flag game-control">REVERSE C2 (TIMED)</button>
+                <button type="button" id="rail-c3" class="flag game-control">AUTO MOVE C3</button>
+                <button type="button" id="rail-sequence" class="flag game-control">AUTO RAIL SEQUENCE · C2 → C3 → C2</button>
+                <button type="button" id="rail-home" class="flag game-control">RETURN HOME</button>
+                <button type="button" id="rail-full" class="flag game-control">FULL RAIL · HOME → C1 → C2 → C3 → C2 → HOME</button>
+                <button type="button" id="rail-retreat" class="flag game-control">LEFT RETREAT · FIND GP18 → HOME</button>
+                <button type="button" id="rail-stop" class="flag game-control">STOP MOTOR</button>
+              </div>
+                <label><input id="rail-reverse-confirm" type="checkbox"> I physically checked that the carriage stopped at C2, the HOME path is clear, and the 12 V cutoff is accessible.</label>
+                <p id="rail-reverse-reason" class="hint">REVERSE C2 requires verified independent HOME-end protection. Equal motor-on time cannot prove HOME arrival.</p>
+              <p id="rail-retreat-reason" class="hint">LEFT RETREAT needs a known position (HOME/C1/C2/C3).</p>
+              <p id="rail-plan-preview" class="hint">Confirm a physical reference to preview timed movement.</p>
+                <p id="rail-timed-readiness" class="hint">Confirm manual HOME to enable a supervised timed column move.</p>
+              <dl class="kv">
+                <dt>Phase</dt><dd id="rail-phase">--</dd>
+                <dt>REAL ultrasonic distance (filtered)</dt><dd id="rail-distance">--</dd>
+                <dt>Target ± tolerance</dt><dd id="rail-target">--</dd>
+                <dt>Position error</dt><dd id="rail-error">--</dd>
+                <dt>GP17 / PWM</dt><dd id="rail-output">--</dd>
+                <dt>Arrival / refusal</dt><dd id="rail-reason">--</dd>
+                <dt>Limit configuration</dt><dd id="rail-home-switch">SINGLE FAR LIMIT · GP18</dd>
+                <dt>HOME sonar witness</dt><dd id="rail-home-ref">NOT RECORDED</dd>
+                <dt>Sonar change after PWM off</dt><dd id="rail-coast">--</dd>
+                <dt>Sonar quality / age</dt><dd id="rail-sonar-quality">--</dd>
+                <dt>HOME window</dt><dd id="rail-home-window">--</dd>
+                <dt>Last move / stop cause</dt><dd id="rail-last-move">--</dd>
+                <dt>Motor duty / run time</dt><dd id="rail-duty-history">--</dd>
+                <dt>Real sonar / time estimate</dt><dd id="rail-time-position">--</dd>
+                <dt>Planned / actual PWM-on time</dt><dd id="rail-time-plan">--</dd>
+                <dt>Measured motor calibration</dt><dd id="rail-calibration">--</dd>
+                <dt>Web request / stop source</dt><dd id="rail-web-request">--</dd>
+              </dl>
+            </div>
+            <div class="hardware-motor-bench" aria-labelledby="subsystem-h">
+              <h4 id="subsystem-h">AUTOMATIC SUBSYSTEM TEST · LIVE PICO</h4>
+              <p class="hint">Real MD10C movement, fresh sonar arrival, then GP15 DROP. Bench counts update only after the gate closes. Requires the same physical rail protections as automatic rail movement.</p>
+              <div class="hardware-test-actions">
+                <button type="button" id="sub-arm" class="flag game-control">ARM SUBSYSTEM</button>
+                <button type="button" id="sub-c1" class="flag game-control">AUTO C1 + DROP</button>
+                <button type="button" id="sub-c2" class="flag game-control">AUTO C2 + DROP</button>
+                <button type="button" id="sub-c3" class="flag game-control">AUTO C3 + DROP</button>
+                <button type="button" id="sub-sequence" class="flag game-control">AUTO C2 → C3 → C2</button>
+                <button type="button" id="sub-full" class="flag game-control">FULL AUTOMATIC SEQUENCE</button>
+                <button type="button" id="sub-stop" class="flag game-control">STOP EVERYTHING</button>
+              </div>
+              <dl class="kv">
+                <dt>Motor / gate phase</dt><dd id="sub-phase">--</dd>
+                <dt>Sequence step</dt><dd id="sub-progress">--</dd>
+                <dt>DROP phase</dt><dd id="sub-drop">--</dd>
+                <dt>Actual distance / target</dt><dd id="sub-sonar">--</dd>
+                <dt>Motor direction / PWM</dt><dd id="sub-output">--</dd>
+                <dt>Pico result / refusal</dt><dd id="sub-reason">--</dd>
+              </dl>
             </div>
           </section>
 
@@ -324,6 +426,27 @@ python -m backend.app</pre>
             <dt>Gate interlock ready</dt><dd id="safe-gates">--</dd>
             <dt>Motion blocked because</dt><dd id="safe-reason">--</dd>
           </dl>
+        </section>
+
+        <!-- Live camera: what the laptop camera sees right now. Information only, never sent to the Pico. -->
+        <section class="card span-12 live-cam" aria-labelledby="live-h">
+          <header class="card-head">
+            <h3 id="live-h">Live camera</h3>
+            <span id="lv-unverified" class="chip is-warn" hidden>UNVERIFIED · information only</span>
+            <span id="lv-camera" class="chip">--</span>
+          </header>
+          <div class="live-body">
+            <ol id="lv-cells" class="live-cells" aria-label="What the camera recognises in cells 1 to 9, row by row"></ol>
+            <div class="live-text">
+              <p id="lv-state" class="live-state">--</p>
+              <p id="lv-reason" class="muted">--</p>
+              <p id="lv-glare" class="live-glare" hidden><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg> <span id="lv-glare-text"></span></p>
+              <dl class="kv">
+                <dt>Camera picture mirrored</dt><dd id="lv-mirrored">--</dd>
+                <dt>Pictures checked</dt><dd id="lv-speed" class="num">--</dd>
+              </dl>
+            </div>
+          </div>
         </section>
 
         <!-- Controller report -->
@@ -383,8 +506,115 @@ python -m backend.app</pre>
         </details>
       </div>
     </section>
+    <!-- 6. PLAY tab (Tab 1): the player's game. The Pico owns the counts; this page only asks. -->
+    <section id="view-play" class="play" hidden>
+      <div class="marquee" aria-hidden="true"><span></span></div>
+      <div id="play-banner" class="play-banner" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-wifi-off"/></svg><span id="play-banner-text"></span>
+      </div>
+
+      <!-- Who controls the game: exactly one player phone. -->
+      <div id="play-claim" class="play-card play-center" hidden>
+        <p class="play-kicker">Player phone</p>
+        <h2 class="play-title">Ready to play?</h2>
+        <p id="play-claim-text" class="play-lead">Tap below to make this phone the controller. Only one phone can control the ride.</p>
+        <button id="play-claim-btn" class="arcade-btn arcade-go" type="button">THIS PHONE PLAYS</button>
+        <p id="play-claim-msg" class="play-msg" role="status" aria-live="polite"></p>
+      </div>
+
+      <!-- Welcome: PLAY asks the Pico to start a round (or waits for the operator's HOME check). -->
+      <div id="play-welcome" class="play-card play-center" hidden>
+        <p class="play-kicker">Team 71 presents</p>
+        <h2 class="play-title play-title-xl">WELCOME TO<br><span class="glow">PUZZLE DROP</span></h2>
+        <p class="play-lead">Rebuild the picture! Pick a column, ride the carriage there, and drop each piece when YOU are ready. Three pieces fill a column &mdash; fill all three columns to win the round.</p>
+        <ol class="play-steps">
+          <li><b>1</b><span>Pick a column</span></li>
+          <li><b>2</b><span>Press DROP when you are ready</span></li>
+          <li><b>3</b><span>Fill all 9 and watch the finale</span></li>
+        </ol>
+        <button id="play-start" class="arcade-btn arcade-go arcade-pulse" type="button">PLAY</button>
+        <p id="play-wait" class="play-lead play-wait" hidden>The ride operator is getting the next round ready&hellip;</p>
+      </div>
+
+      <!-- The game -->
+      <div id="play-game" class="play-card" hidden>
+        <div class="play-score">
+          <div><span class="play-kicker">Pieces dropped</span><b id="play-total" class="num">0 / 9</b></div>
+          <div class="play-where"><span class="play-kicker">Carriage</span><b id="play-where">--</b></div>
+        </div>
+        <div class="play-track" aria-hidden="true">
+          <span class="stop" data-stop="HOME">HOME</span><span class="stop" data-stop="C1">1</span>
+          <span class="stop" data-stop="C2">2</span><span class="stop" data-stop="C3">3</span>
+          <span id="play-cart" class="cart"></span>
+        </div>
+        <p id="play-pick" class="play-kicker play-pick">Which column do we need?</p>
+        <div class="play-columns">
+          <button id="play-col-1" class="col-btn" type="button" data-col="1"><span class="col-name">COLUMN 1</span><span class="bulbs"><i></i><i></i><i></i></span><span class="col-tag"></span></button>
+          <button id="play-col-2" class="col-btn" type="button" data-col="2"><span class="col-name">COLUMN 2</span><span class="bulbs"><i></i><i></i><i></i></span><span class="col-tag"></span></button>
+          <button id="play-col-3" class="col-btn" type="button" data-col="3"><span class="col-name">COLUMN 3</span><span class="bulbs"><i></i><i></i><i></i></span><span class="col-tag"></span></button>
+        </div>
+        <button id="play-drop" class="arcade-btn arcade-drop" type="button">DROP!</button>
+        <p id="play-status" class="play-status" role="status" aria-live="polite">Pick a column to start.</p>
+        <button id="play-stop" class="arcade-btn arcade-stop" type="button">STOP RAIL</button>
+      </div>
+
+      <!-- 9/9: the Pico waits 5 s, then drives HOME by itself. -->
+      <div id="play-homing" class="play-card play-center play-danger" hidden>
+        <svg class="icon play-warn-icon" aria-hidden="true"><use href="#i-alert"/></svg>
+        <h2 class="play-title">BE CAREFUL!<br>THE RAIL IS COMING HOME</h2>
+        <p id="play-count" class="play-count num" aria-live="assertive">5</p>
+        <p id="play-homing-text" class="play-lead">Hands away from the rail. All 9 pieces are in!</p>
+      </div>
+
+      <!-- Round finished: the LAPTOP camera checks the puzzle once, then congrats / try again. -->
+      <div id="play-done" class="play-card play-center" hidden>
+        <p class="play-kicker">Round complete &middot; 9 / 9</p>
+        <h2 id="play-done-title" class="play-title play-title-xl"><span class="glow">CHECKING&hellip;</span></h2>
+        <p id="play-done-text" class="play-lead">The laptop camera is looking at your puzzle.</p>
+        <ol id="play-result-cells" class="play-result-cells" aria-label="Puzzle pieces 1 to 9, row by row" hidden></ol>
+        <!-- Laptop only: the live camera picture, Clear Puzzle (one tick) and Check again. -->
+        <div id="play-done-op" class="play-done-op" hidden>
+          <img id="play-cam" class="play-cam" alt="Live laptop camera picture of the puzzle" hidden>
+          <p id="play-cam-off" class="play-note">Live camera picture: --</p>
+          <p id="play-check-reason" class="play-note"></p>
+          <label class="op-check"><input id="op-clear-confirm" type="checkbox">
+            <span>The reset gate area is clear (hands away) and the carriage is resting at HOME.</span></label>
+          <div class="op-actions">
+            <button id="op-clear" class="btn btn-primary" type="button">CLEAR PUZZLE</button>
+            <button id="op-recheck" class="btn" type="button">Check again</button>
+          </div>
+          <p id="op-clear-msg" class="play-msg" role="status" aria-live="polite"></p>
+        </div>
+        <button id="play-again" class="arcade-btn arcade-go" type="button" hidden>PLAY AGAIN</button>
+        <p id="play-again-msg" class="play-lead play-wait" hidden></p>
+      </div>
+
+      <!-- Operator panel: only on sessions that are NOT the player phone. -->
+      <div id="play-operator" class="play-card play-operator" hidden>
+        <h3>Ride operator</h3>
+        <dl class="op-grid">
+          <dt>Game</dt><dd id="op-game">--</dd>
+          <dt>Counts C1 / C2 / C3</dt><dd id="op-counts" class="num">--</dd>
+          <dt>Last Pico answer</dt><dd id="op-reason">--</dd>
+          <dt>Carriage</dt><dd id="op-position">--</dd>
+          <dt>Player phone</dt><dd id="op-player">--</dd>
+        </dl>
+        <label class="op-check"><input id="op-confirm" type="checkbox">
+          <span>The carriage is at HOME, motor PWM is off, the rail is clear, and I will hold the 12&nbsp;V cutoff for the whole game.</span></label>
+        <div class="op-actions">
+          <button id="op-start" class="btn btn-primary" type="button">Start new game (0/9)</button>
+          <button id="op-end" class="btn btn-ghost" type="button">End game</button>
+          <button id="op-stop" class="btn btn-ghost op-stop" type="button">STOP rail</button>
+          <button id="op-release" class="btn btn-ghost" type="button">Release player phone</button>
+          <button id="op-win" class="btn btn-ghost" type="button">Test WIN tone</button>
+          <button id="op-lose" class="btn btn-ghost" type="button">Test LOSE tone</button>
+        </div>
+        <p id="op-msg" class="play-msg" role="status" aria-live="polite"></p>
+      </div>
+    </section>
   </main>
 
   <script src="app.js"></script>
+  <script src="play.js"></script>
 </body>
 </html>

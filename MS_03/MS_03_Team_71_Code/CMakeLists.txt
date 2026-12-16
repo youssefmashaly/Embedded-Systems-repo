@@ -74,6 +74,9 @@ set(T71_RTOS_LOGIC ${T71_LOGIC}
     ${T71}/src/logic/motor_bench.c
     ${T71}/src/logic/manual_demo.c
     ${T71}/src/logic/reset_test.c
+    ${T71}/src/logic/auto_rail.c
+    ${T71}/src/logic/rail_cal_store.c
+    ${T71}/src/logic/manual_jog.c
     ${T71}/src/logic/console.c
     ${T71}/src/logic/diag_output.c
     ${T71}/src/logic/web_control.c

@@ -8,17 +8,19 @@ $P = "$env:USERPROFILE\.pico-sdk"
 & "$P\cmake\v4.3.4\bin\cmake.exe" --build b --target team71_final -j 4
 ```
 
-UF2: `b\team71_final.uf2`. This build is fail-closed for motor movement until MD10C direction and independent end protection/cutoff are physically verified and both `MOTOR_DIRECTION_VERIFIED=1` and `MOTOR_END_PROTECTION_VERIFIED=1` are set, then HOME echo and sensor sign are calibrated by USB with motor power OFF. Motor time is a watchdog, never position. See [CURRENT_HARDWARE_RUNBOOK.md](CURRENT_HARDWARE_RUNBOOK.md). Earlier `build` commands below are historical and may invoke a missing native `pioasm` build.
+UF2 for the latest clean Pico W / MD10C build: `b_stopclean\team71_final.uf2`. The installed mode uses GP18 only and never reads GP20. It permits supervised LEFT-only C1/C2 attempts after a fresh HOME witness; C3, automatic DROP, and RIGHT return remain blocked by the independent protection and stopping-verification flags. `rail reference` evaluates a non-moving nine-echo HOME window and requires five narrow-band inliers. The controller also accepts `rail arm|c1|c2|c3|home|sequence|full|retreat|stop|status`; physical-verification flags remain 0 in the supplied build. Motor time is a watchdog, never position. See [AUTO_RAIL_COMMISSIONING.md](AUTO_RAIL_COMMISSIONING.md) and [CURRENT_HARDWARE_RUNBOOK.md](CURRENT_HARDWARE_RUNBOOK.md). Earlier `build` commands below are historical and may invoke a missing native `pioasm` build.
 
 GP15 DROP boots at the physically observed CLOSED pulse of 2000 us; its OPEN pulse is 1000 us (LEFT). GP14 RESET boots SIO LOW with PWM OFF. The attached reset
 servo's guarded probe is enabled in this build, while automatic reset remains disabled. See
 [RESET_SERVO_ATTACHED_SAFETY.md](RESET_SERVO_ATTACHED_SAFETY.md) before applying servo 5 V.
 Do not treat a successful build as a measured 90-degree travel.
 
-**Experimental bench image:** `RESET_SERVO_EXPERIMENTAL_600US_ENABLED=1` in `config/tuning.h`
-allows only GP14 manual 50 us steps from a guarded first pulse of 1150 us down to 600 us.
-The 600..999 us range is **outside verified specifications for the attached servo**; 600 us
-has not been physically verified. Commands above 1150 us are blocked in the bench path. This
+**Experimental bench image:** `RESET_SERVO_EXPERIMENTAL_600US_ENABLED=1` is a legacy flag name.
+It allows GP14 manual 50 us steps from a guarded first pulse of 1150 us down to 550 us.
+The 550..999 us range is **outside verified specifications for the attached servo**; the team
+observed DOWN travel at 550 us, while the complete smooth return still needs observation.
+The supervised `rservo demo start` test uses 5 us updates, slower near endpoints, holds
+550 us for 5 seconds, then returns to 1150 us. Commands above 1150 us are blocked. This
 UF2 is for supervised testing only; set that flag back to 0 and rebuild for normal use.
 GP15 and MD10C limits are unchanged.
 

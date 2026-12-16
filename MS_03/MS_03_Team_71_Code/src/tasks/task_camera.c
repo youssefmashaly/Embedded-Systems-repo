@@ -33,6 +33,25 @@
 #include "lwip/sockets.h"
 #include "lwip/inet.h"
 
+/* lwIP is built with LWIP_PROVIDE_ERRNO: its socket calls store the error in lwIP's own global
+ * `int errno`, with lwIP's codes (EINPROGRESS 115). newlib's <errno.h> above turns `errno` into
+ * (*__errno()), a DIFFERENT variable that lwIP never writes, so the old code read 0 after
+ * every non-blocking connect and dropped the socket while the SYN was in flight
+ * (TCP_FAILED detail=0). Read lwIP's variable here; only valid right after a call returned -1. */
+#pragma push_macro("errno")
+#undef errno
+extern int errno;
+static int sock_errno(void) { return errno; }
+#pragma pop_macro("errno")
+
+/* Diagnostics for "wifi show" (written by this task only). */
+volatile uint32_t g_wifi_ip, g_wifi_mask, g_wifi_gw;
+volatile int32_t  g_wifi_tcp_err;
+volatile uint32_t g_wifi_sessions, g_wifi_session_ms, g_wifi_last_tx_ms, g_wifi_last_rx_ms;
+volatile uint32_t g_wifi_lines_sent, g_wifi_send_fails;
+volatile uint32_t g_wifi_tx_oversize, g_wifi_tx_qdrops, g_wifi_tx_max_len;
+const char *volatile g_wifi_last_end = "none yet";
+
 /* The configuration is chosen at RUN time (flash record > wifi_secrets.h > none), so the full
  * cyw43/lwIP path is always compiled and linked, whatever the build had. */
 static netcfg_sel_t s_cfg;
@@ -149,6 +168,17 @@ static void wait_without_link(uint32_t ms)
     }
 }
 
+/* Radio power save OFF. The default (PM2, 200 ms sleep) adds multi-second latency on a phone
+ * hotspot; with ~4 KB state lines at 1-5 Hz the send buffer then stalls > CAMERA_SEND_TIMEOUT_MS
+ * and the session drops and reconnects ("Wi-Fi jitters"). Costs some radio current. Applied at
+ * radio start and again after every join. */
+static void wifi_pm_off(void)
+{
+    cyw43_arch_lwip_begin();
+    (void)cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);
+    cyw43_arch_lwip_end();
+}
+
 static bool wifi_is_up(void)
 {
     cyw43_arch_lwip_begin();
@@ -174,7 +204,11 @@ static bool wifi_connect(void)
             xEventGroupSetBits(egStatus, STATUS_WIFI_UP);
             cyw43_arch_lwip_begin();
             uint32_t ip = cyw43_state.netif[CYW43_ITF_STA].ip_addr.addr;
+            g_wifi_mask = cyw43_state.netif[CYW43_ITF_STA].netmask.addr;
+            g_wifi_gw   = cyw43_state.netif[CYW43_ITF_STA].gw.addr;
             cyw43_arch_lwip_end();
+            g_wifi_ip = ip;
+            wifi_pm_off();
             app_log(TASK_CAMERA, LOG_WIFI_IP, 0, (int32_t)ip);
             return true;
         }
@@ -196,6 +230,13 @@ static void close_socket(void)
 }
 
 /* Non-blocking connect, completion polled with select() in CAM_SLICE_MS slices. */
+static bool tcp_fail(int32_t code)
+{
+    g_wifi_tcp_err = code;
+    set_state(CAMLINK_TCP_FAILED, code);
+    return false;
+}
+
 static bool tcp_connect(void)
 {
     set_state(CAMLINK_TCP_CONNECTING, 0);
@@ -203,17 +244,18 @@ static bool tcp_connect(void)
     memset(&a, 0, sizeof a);
     a.sin_family = AF_INET;
     a.sin_port = lwip_htons(s_cfg.cfg.port);
-    if (!inet_aton(s_cfg.cfg.host, &a.sin_addr)) { set_state(CAMLINK_TCP_FAILED, -2); return false; }
+    if (!inet_aton(s_cfg.cfg.host, &a.sin_addr)) return tcp_fail(-2);
 
     s_sock = lwip_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (s_sock < 0) { set_state(CAMLINK_TCP_FAILED, -3); return false; }
+    if (s_sock < 0) return tcp_fail(-3);
     int fl = lwip_fcntl(s_sock, F_GETFL, 0);
     lwip_fcntl(s_sock, F_SETFL, fl | O_NONBLOCK);
     int on = 1;
     lwip_setsockopt(s_sock, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof on);
 
-    if (lwip_connect(s_sock, (struct sockaddr *)&a, sizeof a) == 0) return true;
-    if (errno != EINPROGRESS) { set_state(CAMLINK_TCP_FAILED, errno); close_socket(); return false; }
+    if (lwip_connect(s_sock, (struct sockaddr *)&a, sizeof a) == 0) { g_wifi_tcp_err = 0; return true; }
+    int ce = sock_errno();
+    if (ce != EINPROGRESS) { close_socket(); return tcp_fail(ce ? ce : -4); }
 
     uint32_t start = now_ms();
     while (now_ms() - start < CAMERA_TCP_CONNECT_TIMEOUT_MS) {
@@ -226,15 +268,13 @@ static bool tcp_connect(void)
         if (n > 0) {
             int err = 0; socklen_t len = sizeof err;
             lwip_getsockopt(s_sock, SOL_SOCKET, SO_ERROR, &err, &len);
-            if (err == 0) return true;
-            set_state(CAMLINK_TCP_FAILED, err);
+            if (err == 0) { g_wifi_tcp_err = 0; return true; }
             close_socket();
-            return false;
+            return tcp_fail(err);           /* lwIP code: 104 reset/refused, 113 no route */
         }
     }
-    set_state(CAMLINK_TCP_FAILED, -1);    /* -1 = connect timeout */
     close_socket();
-    return false;
+    return tcp_fail(-1);                    /* -1 = no answer within the connect timeout */
 }
 
 /* Sends the whole buffer within CAMERA_SEND_TIMEOUT_MS. */
@@ -246,7 +286,7 @@ static bool send_all(const char *buf, int len)
         if (now_ms() - start >= CAMERA_SEND_TIMEOUT_MS) return false;
         int n = lwip_send(s_sock, buf + off, (size_t)(len - off), 0);
         if (n > 0) { off += n; continue; }
-        if (n < 0 && errno != EWOULDBLOCK && errno != EAGAIN) return false;
+        if (n < 0) { int e = sock_errno(); if (e != EWOULDBLOCK && e != EAGAIN) return false; }
         app_heartbeat(TASK_CAMERA);
         fd_set w; FD_ZERO(&w); FD_SET(s_sock, &w);
         struct timeval tv = { 0, (long)CAM_SLICE_MS * 1000 };
@@ -264,6 +304,9 @@ static const char *run_session(void)
     int n = proto_format_hello(s_tx, sizeof s_tx, g_boot_id);
     if (n < 0 || !send_all(s_tx, n)) return "send hello failed";
     proto_lineacc_init(&s_acc);
+    g_wifi_sessions++;
+    g_wifi_session_ms = g_wifi_last_tx_ms = now_ms();
+    g_wifi_last_rx_ms = 0;
     set_state(CAMLINK_UP, 0);
     uint32_t last_wifi_check = now_ms();
 
@@ -278,8 +321,12 @@ static const char *run_session(void)
         if (sv == SVC_WIFI_TIMEOUT) return "laptop silent (validation timeout)";   /* half-open suspected: reconnect */
         for (int sent = 0; sent < 3 && xQueueReceive(qWifiTx, &s_dashboard_tx, 0) == pdPASS; ++sent) {
             size_t bytes = strnlen(s_dashboard_tx.s, sizeof s_dashboard_tx.s);
-            if (bytes == 0 || bytes >= sizeof s_dashboard_tx.s || !send_all(s_dashboard_tx.s, (int)bytes))
+            if (bytes == 0 || bytes >= sizeof s_dashboard_tx.s || !send_all(s_dashboard_tx.s, (int)bytes)) {
+                g_wifi_send_fails++;
                 return "dashboard send failed";
+            }
+            g_wifi_lines_sent++;
+            g_wifi_last_tx_ms = now_ms();
         }
         if (now_ms() - last_wifi_check >= CAM_WIFI_CHECK_MS) {
             last_wifi_check = now_ms();
@@ -293,8 +340,10 @@ static const char *run_session(void)
         if (sel == 0) continue;
         int got = lwip_recv(s_sock, s_rx, sizeof s_rx, 0);
         if (got == 0) return "laptop closed the connection";
+        if (got > 0) g_wifi_last_rx_ms = now_ms();
         if (got < 0) {
-            if (errno == EWOULDBLOCK || errno == EAGAIN) continue;
+            int e = sock_errno();
+            if (e == EWOULDBLOCK || e == EAGAIN) continue;
             return "connection reset";
         }
         for (int i = 0; i < got; i++) {
@@ -328,7 +377,7 @@ static bool radio_init(void)
         /* cyw43_arch_init() must run inside a task with the scheduler started (sys_freertos mode). */
         s_radio_rc = cyw43_arch_init();
         s_radio_ok = s_radio_rc == 0;
-        if (s_radio_ok) cyw43_arch_enable_sta_mode();
+        if (s_radio_ok) { cyw43_arch_enable_sta_mode(); wifi_pm_off(); }
     }
     return s_radio_ok;
 }
@@ -429,7 +478,10 @@ static void run_wifi_test(void)
     if (got_ip) {
         cyw43_arch_lwip_begin();
         ip = cyw43_state.netif[CYW43_ITF_STA].ip_addr.addr;     /* network byte order */
+        g_wifi_mask = cyw43_state.netif[CYW43_ITF_STA].netmask.addr;
+        g_wifi_gw   = cyw43_state.netif[CYW43_ITF_STA].gw.addr;
         cyw43_arch_lwip_end();
+        g_wifi_ip = ip;
         xEventGroupSetBits(egStatus, STATUS_WIFI_UP);
     }
     wt_report(WT_GOT_IP, got_ip ? WT_PASS : (joined ? WT_FAIL : WT_SKIP), (int32_t)ip);
@@ -437,7 +489,7 @@ static void run_wifi_test(void)
     if (got_ip) {
         tcp = tcp_connect();
         close_socket();
-        wt_report(WT_TCP_CONNECT, tcp ? WT_PASS : WT_FAIL, tcp ? (int32_t)s_cfg.cfg.port : -1);
+        wt_report(WT_TCP_CONNECT, tcp ? WT_PASS : WT_FAIL, tcp ? (int32_t)s_cfg.cfg.port : g_wifi_tcp_err);
     } else {
         wt_report(WT_TCP_CONNECT, WT_SKIP, 0);
     }
@@ -491,6 +543,7 @@ void task_camera(void *arg)
         if (!tcp_connect()) { wait_without_link(camlink_backoff_next(&s_link)); continue; }
         camlink_backoff_reset(&s_link);
         const char *why = run_session();
+        g_wifi_last_end = why;
         cam_result_t r;
         if (camlink_channel_lost(&s_link, CH_WIFI, why, &r)) post(&r);   /* USB may still answer */
         close_socket();

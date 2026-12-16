@@ -71,9 +71,9 @@ def test_points_mode_dry_run_writes_nothing(tmp_path, monkeypatch):
     pts = ",".join("%d,%d" % p for p in CORNERS + DIVIDERS)
     assert pr.main(["--image", str(img_path), "--points", pts, "--dry-run", "--config", str(cfg_path)]) == 0
     assert json.loads(cfg_path.read_text(encoding="utf-8")) == {}
-    assert (tmp_path / "debug" / "regions_reference_photo.png").exists()
+    assert (tmp_path / "debug" / "regions_camera.png").exists()          # default profile = camera (new photo)
     assert pr.main(["--image", str(img_path), "--points", pts, "--config", str(cfg_path)]) == 0
-    assert "reference_photo" in json.loads(cfg_path.read_text(encoding="utf-8"))["regions"]
+    assert "camera" in json.loads(cfg_path.read_text(encoding="utf-8"))["regions"]
 
 
 def test_camera_width_height_are_requested(monkeypatch):
@@ -98,3 +98,15 @@ def test_camera_width_height_are_requested(monkeypatch):
     frame = camera.capture_frame(warmup=1, width=1280, height=720)
     assert cap.props == {camera.cv2.CAP_PROP_FRAME_WIDTH: 1280, camera.cv2.CAP_PROP_FRAME_HEIGHT: 720}
     assert frame.shape[:2] == (720, 1280)
+
+
+def test_archive_keeps_the_old_region_outside_regions(tmp_path):
+    path = tmp_path / "cfg.json"
+    path.write_text(json.dumps({"regions": {"camera": {"image_size": [1920, 1080], "source": "old"}}}), encoding="utf-8")
+    new = pr.build_region(CORNERS, DIVIDERS, SIZE)
+    pr.save_region(new, "camera", path, archive_as="camera_laptop_old")
+    cfg = json.loads(path.read_text(encoding="utf-8"))
+    assert cfg["archived_regions"]["camera_laptop_old"]["source"] == "old"
+    assert "camera_laptop_old" not in cfg["regions"]              # the live camera must see ONE profile of its size
+    with pytest.raises(pr.RegionError):                           # never overwrite an archive
+        pr.save_region(new, "camera", path, archive_as="camera_laptop_old")

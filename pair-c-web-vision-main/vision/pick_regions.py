@@ -5,7 +5,7 @@ You click 6 points on a photo; they are written to vision\vision_config.json und
 "regions" -> <profile>. Nothing is guessed: until you click, there is no region.
 
 Run (from the pair-c-web-vision-main folder, venv active):
-    python vision\pick_regions.py                                   # the phone reference photo
+    python vision\pick_regions.py                                   # machine_correct_new_01.jpg (1920x1080), profile camera
     python vision\pick_regions.py --image vision\test_images\x.jpg  # any photo
     python vision\pick_regions.py --camera 0 --width 1280 --height 720   # a fresh camera frame
 
@@ -19,7 +19,7 @@ Click order (the window title and the text at the top always say what to click n
 Keys:  u = undo last click   r = start again   s or Enter = save (after 6 clicks)   q or Esc = quit, save nothing
 
 Profiles: the phone photo and the laptop camera see the panel at different pixel positions, so each
-has its own entry. Default profile: "reference_photo" for --image, "camera" for --camera.
+has its own entry. Default profile: "camera" (the laptop camera at 1920x1080, since the new cards 2026-12-13).
 
 Optional printed corner markers (final machine): --markers tries the 4 ArUco markers (IDs 0-3,
 vision_config.json "aruco_dict"/"corner_ids") and, if ALL 4 are found, uses them for clicks 1-4;
@@ -32,13 +32,15 @@ import sys
 from datetime import date
 from pathlib import Path
 
-import cv2
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "vision" imports
+import vision  # noqa: E402,F401  (sets the OpenCV camera variables: must come before cv2)
+
+import cv2  # noqa: E402
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # so "vision.*" imports
 VISION_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = VISION_DIR / "vision_config.json"
-DEFAULT_IMAGE = VISION_DIR / "reference" / "machine_correct_01.jpg"
+DEFAULT_IMAGE = VISION_DIR / "reference" / "machine_correct_new_01.jpg"
 DEBUG_DIR = VISION_DIR / "debug"
 DEFAULT_EXTEND_BELOW = 0.06     # ROI goes 6% of the panel height BELOW the panel (lowest middle piece sticks out)
 
@@ -130,11 +132,19 @@ def divider_lines(region):
 
 
 # ------------------------------------------------------------------ config file
-def save_region(region, profile, config_path=CONFIG_PATH):
-    """Write region into config["regions"][profile]; every other key in the file is kept as it is."""
+def save_region(region, profile, config_path=CONFIG_PATH, archive_as=None):
+    """Write region into config["regions"][profile]; every other key in the file is kept as it is.
+    archive_as: first keep the region that is replaced under config["archived_regions"][archive_as]. NOT under
+    "regions": the live camera needs exactly ONE profile of its picture size there (exact-size rule)."""
     path = Path(config_path)
     cfg = json.loads(path.read_text(encoding="utf-8"))
     regions = cfg.setdefault("regions", {})
+    if archive_as and profile in regions:
+        archive = cfg.setdefault("archived_regions", {})
+        archive.setdefault("_comment", "Old region profiles, kept for old photos and tests. Never used by the live camera.")
+        if archive_as in archive:
+            raise RegionError("archived_regions already has '%s': leave --archive-as out, or use another name" % archive_as)
+        archive[archive_as] = regions[profile]
     regions.setdefault("_comment", "Written by vision/pick_regions.py from the user's clicks. One entry per "
                                    "camera set-up (profile). Not physical sizes: pixel positions in one picture.")
     regions[profile] = region
@@ -270,20 +280,22 @@ def parse_points(text):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Click the acrylic panel corners and the two dividers.")
     src = ap.add_mutually_exclusive_group()
-    src.add_argument("--image", default=str(DEFAULT_IMAGE), help="photo to click on (default: the phone reference photo)")
+    src.add_argument("--image", default=str(DEFAULT_IMAGE), help="photo to click on (default: machine_correct_new_01.jpg)")
     src.add_argument("--camera", type=int, default=None, help="take a fresh frame from this camera instead")
     ap.add_argument("--width", type=int, default=None, help="camera width to ask for, e.g. 1280")
     ap.add_argument("--height", type=int, default=None, help="camera height to ask for, e.g. 720")
     ap.add_argument("--warmup", type=int, default=30)
-    ap.add_argument("--profile", default=None, help="name of this set-up in the config (default reference_photo / camera)")
+    ap.add_argument("--profile", default=None, help="name of this set-up in the config (default camera)")
     ap.add_argument("--extend-below", type=float, default=DEFAULT_EXTEND_BELOW,
                     help="ROI extends this fraction of the panel height below the panel (default %.2f)" % DEFAULT_EXTEND_BELOW)
+    ap.add_argument("--archive-as", default=None, metavar="NAME",
+                    help="before replacing the profile, keep the old one under archived_regions -> NAME")
     ap.add_argument("--markers", action="store_true", help="try printed ArUco corner markers first (final machine only)")
     ap.add_argument("--points", default=None, help="no window: x1,y1,...,x6,y6 (for tests / repeating a pick)")
     ap.add_argument("--dry-run", action="store_true", help="do not write vision_config.json (overlay is still saved)")
     ap.add_argument("--config", default=str(CONFIG_PATH))
     args = ap.parse_args(argv)
-    profile = args.profile or ("camera" if args.camera is not None else "reference_photo")
+    profile = args.profile or "camera"
 
     img, source = load_image(args)
     h, w = img.shape[:2]
@@ -330,7 +342,13 @@ def main(argv=None):
     if args.dry_run:
         print("Dry run: vision_config.json NOT changed.")
         return 0
-    path = save_region(region, profile, args.config)
+    try:
+        path = save_region(region, profile, args.config, args.archive_as)
+    except RegionError as e:
+        print("ERROR: %s. Nothing saved." % e)
+        return 2
+    if args.archive_as:
+        print("Old '%s' region kept under archived_regions -> %s" % (profile, args.archive_as))
     print("Saved to %s  (regions -> %s)" % (path, profile))
     return 0
 

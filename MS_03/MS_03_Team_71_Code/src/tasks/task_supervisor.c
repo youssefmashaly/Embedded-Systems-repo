@@ -81,7 +81,10 @@ void task_supervisor(void *arg)
             if (ok) break;                                       /* one accepted result per step */
         }
         diag_cmd_t dc;
-        bool tone_test = xQueueReceive(qDiagCmd, &dc, 0) == pdPASS && dc.kind == DCMD_TONE_TEST;
+        uint8_t diag_tone = TONE_NONE;
+        if (xQueueReceive(qDiagCmd, &dc, 0) == pdPASS)
+            diag_tone = dc.kind == DCMD_TONE_WIN ? TONE_WIN : dc.kind == DCMD_TONE_LOSE ? TONE_LOSE :
+                        dc.kind == DCMD_TONE_TEST ? TONE_TEST : TONE_NONE;
 
         uint32_t faults = (uint32_t)xEventGroupGetBits(egFaults) & FAULT_ALL_MASK;
         rservo_status_t servo_status;
@@ -108,9 +111,9 @@ void task_supervisor(void *arg)
                 app_log(TASK_SUPERVISOR, LOG_QFULL, 4, (int32_t)web.button);
             }
         }
-        if (tone_test) sup_request_tone(&c, TONE_TEST);
+        if (diag_tone != TONE_NONE) sup_request_tone(&c, diag_tone);
 
-        if (c.stop_now) xTaskNotify(g_task[TASK_MOTOR], MOTOR_NOTIFY_STOP_NOW, eSetBits);
+        if (c.stop_now) xTaskNotify(g_task[TASK_MOTOR], MOTOR_NOTIFY_FSM_FAULT_STOP, eSetBits);
         if (c.stop_now && sup.out.state == FSM_FAULT && faults == 0)
             xEventGroupSetBits(egFaults, FAULT_SUPERVISOR);   /* FSM-level fault (e.g. gate timeout): latch system-wide */
         if (c.has_motion_cmd && xQueueSend(qMotionCmd, &c.motion_cmd, 0) != pdPASS) {

@@ -6,9 +6,10 @@ until we have the Project 4 PDF; tick what really happens and write down any dif
 ## A. Before the demo (day before)
 - [ ] `python -m pytest`: all passed (photo tests passed too, not skipped)
 - [ ] Access code chosen by the team and known by the presenters (not written in any committed file)
-- [ ] Markers glued on the board (inner corners touching the picture corners), board in its demo place
-- [ ] Laptop on its tape marks; `python vision\take_photo.py demo_check` shows the whole board
-- [ ] `python vision\score_test_images.py` on today's photos still gives the same kind of scores
+- [ ] Board in its demo place (no marker stickers: that idea is dropped)
+- [ ] Laptop on its tape marks; server NOT running: `python vision\take_photo.py demo_check` shows all 9 cards
+- [ ] Server running: the "Live camera" card says CORRECT with the correct puzzle and NOT CORRECT after swapping two cards
+- [ ] `verified` is true in `vision_config.json` (only after the real-photo checks), otherwise every check answers error
 - [ ] Pair B firmware speaks the protocol (`hello`, `state`, `validation_requested`, reads `validation_result`)
 
 ## B. Start-up

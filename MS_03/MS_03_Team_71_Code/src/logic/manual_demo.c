@@ -34,7 +34,13 @@ void manual_demo_sample(manual_demo_t *d, uint32_t seq, float cm, float raw_cm, 
         d->aligned = false; d->stable = 0; d->witness_status = DEMO_SENSOR_UNSTABLE; return;
     }
     if (!in_target_band(d->column, cm, tolerance)) {
-        d->aligned = false; d->stable = 0; d->witness_status = DEMO_WAITING; return;
+        /* A near-edge jitter sample may preserve progress, but never DROP permission. */
+        bool near = d->column != 3 &&
+                    fabsf(cm - manual_demo_target(d->column)) <= tolerance + MANUAL_DEMO_HYSTERESIS_CM;
+        d->aligned = false;
+        if (!near) d->stable = 0;
+        d->witness_status = near ? DEMO_ALIGNING : DEMO_WAITING;
+        return;
     }
     if (!in_target_band(d->column, raw_cm, tolerance)) {
         d->aligned = false; d->stable = 0; d->witness_status = DEMO_SENSOR_UNSTABLE; return;
@@ -46,6 +52,8 @@ void manual_demo_sample(manual_demo_t *d, uint32_t seq, float cm, float raw_cm, 
     } else if (d->stable < MANUAL_DEMO_FRESH_ECHOES) {
         d->stable++;
         d->aligned = d->stable >= MANUAL_DEMO_FRESH_ECHOES;
+    } else {
+        d->aligned = true;
     }
     d->last_cm = cm;
     d->witness_status = d->aligned ? DEMO_READY : DEMO_ALIGNING;

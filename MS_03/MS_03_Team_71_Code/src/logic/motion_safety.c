@@ -502,7 +502,8 @@ void ms_step(motion_safety_t *m, const ms_inputs_t *in, ms_outputs_t *out)
     if (m->duty > MOTOR_MAX_DUTY_PCT) m->duty = MOTOR_MAX_DUTY_PCT;
     out->duty = m->duty;
     out->dir = m->duty ? m->dir : 0;
-    out->dir_level = out->dir == 0 ? -1 : (int8_t)(out->dir > 0 ? m->cal.dir_right_level : !m->cal.dir_right_level);
+    uint8_t level_positive_x = m->cal.x_grows_right ? m->cal.dir_right_level : !m->cal.dir_right_level;
+    out->dir_level = out->dir == 0 ? -1 : (int8_t)(out->dir > 0 ? level_positive_x : !level_positive_x);
 }
 
 const char *ms_state_name(ms_state_t s)

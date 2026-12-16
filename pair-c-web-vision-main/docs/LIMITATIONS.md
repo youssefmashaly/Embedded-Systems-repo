@@ -7,19 +7,18 @@
    Confirm and Start Over, and what happens after "invalid", are guesses.
 3. **TA approval pending.** The course allows C/C++ only unless the TA approves otherwise. Python, OpenCV and a
    laptop-hosted web page are waiting for that approval.
-4. **Camera placement and lighting.** The check assumes the laptop stays on its tape marks, the whole board is
-   in view, and the four markers are visible. Moving the laptop, covering a marker, strong glare or a dark room
-   give `error`. The built-in camera has fixed focus and 640x480 resolution.
-5. **Thresholds come from our photos only.** They will be chosen from our own test photos, one board, one room.
-   Other light, another camera or another print of the picture may need new photos and new thresholds.
-   Until they are chosen, every check answers `error`.
-6. **Marker placement.** The code takes the markers' inner corners as the picture's corners. If the markers are
-   glued with a gap, the cells are cut in the wrong place.
-7. **Simple comparison.** Each cell is compared with the same reference cell (grayscale normalised correlation).
-   Two pieces that look almost the same in grayscale may not be told apart. A piece rotated by 180 degrees is
-   only caught if its pattern is not symmetric.
-8. **Timing.** The camera check must finish within 10 s (the Pico gives up after 15 s). If the camera hangs, the
-   answer is `error`, and the camera may still be busy for the next request.
+4. **Camera placement and lighting.** All 9 cards must be inside the picture and not much smaller or bigger than on
+   the reference photo. Reflections are tolerated, but a large nearly white reflection that covers a card hides it:
+   the answer is then `error`. Measured limits (computer-made pictures): `docs/TOLERANCES.md`.
+5. **Not verified.** The thresholds were chosen on computer-made pictures and checked on a few real photos of one
+   machine in one room. `verified` is false, so every live check answers `error` to the Pico.
+6. **Markers dropped.** The 4-sticker idea is not used; its code is kept but switched off.
+7. **What counts as the right card.** Cards are recognised by their drawing, less by colour. An older print of the
+   same card in the right cell counts as right. A blank card that is overexposed to pure white cannot be told from
+   glare: `error`, not `invalid`.
+8. **Timing.** One picture takes about 0.25 s to check on Youssef's laptop when it is not busy (about 4 per second),
+   much longer when other programs use the processor. The answer must come within 10 s (the Pico gives up after 15 s).
+   The server keeps the camera open, so no other program can use it at the same time.
 9. **Access code.** One shared code, kept in memory sessions; a server restart logs everyone out. The page is served
    on 127.0.0.1 only (the laptop itself). No HTTPS.
 10. **Distances.** `distance_cm` / `target_cm` come only from Pair A/B; the simulator always sends none ("--").

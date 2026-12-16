@@ -1,14 +1,206 @@
 {
-  "_note": "SYNTHETIC pictures made by vision/make_synthetic.py from machine_correct_01.jpg on 2026-12-12. NOT real photos; the reference tiles come from the same photo, so they are NOT evidence for the real machine.",
+  "_note": "SYNTHETIC pictures made by vision/make_synthetic.py from machine_correct_new_01.jpg on 2026-12-16 (profile camera). NOT real photos; the reference tiles come from the same photo, so they are NOT evidence for the real machine. expected: valid / invalid (exact wrong cells) / error / not_valid (invalid or error) / valid_or_error. markers = checked with the marker straightening ON (moving camera); the markers in these pictures are SYNTHETIC (drawn).",
+  "targets_at_100": {
+    "tilt_deg": 8.0,
+    "shift_x_frac": 0.15,
+    "stack_y_frac": 0.12,
+    "cut_frac": 0.05,
+    "scale": 0.1,
+    "perspective_frac": 0.03,
+    "brightness": 40.0,
+    "contrast": 0.25,
+    "gamma": 1.4,
+    "blur_frac": 0.02,
+    "noise": 8.0,
+    "glare_area": 0.1,
+    "reflection": 0.4
+  },
   "images": [
     {
       "file": "synthetic_valid_recomposed.jpg",
+      "group": "correct",
       "expected": "valid",
       "wrong_cells": [],
       "how": "correct puzzle re-drawn (pieces lifted and put back)"
     },
     {
+      "file": "synthetic_valid_tilt_deg+_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, tilt_deg+ at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_tilt_deg-_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, tilt_deg- at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_shift_x_frac+_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, shift_x_frac+ at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_shift_x_frac-_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, shift_x_frac- at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_stack_y_frac+_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, stack_y_frac+ at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_stack_y_frac-_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, stack_y_frac- at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_cut_frac+_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, cut_frac+ at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_cut_frac-_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, cut_frac- at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_scale+_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, scale+ at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_scale-_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, scale- at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_perspective_frac+_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, perspective_frac+ at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_perspective_frac-_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, perspective_frac- at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_brightness+_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, brightness+ at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_brightness-_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, brightness- at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_contrast+_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, contrast+ at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_contrast-_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, contrast- at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_gamma+_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, gamma+ at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_gamma-_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, gamma- at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_blur_frac_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, blur_frac at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_noise_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, noise at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_glare_area_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, glare_area at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_reflection_100.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, reflection at 100% of the target"
+    },
+    {
+      "file": "synthetic_valid_all-factors-50_mix1.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, all factors at 50% (mix 1)"
+    },
+    {
+      "file": "synthetic_valid_all-factors-50_mix2.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, all factors at 50% (mix 2)"
+    },
+    {
+      "file": "synthetic_valid_all-factors-50_mix3.jpg",
+      "group": "correct",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, all factors at 50% (mix 3)"
+    },
+    {
       "file": "synthetic_invalid_swap-in-column_2-5.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         2,
@@ -18,6 +210,7 @@
     },
     {
       "file": "synthetic_invalid_swap-in-column_1-4.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         1,
@@ -27,6 +220,7 @@
     },
     {
       "file": "synthetic_invalid_swap-in-column_6-9.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         6,
@@ -36,6 +230,7 @@
     },
     {
       "file": "synthetic_invalid_swap-in-column_5-8.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         5,
@@ -45,6 +240,7 @@
     },
     {
       "file": "synthetic_invalid_swap-between-columns_2-4.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         2,
@@ -54,6 +250,7 @@
     },
     {
       "file": "synthetic_invalid_swap-between-columns_1-9.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         1,
@@ -63,6 +260,7 @@
     },
     {
       "file": "synthetic_invalid_swap-between-columns_4-6.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         4,
@@ -72,6 +270,7 @@
     },
     {
       "file": "synthetic_invalid_rot180_5.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         5
@@ -80,6 +279,7 @@
     },
     {
       "file": "synthetic_invalid_rot180_9.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         9
@@ -88,6 +288,7 @@
     },
     {
       "file": "synthetic_invalid_rot180_4.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         4
@@ -96,6 +297,7 @@
     },
     {
       "file": "synthetic_invalid_rot90_1.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         1
@@ -104,6 +306,7 @@
     },
     {
       "file": "synthetic_invalid_rot90_5.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         5
@@ -112,6 +315,7 @@
     },
     {
       "file": "synthetic_invalid_blank_7.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         7
@@ -120,6 +324,7 @@
     },
     {
       "file": "synthetic_invalid_blank_5.jpg",
+      "group": "wrong",
       "expected": "invalid",
       "wrong_cells": [
         5
@@ -127,10 +332,1414 @@
       "how": "cell 5 replaced by a blank grey card"
     },
     {
+      "file": "synthetic_invalid_swap-in-column_3-6.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        3,
+        6
+      ],
+      "how": "cells 3 and 6 swapped (same column)"
+    },
+    {
+      "file": "synthetic_invalid_swap-between-columns_7-8.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        7,
+        8
+      ],
+      "how": "cells 7 and 8 swapped (different columns)"
+    },
+    {
+      "file": "synthetic_invalid_swap-between-columns_3-7.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        3,
+        7
+      ],
+      "how": "cells 3 and 7 swapped (different columns)"
+    },
+    {
+      "file": "synthetic_invalid_foreign_3.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        3
+      ],
+      "how": "cell 3 replaced by a foreign card (old card set, tile 5)"
+    },
+    {
+      "file": "synthetic_invalid_foreign_8.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        8
+      ],
+      "how": "cell 8 replaced by a foreign card (old card set, tile 1)"
+    },
+    {
+      "file": "synthetic_invalid_swap-in-column_2-5_all-factors-50.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        2,
+        5
+      ],
+      "how": "cells 2 and 5 swapped (same column), all factors at 50% (mix 1)"
+    },
+    {
+      "file": "synthetic_invalid_swap-between-columns_1-9_all-factors-50.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        1,
+        9
+      ],
+      "how": "cells 1 and 9 swapped (different columns), all factors at 50% (mix 2)"
+    },
+    {
+      "file": "synthetic_invalid_rot180_9_all-factors-50.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        9
+      ],
+      "how": "cell 9 turned 180 degrees, all factors at 50% (mix 3)"
+    },
+    {
+      "file": "synthetic_invalid_blank_5_all-factors-50.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        5
+      ],
+      "how": "cell 5 replaced by a blank grey card, all factors at 50% (mix 4)"
+    },
+    {
+      "file": "synthetic_invalid_foreign_3_all-factors-50.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        3
+      ],
+      "how": "cell 3 replaced by a foreign card (old card set, tile 5), all factors at 50% (mix 5)"
+    },
+    {
       "file": "synthetic_error_black-frame.jpg",
+      "group": "error",
       "expected": "error",
       "wrong_cells": [],
       "how": "all-black frame (camera covered / no picture)"
+    },
+    {
+      "file": "synthetic_error_very-dark.jpg",
+      "group": "error",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "correct puzzle, picture 85% darker (lights off)"
+    },
+    {
+      "file": "synthetic_error_very-blurry.jpg",
+      "group": "error",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "correct puzzle, strong blur (sigma 10% of a card width: camera far out of focus)"
+    },
+    {
+      "file": "synthetic_error_covered.jpg",
+      "group": "error",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "correct puzzle, 70% of the panel covered by a flat dark object (a hand)"
+    },
+    {
+      "file": "synthetic_invalid_missing_5.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        5
+      ],
+      "how": "cell 5 missing"
+    },
+    {
+      "file": "synthetic_invalid_missing_1.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        1
+      ],
+      "how": "cell 1 missing"
+    },
+    {
+      "file": "synthetic_invalid_missing_9.jpg",
+      "group": "wrong",
+      "expected": "invalid",
+      "wrong_cells": [
+        9
+      ],
+      "how": "cell 9 missing"
+    },
+    {
+      "file": "synthetic_error_empty-board.jpg",
+      "group": "error",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "empty board"
+    },
+    {
+      "file": "synthetic_outside_tilt20_5.jpg",
+      "group": "outside",
+      "expected": "not_valid",
+      "wrong_cells": [
+        5
+      ],
+      "how": "cell 5 tilted 20 degrees (beyond the +-8 degree margin)"
+    },
+    {
+      "file": "synthetic_outside_shift-x40_4.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "cell 4 shifted 40% of a card width sideways (beyond +-15%; still the right card in its own cell)"
+    },
+    {
+      "file": "synthetic_outside_shift-y40_8.jpg",
+      "group": "outside",
+      "expected": "not_valid",
+      "wrong_cells": [
+        8
+      ],
+      "how": "cell 8 shifted 40% of a card height up (beyond +-12%)"
+    },
+    {
+      "file": "synthetic_outside_tilt_deg+_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, tilt_deg+ at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_tilt_deg-_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, tilt_deg- at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_shift_x_frac+_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, shift_x_frac+ at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_shift_x_frac-_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, shift_x_frac- at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_stack_y_frac+_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, stack_y_frac+ at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_stack_y_frac-_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, stack_y_frac- at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_cut_frac+_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, cut_frac+ at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_cut_frac-_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, cut_frac- at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_scale+_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, scale+ at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_scale-_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, scale- at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_perspective_frac+_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, perspective_frac+ at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_perspective_frac-_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, perspective_frac- at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_brightness+_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, brightness+ at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_brightness-_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, brightness- at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_contrast+_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, contrast+ at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_contrast-_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, contrast- at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_gamma+_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, gamma+ at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_gamma-_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, gamma- at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_blur_frac_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, blur_frac at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_noise_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, noise at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_glare_area_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, glare_area at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_reflection_150.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, reflection at 150% of the target"
+    },
+    {
+      "file": "synthetic_outside_all-factors-100_mix1.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, all factors at 100% (mix 1)"
+    },
+    {
+      "file": "synthetic_outside_all-factors-100_mix2.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, all factors at 100% (mix 2)"
+    },
+    {
+      "file": "synthetic_outside_all-factors-100_mix3.jpg",
+      "group": "outside",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, all factors at 100% (mix 3)"
+    },
+    {
+      "file": "synthetic_outside_all-factors-150_mix1.jpg",
+      "group": "outside",
+      "expected": "any",
+      "wrong_cells": [],
+      "how": "correct puzzle, all factors at 150% (mix 1)"
+    },
+    {
+      "file": "synthetic_outside_all-factors-150_mix2.jpg",
+      "group": "outside",
+      "expected": "any",
+      "wrong_cells": [],
+      "how": "correct puzzle, all factors at 150% (mix 2)"
+    },
+    {
+      "file": "synthetic_outside_all-factors-150_mix3.jpg",
+      "group": "outside",
+      "expected": "any",
+      "wrong_cells": [],
+      "how": "correct puzzle, all factors at 150% (mix 3)"
+    },
+    {
+      "file": "synthetic_camera_valid_markers-only.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle with the SYNTHETIC markers, camera not moved",
+      "markers": true,
+      "note": null,
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_valid_pitch_deg+_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera pitch_deg at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 7.5
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_pitch_deg-_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera pitch_deg at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -7.5
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_pitch_deg+_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera pitch_deg at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 15.0
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_pitch_deg-_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera pitch_deg at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -15.0
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_pitch_deg+_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera pitch_deg at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 22.5
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_pitch_deg-_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera pitch_deg at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -22.5
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_yaw_deg+_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera yaw_deg at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "yaw_deg": 5.0
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_yaw_deg-_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera yaw_deg at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "yaw_deg": -5.0
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_yaw_deg+_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera yaw_deg at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "yaw_deg": 10.0
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_yaw_deg-_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera yaw_deg at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "yaw_deg": -10.0
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_yaw_deg+_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera yaw_deg at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "yaw_deg": 15.0
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_yaw_deg-_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera yaw_deg at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "yaw_deg": -15.0
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_roll_deg+_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera roll_deg at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "roll_deg": 2.5
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_roll_deg-_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera roll_deg at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "roll_deg": -2.5
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_roll_deg+_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera roll_deg at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "roll_deg": 5.0
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_roll_deg-_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera roll_deg at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "roll_deg": -5.0
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_roll_deg+_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera roll_deg at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "roll_deg": 7.5
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_roll_deg-_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera roll_deg at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "roll_deg": -7.5
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_distance_frac+_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera distance_frac at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "distance_frac": 0.125
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_distance_frac-_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera distance_frac at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "distance_frac": -0.125
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_distance_frac+_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera distance_frac at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "distance_frac": 0.25
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_distance_frac-_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera distance_frac at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "distance_frac": -0.25
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_distance_frac+_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera distance_frac at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "distance_frac": 0.375
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_distance_frac-_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera distance_frac at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "distance_frac": -0.375
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_offset_px+_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera offset_px at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "offset": [
+          60.0,
+          -30.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_offset_px-_50.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera offset_px at 50% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "offset": [
+          -60.0,
+          30.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_offset_px+_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera offset_px at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_offset_px-_100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera offset_px at 100% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_offset_px+_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera offset_px at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "offset": [
+          180.0,
+          -90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_offset_px-_150.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera offset_px at 150% of the target",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "offset": [
+          -180.0,
+          90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_all-moves-50_mix1.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, all camera moves at 50% (pattern 1) + lighting at 50%",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 7.5,
+        "yaw_deg": 5.0,
+        "roll_deg": 2.5,
+        "distance_frac": 0.125,
+        "offset": [
+          60.0,
+          -30.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_all-moves-50_mix2.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, all camera moves at 50% (pattern 2) + lighting at 50%",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -7.5,
+        "yaw_deg": -5.0,
+        "roll_deg": -2.5,
+        "distance_frac": -0.1,
+        "offset": [
+          -60.0,
+          30.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_all-moves-50_mix3.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, all camera moves at 50% (pattern 3) + lighting at 50%",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 7.5,
+        "yaw_deg": -5.0,
+        "roll_deg": -2.5,
+        "distance_frac": 0.125,
+        "offset": [
+          -60.0,
+          30.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_all-moves-100_mix1.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, all camera moves at 100% (pattern 1) + lighting at 50%",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": 10.0,
+        "roll_deg": 5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_all-moves-100_mix2.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, all camera moves at 100% (pattern 2) + lighting at 50%",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": -0.2,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_all-moves-100_mix3.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, all camera moves at 100% (pattern 3) + lighting at 50%",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_all-moves-150_mix1.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, all camera moves at 150% (pattern 1) + lighting at 50%",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 22.5,
+        "yaw_deg": 15.0,
+        "roll_deg": 7.5,
+        "distance_frac": 0.375,
+        "offset": [
+          180.0,
+          -90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_all-moves-150_mix2.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, all camera moves at 150% (pattern 2) + lighting at 50%",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -22.5,
+        "yaw_deg": -15.0,
+        "roll_deg": -7.5,
+        "distance_frac": -0.375,
+        "offset": [
+          -180.0,
+          90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_all-moves-150_mix3.jpg",
+      "group": "camera",
+      "expected": "valid_or_error",
+      "wrong_cells": [],
+      "how": "correct puzzle, all camera moves at 150% (pattern 3) + lighting at 50%",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 22.5,
+        "yaw_deg": -15.0,
+        "roll_deg": -7.5,
+        "distance_frac": 0.375,
+        "offset": [
+          -180.0,
+          90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_swap-in-column_2-5_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        2,
+        5
+      ],
+      "how": "cells 2 and 5 swapped (same column), all camera moves at 100% (pattern 1)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": 10.0,
+        "roll_deg": 5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_swap-in-column_2-5_all-moves-150.jpg",
+      "group": "camera",
+      "expected": "not_valid",
+      "wrong_cells": [
+        2,
+        5
+      ],
+      "how": "cells 2 and 5 swapped (same column), all camera moves at 150% (pattern 1)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 22.5,
+        "yaw_deg": 15.0,
+        "roll_deg": 7.5,
+        "distance_frac": 0.375,
+        "offset": [
+          180.0,
+          -90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_swap-between-columns_1-9_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        1,
+        9
+      ],
+      "how": "cells 1 and 9 swapped (different columns), all camera moves at 100% (pattern 2)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": -0.2,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_swap-between-columns_1-9_all-moves-150.jpg",
+      "group": "camera",
+      "expected": "not_valid",
+      "wrong_cells": [
+        1,
+        9
+      ],
+      "how": "cells 1 and 9 swapped (different columns), all camera moves at 150% (pattern 2)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -22.5,
+        "yaw_deg": -15.0,
+        "roll_deg": -7.5,
+        "distance_frac": -0.375,
+        "offset": [
+          -180.0,
+          90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_rot180_9_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        9
+      ],
+      "how": "cell 9 turned 180 degrees, all camera moves at 100% (pattern 3)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_rot180_9_all-moves-150.jpg",
+      "group": "camera",
+      "expected": "not_valid",
+      "wrong_cells": [
+        9
+      ],
+      "how": "cell 9 turned 180 degrees, all camera moves at 150% (pattern 3)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 22.5,
+        "yaw_deg": -15.0,
+        "roll_deg": -7.5,
+        "distance_frac": 0.375,
+        "offset": [
+          -180.0,
+          90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_blank_5_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        5
+      ],
+      "how": "cell 5 replaced by a blank grey card, all camera moves at 100% (pattern 1)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": 10.0,
+        "roll_deg": 5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_blank_5_all-moves-150.jpg",
+      "group": "camera",
+      "expected": "not_valid",
+      "wrong_cells": [
+        5
+      ],
+      "how": "cell 5 replaced by a blank grey card, all camera moves at 150% (pattern 1)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 22.5,
+        "yaw_deg": 15.0,
+        "roll_deg": 7.5,
+        "distance_frac": 0.375,
+        "offset": [
+          180.0,
+          -90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_foreign_3_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        3
+      ],
+      "how": "cell 3 replaced by a foreign card (old card set, tile 5), all camera moves at 100% (pattern 2)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": -0.2,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_foreign_3_all-moves-150.jpg",
+      "group": "camera",
+      "expected": "not_valid",
+      "wrong_cells": [
+        3
+      ],
+      "how": "cell 3 replaced by a foreign card (old card set, tile 5), all camera moves at 150% (pattern 2)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": -22.5,
+        "yaw_deg": -15.0,
+        "roll_deg": -7.5,
+        "distance_frac": -0.375,
+        "offset": [
+          -180.0,
+          90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_swap-between-columns_3-7_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        3,
+        7
+      ],
+      "how": "cells 3 and 7 swapped (different columns), all camera moves at 100% (pattern 3)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_outside_swap-between-columns_3-7_all-moves-150.jpg",
+      "group": "camera",
+      "expected": "not_valid",
+      "wrong_cells": [
+        3,
+        7
+      ],
+      "how": "cells 3 and 7 swapped (different columns), all camera moves at 150% (pattern 3)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 22.5,
+        "yaw_deg": -15.0,
+        "roll_deg": -7.5,
+        "distance_frac": 0.375,
+        "offset": [
+          -180.0,
+          90.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-TL.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker TL missing / covered, camera not moved -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-TL_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker TL missing / covered, all camera moves at 100% (pattern 1) -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": 10.0,
+        "roll_deg": 5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-TR.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker TR hidden by the carriage, camera not moved -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-TR_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker TR hidden by the carriage, all camera moves at 100% (pattern 2) -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": -15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": -0.2,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-BR.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker BR hidden by the carriage, camera not moved -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-BR_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker BR hidden by the carriage, all camera moves at 100% (pattern 3) -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-BL.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker BL missing / covered, camera not moved -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_valid_hidden-BL_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "valid",
+      "wrong_cells": [],
+      "how": "correct puzzle, marker BL missing / covered, all camera moves at 100% (pattern 1) -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": 10.0,
+        "roll_deg": 5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_swap-in-column_2-5_hidden-BR_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        2,
+        5
+      ],
+      "how": "cells 2 and 5 swapped, marker BR hidden by the carriage, all camera moves at 100% -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": 15.0,
+        "yaw_deg": 10.0,
+        "roll_deg": 5.0,
+        "distance_frac": 0.25,
+        "offset": [
+          120.0,
+          -60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_invalid_rot180_9_hidden-TR_all-moves-100.jpg",
+      "group": "camera",
+      "expected": "invalid",
+      "wrong_cells": [
+        9
+      ],
+      "how": "cell 9 turned 180 degrees, marker TR hidden by the carriage, all camera moves at 100% -> DEGRADED",
+      "markers": true,
+      "note": "DEGRADED",
+      "camera_move": {
+        "pitch_deg": -15.0,
+        "yaw_deg": -10.0,
+        "roll_deg": -5.0,
+        "distance_frac": -0.2,
+        "offset": [
+          -120.0,
+          60.0
+        ]
+      }
+    },
+    {
+      "file": "synthetic_camera_error_markers-TR-BR-hidden.jpg",
+      "group": "camera",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "correct puzzle, markers TR and BR hidden by the carriage (2 missing)",
+      "markers": true,
+      "note": null,
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_error_markers-TL-BL-covered.jpg",
+      "group": "camera",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "correct puzzle, markers TL and BL covered (2 missing)",
+      "markers": true,
+      "note": null,
+      "camera_move": null
+    },
+    {
+      "file": "synthetic_camera_error_far.jpg",
+      "group": "camera",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera twice as far (markers about 45 px)",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "distance_frac": 1.0
+      }
+    },
+    {
+      "file": "synthetic_camera_error_oblique.jpg",
+      "group": "camera",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera 45 degrees from above",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "pitch_deg": 45.0
+      }
+    },
+    {
+      "file": "synthetic_camera_error_blurry.jpg",
+      "group": "camera",
+      "expected": "error",
+      "wrong_cells": [],
+      "how": "correct puzzle, camera turned 5 degrees and far out of focus",
+      "markers": true,
+      "note": null,
+      "camera_move": {
+        "yaw_deg": 5.0
+      }
     }
   ]
 }

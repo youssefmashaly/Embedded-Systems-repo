@@ -7,7 +7,7 @@ Status: firmware and backend code contract for `team71_final` on Pico W. USB and
 - USB serial (CDC) between the Pico and the laptop. One JSON object per line, ending `\n`, UTF-8.
 - Only lines that START with `{` are protocol. Any other line is a human debug log: the backend ignores it
   for logic and may show it in a debug panel. So Pair B can keep its current `[  1.234] ...` log lines.
-- USB line limit 2048 bytes to carry detailed sonar and motor bench telemetry. Unknown fields must be ignored. Camera request/reply lines remain below 512 bytes on TCP.
+- USB state line limit 4096 bytes to carry the complete sonar, motor, rail, jog, demo and reset snapshot. JSON numeric values must not contain a leading `+`. Unknown fields must be ignored. Camera request/reply lines remain below 512 bytes on TCP.
 
 Unloaded MD10C bench diagnostics are fixed text commands over the same USB CDC link. A new firmware announces `"bench_proto":2` in `hello`; the backend refuses motor bench actions without it. `motor bench arm unloaded [1|2|3]` selects one bounded pulse (10%/150 ms, 20%/250 ms, or 30%/300 ms). `motor bench a` and `motor bench b` use GP17 levels 0 and 1; `motor bench stop` sends the direct motor-task STOP notification. The Pico replies `[MOTOR-BENCH] QUEUED` first, then a motor-task `ARMED`, `STARTED_A/B`, `COMPLETED`, or `REFUSED_*` line with `level`, requested duty/duration, HAL-commanded duty, and guard reason. `QUEUED` alone never means PWM was commanded. The `state.motion` snapshot carries `bench_result_seq`, `bench_last_result`, `bench_level`, `bench_completed_level`, and guard bits for diagnosis if a reply is lost. None of these commands authorizes rail movement.
 - Only ONE program can open the COM port at a time: close the VS Code Serial Monitor before starting the backend.
@@ -17,7 +17,7 @@ Unloaded MD10C bench diagnostics are fixed text commands over the same USB CDC l
 - For a real Wi-Fi dashboard, run `python -m backend.app --wifi-listen 0.0.0.0:5005`. The Pico W connects to the laptop as a TCP client and the backend's single `PicoBridge` owns this session. It carries the same JSON-line state, six game controls and `control_ack`, bounded hardware-test commands and replies, and camera validation requests/results as USB. Telemetry is subscribed with `telemetry on`; the Pico forwards only allowlisted dashboard commands to its existing Diagnostics parser and FSM. The backend waits for a Pico W `hello` and a fresh authoritative `state` before accepting actions. TCP/USB transport success alone never means an actuator moved.
 - `--wifi-listen` is exclusive with `--port` and the legacy `--pico-listen`; one website transport owns controls. USB diagnostics remain available, but USB actuation requests are refused while the Wi-Fi dashboard is subscribed. USB STOP remains available. A camera-only Wi-Fi listener does not claim dashboard ownership.
 - The existing `--pico-listen 0.0.0.0:5005` mode still provides a **camera-only** Wi-Fi link alongside a USB dashboard. The Pico connects outbound in both modes. For a real Wi-Fi dashboard, use `--wifi-listen`, not `--pico-listen`.
-- Pico TCP inbound camera replies and dashboard commands remain bounded to 512 B; dashboard state/ack outbound lines may be up to 2048 B.
+- Pico TCP inbound camera replies and dashboard commands remain bounded to 512 B; dashboard state/ack outbound lines may be up to 4096 B.
 - On TCP the Pico sends `hello` and `validation_requested` (with an extra `session_id`, ignored on USB). The listener
   answers `validation_result` and also copies `session_id`, `boot_id` and `reason`.
 - USB and TCP share ONE validator (`SharedValidator`): a request seen on both channels runs the camera check once and
@@ -123,6 +123,127 @@ and safety messages, with no periodic state stream.
 task routes camera requests over USB when USB is open and the saved `link` mode permits it (`usb` or
 `both`), so USB-only camera validation is available in code. Wi-Fi TCP port 5005 remains supported for
 `wifi` or `both`. Neither route changes the requirement for real camera calibration photographs.
+
+### 3.4 Integrated automatic subsystem (bench counters)
+
+The authenticated, allowlisted hardware-test bridge sends `sub arm`, `sub c1`,
+`sub c2`, `sub c3`, `sub sequence` (C2-C3-C2 with three DROP cycles),
+`sub full` (HOME-C1-C2-C3-C2-HOME, DROP at each column), or `sub stop`.
+Each request uses the existing backend `request_id`; the Pico's monotonic
+`auto_rail.result_seq` and `phase/reason` correlate its response. `DROP_WAIT`
+means the motor has stopped and the actuator result is pending.
+`ARRIVED_AND_DROP_CLOSED_BENCH_COUNTED` or `SUBSYSTEM_SEQUENCE_COMPLETED`
+is terminal. `auto_drop.phase/seq/ok/reason` and `manual_demo.counts` come
+from the Pico. The website displays those counts as BENCH counts only while
+`auto_rail.subsystem_mode` is true. Normal game counts remain separate.
+`sub stop` requests motor PWM off and a GP15 close; the physical 12 V cutoff
+is the independent emergency measure.
+
+In the installed single-far-limit setup, `rail arm` may report
+`ARMED_SUPERVISED_LEFT_ONLY_C1_C2` after a fresh HOME witness. In that mode
+only the existing `rail c1` and `rail c2` buttons may drive GP17=0 physically
+LEFT toward
+larger sonar distances. A stable stopped arrival reports
+`ARRIVED_SUPERVISED_LEFT_ONLY_3_ECHOES`. The mode never reverses to correct
+overshoot and refuses C3, HOME return, sequences and integrated DROP. The
+`auto_rail.left_only` field identifies this limited session. Full routes
+retain the independent end-protection, target and coast commissioning gates.
+The Pico `auto_rail.move_id` increments for each movement segment. `move_start_cm`,
+`move_end_cm`, `move_delta_cm`, `move_dir_gp17`, `max_actual_pwm_pct`, `motor_on_ms`,
+`last_phase`, and `last_reason` retain the first terminal movement result after
+a later STOP. The authenticated web request retains its own `request_id` and
+`source`; these are distinct from the Pico move ID. `sonar_detail` carries raw
+and filtered readings, status, age, HOME baseline and HOME witness spread.
+`SENSOR_PAUSE` commands PWM zero while a short echo failure is assessed; loss
+beyond the firmware deadline becomes `SONAR_LOST_OR_STALE`.
+
+Timed routes from a known (operator-confirmed or tracked) position are planned by the
+firmware. `auto_rail.route_ms[4]` gives the motor-on time to HOME/C1/C2/C3.
+`route_adj_ms[4]` gives the signed bench correction, which can be negative (for example
+C3->C2). `route_dir[4]` gives the direction, and `route_block[4]` gives the refusal reason.
+The LEFT RETREAT button sends `rail_retreat` -> `rail seek`. The carriage drives LEFT from
+the known position past C3 until GP18 trips; `seek_ms` is the bound and `seek_block` is the
+refusal reason. The web request completes when the Pico reports
+`LIMIT_SEEK_GP18_REACHED_RETURN_PENDING`. The Pico then makes one automatic RIGHT return of
+the C3->HOME time plus the measured time past C3, reported as
+`gp18_return.past_c3_ms`/`return_ms`. FAULT_LIMIT_RIGHT stays latched until the operator
+clears it. If no GP18 trip happens by the bound, the result is
+`LIMIT_SEEK_GP18_NOT_FOUND_PWM_OFF` and there is no return.
+
+**Player game (PLAY tab).** The Pico owns the game. The fields are in `auto_rail.game`:
+`active`, `counts[3]`, `total`, `state`, `reason`, `seq`, `home_in_ms` and `per_column` (3).
+The `state` values are:
+
+- `NONE`
+- `PLAYING`
+- `HOMING_COUNTDOWN`
+- `RETURNING_HOME`
+- `COMPLETE_HOME_ESTIMATED`
+- `ENDED_BY_OPERATOR`
+- `ABORTED_STOPPED`
+- `ABORTED_FAULT`
+- `AUTO_HOME_REFUSED_USE_ADMIN`
+
+The operator starts a game with `rail_game_start` (hardware-test route, `confirmed_rail` required).
+The backend first sends `rail manualhome`, then `rail gamestart`. `rail_game_end` sends `rail gameend`.
+
+Only the one player-phone session may call `POST /api/game`, with `c1`/`c2`/`c3`/`drop`/`stop`.
+These become the timed column runs `rail c1..c3`, `rail gamedrop` and `rail stop`. The phone gets the
+lock with `POST /api/game/claim`. Any other logged-in session releases it with `/api/game/release`.
+While the phone holds the lock, the admin routes refuse it.
+
+`rail gamedrop` cycles GP15 only while the carriage rests at a tracked column holding fewer than
+3 pieces. The Pico counts a drop only after the gate is commanded closed. After the 9th drop
+the Pico waits 5 s (`home_in_ms`), and the page shows the warning. Then the Pico runs one timed
+RIGHT move HOME. Any STOP or fault ends the game. The game commands answer through `game.seq`
+and `game.reason`. The buzzer has `buzz_win` -> `buzz win` and `buzz_lose` -> `buzz lose`.
+The camera check is not wired to the game yet.
+
+Time-assisted rail calibration uses the existing authenticated hardware-test
+route with allowlisted `rail_calibrate` -> `rail calibrate` and
+`rail_cal_save` -> `rail calsave`. The first command only arms measurement; it
+does not move GP16. The Pico automatically evaluates each completed,
+motor-off central-section jog after three stable settled echoes. A valid first
+run becomes that direction's cruise profile. A later lower-duty run adds an
+approach profile. One measured LEFT cruise run permits only the supervised
+C1/C2 session; full routes still require their physical protection checks.
+The browser sends `jog release` when a held A/B button is released. This stops
+the jog without cancelling the rail calibration session. Explicit STOP MOTOR
+sends `jog stop` and cancels rail movement. The save command accepts a valid
+settled record when PWM is off, GP18 is LOW, no fault or actuator cycle is
+active and the motor bench is disarmed; its refusal names the failed guard.
+The older explicit capture commands remain accepted for diagnostics.
+`auto_rail.calibration` has four compact records ordered GP17=0 approach,
+GP17=0 cruise, GP17=1 approach, GP17=1 cruise. Each record is
+`[pwm_pct, cm_per_s, coast_cm, valid_0_or_1]`. The status also carries
+`calibration_armed`, `calibration_saved`, and the exact `calibration_reason`.
+After review, the explicit save command writes a CRC-checked record to a
+separate flash sector; a target/direction configuration change invalidates it.
+`planned_motor_on_ms` and `estimated_time_position_cm` are
+calculations, while `sonar_detail.raw_cm` and `filtered_cm` are sensor data.
+`auto_rail` also reports `planned_travel_cm`, cruise/approach/ramp milliseconds,
+the selected profile, and the applicable watchdog. Supervised LEFT-only C1/C2
+uses a bounded 15-second motor-on watchdog and 17-second move deadline; the
+backend waits 20 seconds for a terminal result. HOME witness readings must be
+fresh and inside 2.00–2.30 cm; C1 still has a separate narrow target band.
+`ARRIVED` still requires three fresh stopped sensor readings in the target
+band. A timed stop outside the band reports `POSITION_UNVERIFIED...` and
+does not start DROP or advance a BENCH count.
+
+## Timed rail trial over LIVE USB
+
+The authenticated LIVE hardware allowlist supports `rail_manual_home`
+(`rail manualhome`) and `rail_manual_c1/c2/c3` (`rail manualc1/c2/c3`). Each
+requires explicit operator confirmation with motor power off; no sonar
+reference is inferred. `rail c1/c2/c3` or `rail home` requests one timed
+movement directly from the confirmed reference; a separate `rail arm` is
+optional. The reference expires after 60 seconds and is consumed by the run.
+Current physical
+commissioning permits LEFT C1/C2 moves; C3 and RIGHT return remain blocked.
+`TIMED_RUN_COMPLETE_POSITION_UNVERIFIED` means the PWM run ended, not that
+the target was reached; it never permits automatic DROP. The Pico state
+carries `auto_rail.manual_ref_valid`, `manual_ref_column`, `timed_only`, the
+planned and actual motor-on times, and separate real sonar telemetry.
 
 ## 4. Rules for the backend (Pair C)
 1. The first `state` after `hello` replaces everything; browsers that (re)connect get the latest state at once.
