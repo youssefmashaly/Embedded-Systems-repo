@@ -59,6 +59,12 @@ void hal_servo_init(void)
     pwm_init(slice, &cfg, false);
     pwm_set_gpio_level(PIN_SERVO_DROP, DROP_SERVO_CLOSED_US);
     pwm_set_gpio_level(PIN_SERVO_RESET, 0);
+    /* Servo signal pads: 12 mA + fast slew instead of the 4 mA/slow default (bench
+     * reported a weak SG90 drop signal). Pad settings persist across PWM/SIO. */
+    gpio_set_drive_strength(PIN_SERVO_DROP, GPIO_DRIVE_STRENGTH_12MA);
+    gpio_set_slew_rate(PIN_SERVO_DROP, GPIO_SLEW_RATE_FAST);
+    gpio_set_drive_strength(PIN_SERVO_RESET, GPIO_DRIVE_STRENGTH_12MA);
+    gpio_set_slew_rate(PIN_SERVO_RESET, GPIO_SLEW_RATE_FAST);
     gpio_set_function(PIN_SERVO_DROP, GPIO_FUNC_PWM);
     hal_servo_reset_off();       /* GP14 stays SIO LOW while shared slice runs GP15 */
     pwm_set_enabled(slice, true);
@@ -107,7 +113,38 @@ bool hal_servo_reset_arm_us(uint16_t pulse_us)
     return true;
 }
 
+bool hal_servo_reset_test_step_us(uint16_t pulse_us)
+{
+    if (!s_servo_ready || !s_reset_pwm_active ||
+        pulse_us < RESET_SERVO_TEST_OPEN_US || pulse_us > RESET_SERVO_CLOSED_US + RESET_SERVO_SEAT_PUSH_US)
+        return false;
+    int32_t delta = (int32_t)pulse_us - (int32_t)s_reset_last_us;
+    /* OPENING moves down in SMOOTH steps; CLOSING moves up in CLOSE steps. */
+    const bool seat = pulse_us == RESET_SERVO_CLOSED_US &&
+                      delta == (int32_t)RESET_SERVO_TEST_SEAT_STEP_US; /* only into CLOSED */
+    /* Seat push: only CLOSED <-> CLOSED + RESET_SERVO_SEAT_PUSH_US. */
+    const bool push = RESET_SERVO_SEAT_PUSH_US != 0u &&
+        ((pulse_us == RESET_SERVO_CLOSED_US + RESET_SERVO_SEAT_PUSH_US && s_reset_last_us == RESET_SERVO_CLOSED_US) ||
+         (pulse_us == RESET_SERVO_CLOSED_US && s_reset_last_us == RESET_SERVO_CLOSED_US + RESET_SERVO_SEAT_PUSH_US));
+    if (!push && pulse_us > RESET_SERVO_CLOSED_US) return false;
+    if (!seat && !push && delta != -(int32_t)RESET_SERVO_TEST_SMOOTH_STEP_US &&
+        delta != (int32_t)RESET_SERVO_TEST_SMOOTH_STEP_US &&
+        delta != (int32_t)RESET_SERVO_TEST_CLOSE_STEP_US) return false;
+    pwm_set_gpio_level(PIN_SERVO_RESET, pulse_us);
+    s_reset_last_us = pulse_us;
+    return true;
+}
+
 bool hal_servo_reset_pwm_active(void) { return s_reset_pwm_active; }
+
+bool hal_servo_drop_push_us(uint16_t pulse_us)
+{
+    if (!s_servo_ready || (uint32_t)pulse_us + DROP_CLOSE_PUSH_US < DROP_SERVO_MIN_SAFE_US ||
+        pulse_us > DROP_SERVO_MAX_SAFE_US + DROP_CLOSE_PUSH_US)
+        return false;
+    pwm_set_gpio_level(PIN_SERVO_DROP, pulse_us);
+    return true;
+}
 
 uint32_t hal_servo_init_count(void) { return s_servo_inits; }
 

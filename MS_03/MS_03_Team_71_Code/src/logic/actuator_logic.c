@@ -4,6 +4,30 @@
 
 static const uint32_t k_travel_ms[ACT_GATE_COUNT] = { RESET_SERVO_TRAVEL_MS, DROP_SERVO_TRAVEL_MS };
 
+uint16_t act_drop_kick_pulse_us(uint16_t open_us, uint16_t closed_us, uint32_t hold_ms)
+{
+    for (uint32_t k = 0; k < DROP_KICK_COUNT; ++k) {
+        uint32_t at = DROP_KICK_FIRST_MS + k * DROP_KICK_PERIOD_MS;
+        if (hold_ms >= at && hold_ms < at + DROP_KICK_BACK_MS) {
+            uint32_t span = closed_us > open_us ? (uint32_t)(closed_us - open_us) : (uint32_t)(open_us - closed_us);
+            uint32_t d = DROP_KICK_BACK_US < span ? DROP_KICK_BACK_US : span / 2u;
+            return closed_us > open_us ? (uint16_t)(open_us + d) : (uint16_t)(open_us - d);
+        }
+    }
+    return open_us;
+}
+
+uint16_t act_drop_close_push_us(uint16_t open_us, uint16_t closed_us, uint32_t since_close_ms)
+{
+    for (uint32_t k = 0; k < DROP_CLOSE_PUSHES; ++k) {
+        uint32_t at = DROP_CLOSE_PUSH_FIRST_MS + k * DROP_CLOSE_PUSH_PERIOD_MS;
+        if (since_close_ms >= at && since_close_ms < at + DROP_CLOSE_PUSH_MS)
+            return closed_us > open_us ? (uint16_t)(closed_us + DROP_CLOSE_PUSH_US)
+                                       : (uint16_t)(closed_us - DROP_CLOSE_PUSH_US);
+    }
+    return closed_us;
+}
+
 void act_logic_init(act_logic_t *a, uint32_t now_ms)
 {
     for (int i = 0; i < ACT_GATE_COUNT; i++) { a->g[i].pos = GATE_CLOSED; a->g[i].since_ms = now_ms; }

@@ -14,6 +14,8 @@
 #include "servo_cal.h"
 #include "manual_demo.h"
 #include "reset_test.h"
+#include "auto_rail.h"
+#include <math.h>
 
 static cal_status_t s_cal;           /* static: large snapshot kept off this task's stack */
 static rservo_status_t s_rst;        /* published with xQueueOverwrite (single writer: this task) */
@@ -60,6 +62,8 @@ static void apply(const act_pulse_t *p)
         (void)p;
 #endif
     } else {
+        if (p->pulse_us != DROP_SERVO_CLOSED_US)
+            xEventGroupSetBits(egStatus, STATUS_DROP_ACTIVE);
         hal_servo_set_us(HAL_GATE_DROP, p->pulse_us);
         s_rst.gp15_us = p->pulse_us;
     }
@@ -105,11 +109,16 @@ void task_actuators(void *arg)
     xEventGroupClearBits(egStatus, STATUS_RESET_TEST_ACTIVE);
     uint8_t drop_test_phase = 0; /* 0 idle, 1 opening, 2 hold, 3 closing */
     bool drop_test_aborted = false;
+    bool auto_drop_running = false;
+    bool game_drop_running = false; /* web PLAY tab drop: counted by auto_rail, not the bench demo */
     uint32_t drop_hold_since = 0;
+    uint32_t drop_close_at = 0;          /* close-push timer (0 = none) */
+    gate_pos_t drop_prev_pos = GATE_CLOSED;
     uint32_t last_reset_pulse_ms = now;
     s_rst.gp14_us = 0;
     s_rst.gp15_us = DROP_SERVO_CLOSED_US;
     xEventGroupClearBits(egStatus, STATUS_GATES_CLOSED); /* set only after actuator status is evaluated */
+    xEventGroupClearBits(egStatus, STATUS_DROP_ACTIVE);
 
     TickType_t last = xTaskGetTickCount();
     for (;;) {
@@ -117,6 +126,7 @@ void task_actuators(void *arg)
         app_wake_probe(TASK_ACTUATORS, PERIOD_ACTUATORS_MS);
         app_heartbeat(TASK_ACTUATORS);
         now = (uint32_t)(time_us_64() / 1000u);
+        act_pulse_t rp;
         uint32_t act_notify = 0;
         (void)xTaskNotifyWait(0, 0xFFFFFFFFu, &act_notify, 0);
         if (act_notify & ACT_NOTIFY_RESET_TEST_STOP) {
@@ -129,8 +139,12 @@ void task_actuators(void *arg)
             xEventGroupClearBits(egStatus, STATUS_RESET_TEST_ACTIVE);
             reset_test_report(SERVO_CMD_RESET_TEST_STOP, true, "ABORTED_PWM_OFF", &reset_test);
         }
+        if ((act_notify & ACT_NOTIFY_AUTO_DROP_STOP) && (auto_drop_running || game_drop_running) &&
+            drop_test_phase) {
+            (void)act_logic_command(&act, ACT_OP_CLOSE_DROP, now, &rp);
+            apply(&rp); drop_test_phase = 3; drop_test_aborted = true;
+        }
         rsv_ctx_t rctx = rservo_ctx();
-        act_pulse_t rp;
         bool have_demo_ms = xQueuePeek(qMotorStatus, &s_demo_motor, 0) == pdPASS;
         const motor_status_t *demo_ms = &s_demo_motor;
         EventBits_t links = xEventGroupGetBits(egStatus);
@@ -143,7 +157,8 @@ void task_actuators(void *arg)
                                !demo_ms->bench_armed && !demo_ms->bench_running &&
                                !demo_ms->raw_right && !demo_ms->raw_left &&
                                act_logic_both_closed(&act) && !drop_test_phase && !s_demo.drop_running &&
-                               !s_servo_cal[ACT_GATE_DROP].active && !rservo_owns_reset(&rsv);
+                               !s_servo_cal[ACT_GATE_DROP].active && !rservo_owns_reset(&rsv) &&
+                               demo_ms->auto_phase != AR_DROP_WAIT;
         if (s_demo.active) {
             bool stopped = have_demo_ms && !demo_ms->moving && demo_ms->duty == 0 &&
                            !demo_ms->bench_armed && !demo_ms->bench_running;
@@ -153,18 +168,37 @@ void task_actuators(void *arg)
                                stopped, have_demo_ms && !demo_ms->raw_right && !demo_ms->raw_left,
                                !rctx.fault && have_demo_ms && !demo_ms->fault_bits);
         }
+        /* Interlock during a reset cycle (control link lost, fault, GP18, motor/game busy): the
+         * gate may be DOWN, so GP14 OFF would leave it there. Keep GP14 energized and finish the
+         * same slow lift to CLOSED instead; the cycle is reported as interrupted. Explicit STOP
+         * (rservo demo stop / reset off / cal abort) still switches GP14 OFF. */
+        if (reset_test_active(&reset_test) && !reset_test.returning && !reset_test_safe &&
+            s_servo_cal[ACT_GATE_RESET].active && hal_servo_reset_pwm_active() &&
+            reset_test_return_up(&reset_test, now)) {
+            reset_test_report(SERVO_CMD_RESET_TEST_START, false,
+                              !reset_usb_up ? "CONTROL_LINK_LOST_RETURNING_UP" :
+                              (have_demo_ms && (demo_ms->raw_right || demo_ms->raw_left)) ? "GP18_HIGH_RETURNING_UP" :
+                              rctx.fault ? "FAULT_LATCHED_RETURNING_UP" : "INTERLOCK_RETURNING_UP",
+                              &reset_test);
+        }
+        const bool reset_returning = reset_test_active(&reset_test) && reset_test.returning;
         for (int g = 0; g < ACT_GATE_COUNT; ++g)
-            if (s_servo_cal[g].active && (!rctx.game_idle || rctx.fault || rctx.motor_busy)) {
+            if (s_servo_cal[g].active && !(g == ACT_GATE_RESET && reset_returning) &&
+                (!rctx.game_idle || rctx.fault || rctx.motor_busy)) {
                 servo_cal_abort(&s_servo_cal[g]);
                 act.calibrated[g] = false;
-                if (g == ACT_GATE_RESET) { hal_servo_reset_off(); s_rst.gp14_us = 0; }
+                if (g == ACT_GATE_RESET &&   /* at CLOSED: keep holding it UP; elsewhere PWM OFF */
+                    !(hal_servo_reset_pwm_active() && s_rst.gp14_us == RESET_SERVO_CLOSED_US)) {
+                    hal_servo_reset_off(); s_rst.gp14_us = 0;
+                }
                 s_rst.last_gate = (uint8_t)g;
                 rservo_report(SERVO_CMD_CAL_ABORT, (rsv_result_t)SC_INTERLOCK,
                               s_servo_cal[g].current_us);
                 app_log(TASK_ACTUATORS, LOG_CMD_REFUSED, g, 0);
             }
         if (reset_test_active(&reset_test) &&
-            (!reset_test_safe || !s_servo_cal[ACT_GATE_RESET].active || !hal_servo_reset_pwm_active())) {
+            ((!reset_test_safe && !reset_test.returning) ||
+             !s_servo_cal[ACT_GATE_RESET].active || !hal_servo_reset_pwm_active())) {
             hal_servo_reset_off(); s_rst.gp14_us = 0;
             servo_cal_abort(&s_servo_cal[ACT_GATE_RESET]);
             reset_test_abort(&reset_test);
@@ -184,11 +218,18 @@ void task_actuators(void *arg)
                 continue;
             }
             if (reset_test_active(&reset_test)) {
-                hal_servo_reset_off(); s_rst.gp14_us = 0;
-                servo_cal_abort(&s_servo_cal[ACT_GATE_RESET]);
-                reset_test_abort(&reset_test);
-                xEventGroupClearBits(egStatus, STATUS_RESET_TEST_ACTIVE);
-                reset_test_report(SERVO_CMD_RESET_TEST_START, false, "SUPERVISOR_PREEMPTED", &reset_test);
+                if (reset_test.returning) {
+                    /* already finishing the lift to CLOSED */
+                } else if (reset_test_return_up(&reset_test, now)) {
+                    reset_test_report(SERVO_CMD_RESET_TEST_START, false, "SUPERVISOR_PREEMPTED_RETURNING_UP",
+                                      &reset_test);
+                } else {
+                    hal_servo_reset_off(); s_rst.gp14_us = 0;
+                    servo_cal_abort(&s_servo_cal[ACT_GATE_RESET]);
+                    reset_test_abort(&reset_test);
+                    xEventGroupClearBits(egStatus, STATUS_RESET_TEST_ACTIVE);
+                    reset_test_report(SERVO_CMD_RESET_TEST_START, false, "SUPERVISOR_PREEMPTED", &reset_test);
+                }
             }
             if (drop_test_phase) {
                 (void)act_logic_command(&act, ACT_OP_CLOSE_DROP, now, &rp);
@@ -198,7 +239,14 @@ void task_actuators(void *arg)
                 rservo_report(SERVO_CMD_DROP_TEST, RSV_R_TEST_ABORTED, 0);
                 if (s_demo.drop_running) {
                     manual_demo_drop_complete(&s_demo, false);
-                    demo_report(SERVO_CMD_DEMO_DROP, false, "SUPERVISOR_PREEMPTED");
+                    if (auto_drop_running) {
+                        auto_drop_running = false; s_rst.auto_drop_seq++;
+                        s_rst.auto_drop_ok = false; s_rst.auto_drop_reason = "SUPERVISOR_PREEMPTED";
+                    } else demo_report(SERVO_CMD_DEMO_DROP, false, "SUPERVISOR_PREEMPTED");
+                }
+                if (game_drop_running) {
+                    game_drop_running = false; s_rst.auto_drop_seq++;
+                    s_rst.auto_drop_ok = false; s_rst.auto_drop_reason = "SUPERVISOR_PREEMPTED";
                 }
             }
             for (int g = 0; g < ACT_GATE_COUNT; ++g) if (s_servo_cal[g].active) {
@@ -240,7 +288,64 @@ void task_actuators(void *arg)
         rservo_cmd_t rc;
         if (xQueueReceive(qRservoCmd, &rc, 0) == pdPASS) {     /* one console command per tick */
             s_rst.last_gate = rc.gate;
-            if (rc.kind == SERVO_CMD_RESET_TEST_STOP) {
+            if (rc.kind == SERVO_CMD_AUTO_DROP) {
+                uint8_t col = (uint8_t)rc.us;
+                const char *why = NULL;
+                if (col < 1 || col > 3) why = "INVALID_COLUMN";
+                else if (!have_demo_ms || demo_ms->auto_phase != AR_DROP_WAIT ||
+                         !demo_ms->auto_subsystem_mode || demo_ms->auto_column != col)
+                    why = "NO_CONFIRMED_AUTO_ARRIVAL";
+                else if (!rctx.game_idle || rctx.fault || rctx.motor_busy || demo_ms->duty ||
+                         demo_ms->raw_right || demo_ms->raw_left || !demo_ms->sonar_valid ||
+                         demo_ms->sonar_age_ms > SONAR_STALE_MS ||
+                         fabsf(demo_ms->sonar_filtered_cm - manual_demo_target(col)) > auto_rail_tolerance(col))
+                    why = "MOTOR_SONAR_OR_LIMIT_INTERLOCK";
+                else if (s_demo.active || drop_test_phase || reset_test_active(&reset_test) ||
+                         !act_logic_both_closed(&act) || !act_logic_gate_calibrated(&act, ACT_GATE_DROP) ||
+                         s_servo_cal[ACT_GATE_DROP].active || s_servo_cal[ACT_GATE_RESET].active)
+                    why = "GATE_OR_MODE_BUSY";
+                else if (s_demo.counts[col - 1] >= 3) why = "BENCH_COLUMN_FULL";
+                if (!why && act_logic_command(&act, ACT_OP_OPEN_DROP, now, &rp) == ACT_ACCEPTED) {
+                    s_demo.column = col; s_demo.drop_running = true;
+                    s_demo.drop_phase = DEMO_DROP_OPENING;
+                    auto_drop_running = true; s_rst.auto_drop_column = col;
+                    apply(&rp); drop_test_phase = 1; drop_test_aborted = false;
+                    s_rst.auto_drop_reason = "OPENING_AFTER_SONAR_ARRIVAL";
+                } else {
+                    s_rst.auto_drop_seq++; s_rst.auto_drop_ok = false;
+                    s_rst.auto_drop_reason = why ? why : "DROP_INTERLOCK";
+                }
+            } else if (rc.kind == SERVO_CMD_GAME_DROP) {
+                /* Player-timed drop at a timed (sonar-unverified) column: the rail must be
+                 * waiting for this drop at that column with the motor off and no fault. */
+                uint8_t col = (uint8_t)rc.us;
+                const char *why = NULL;
+                if (col < 1 || col > 3) why = "INVALID_COLUMN";
+                else if (!have_demo_ms || demo_ms->auto_phase != AR_DROP_WAIT ||
+                         !demo_ms->auto_game_active || demo_ms->auto_column != col)
+                    why = "NO_GAME_DROP_PENDING_AT_COLUMN";
+                else if (!rctx.game_idle) why = "SUPERVISOR_GAME_NOT_IDLE";
+                else if (rctx.fault || rctx.motor_busy || demo_ms->duty ||
+                         demo_ms->raw_right || demo_ms->raw_left)
+                    why = "MOTOR_LIMIT_OR_FAULT_INTERLOCK";
+                else if (s_demo.active || drop_test_phase || reset_test_active(&reset_test) ||
+                         !act_logic_both_closed(&act) || !act_logic_gate_calibrated(&act, ACT_GATE_DROP) ||
+                         s_servo_cal[ACT_GATE_DROP].active || s_servo_cal[ACT_GATE_RESET].active)
+                    why = "GATE_OR_MODE_BUSY";
+                if (!why && act_logic_command(&act, ACT_OP_OPEN_DROP, now, &rp) == ACT_ACCEPTED) {
+                    game_drop_running = true; s_rst.auto_drop_column = col;
+                    apply(&rp); drop_test_phase = 1; drop_test_aborted = false;
+                    s_rst.auto_drop_reason = "GAME_DROP_OPENING";
+                } else {
+                    s_rst.auto_drop_seq++; s_rst.auto_drop_ok = false;
+                    s_rst.auto_drop_reason = why ? why : "DROP_INTERLOCK";
+                }
+            } else if (rc.kind == SERVO_CMD_AUTO_DROP_STOP) {
+                if ((auto_drop_running || game_drop_running) && drop_test_phase) {
+                    (void)act_logic_command(&act, ACT_OP_CLOSE_DROP, now, &rp);
+                    apply(&rp); drop_test_phase = 3; drop_test_aborted = true;
+                }
+            } else if (rc.kind == SERVO_CMD_RESET_TEST_STOP) {
                 hal_servo_reset_off(); s_rst.gp14_us = 0;
                 servo_cal_abort(&s_servo_cal[ACT_GATE_RESET]);
                 act.calibrated[ACT_GATE_RESET] = false;
@@ -276,6 +381,9 @@ void task_actuators(void *arg)
                             servo_cal_abort(sc);
                         }
                     }
+                    else if (!s_servo_cal[ACT_GATE_RESET].active)   /* holding CLOSED from the last cycle */
+                        first_pulse_ok = servo_cal_begin_at(&s_servo_cal[ACT_GATE_RESET], RESET_SERVO_CLOSED_US,
+                                                            RESET_SERVO_MIN_SAFE_US, RESET_SERVO_PROBE_MAX_US) == SC_OK;
                     if (!first_pulse_ok)
                         reset_test_report(rc.kind, false, "FIRST_CLOSED_PULSE_FAILED_PWM_OFF", &reset_test);
                     else {
@@ -477,14 +585,45 @@ void task_actuators(void *arg)
             if (s_demo.drop_running) s_demo.drop_phase = DEMO_DROP_CLOSING;
         } else if (drop_test_phase == 3 && ev.closed[ACT_GATE_DROP]) {
             drop_test_phase = 0;
+            if (game_drop_running) {
+                bool ok = !drop_test_aborted && !rctx.fault && !rctx.motor_busy;
+                game_drop_running = false; s_rst.auto_drop_seq++;
+                s_rst.auto_drop_ok = ok;
+                s_rst.auto_drop_reason = ok ? "GAME_DROP_CLOSED" : "GAME_DROP_ABORTED";
+            }
             if (s_demo.drop_running) {
-                bool counted = !drop_test_aborted && s_demo.active && !rctx.fault && !rctx.motor_busy;
+                bool counted = !drop_test_aborted && (s_demo.active || auto_drop_running) &&
+                               !rctx.fault && !rctx.motor_busy;
                 manual_demo_drop_complete(&s_demo, counted);
-                demo_report(SERVO_CMD_DEMO_DROP, counted,
-                            counted ? "CLOSE_TRAVEL_ESTIMATE_BENCH_COUNTED" : "DROP_ABORTED_NO_COUNT");
+                if (auto_drop_running) {
+                    auto_drop_running = false; s_rst.auto_drop_seq++;
+                    s_rst.auto_drop_ok = counted;
+                    s_rst.auto_drop_reason = counted ? "CLOSED_BENCH_COUNTED" : "DROP_ABORTED_NO_COUNT";
+                } else demo_report(SERVO_CMD_DEMO_DROP, counted,
+                                   counted ? "CLOSE_TRAVEL_ESTIMATE_BENCH_COUNTED" : "DROP_ABORTED_NO_COUNT");
             }
             rservo_report(SERVO_CMD_DROP_TEST, drop_test_aborted ? RSV_R_TEST_ABORTED : RSV_R_TEST_DONE, 0);
             if (!s_demo.active) xEventGroupClearBits(egStatus, STATUS_MANUAL_DEMO);
+        }
+        if (drop_test_phase == 2) {   /* re-open kicks while holding the drop gate open */
+            uint16_t want = act_drop_kick_pulse_us(act_logic_drop_open_us(&act), act_logic_drop_closed_us(&act),
+                                                   now - drop_hold_since);
+            if (want != s_rst.gp15_us) { hal_servo_set_us(HAL_GATE_DROP, want); s_rst.gp15_us = want; }
+        }
+        {   /* close pushes after every drop CLOSE command; GP15 then stays at CLOSED */
+            gate_pos_t dp = act_logic_pos(&act, ACT_GATE_DROP);
+            if (dp == GATE_CLOSING && drop_prev_pos != GATE_CLOSING) drop_close_at = now ? now : 1u;
+            if (dp == GATE_OPENING || dp == GATE_OPEN || s_servo_cal[ACT_GATE_DROP].active) drop_close_at = 0;
+            drop_prev_pos = dp;
+            if (drop_close_at) {
+                const uint32_t since = now - drop_close_at;
+                const uint16_t closed = act_logic_drop_closed_us(&act);
+                uint16_t want = act_drop_close_push_us(act_logic_drop_open_us(&act), closed, since);
+                if (since >= DROP_CLOSE_PUSH_FIRST_MS + DROP_CLOSE_PUSHES * DROP_CLOSE_PUSH_PERIOD_MS) {
+                    want = closed; drop_close_at = 0;
+                }
+                if (want != s_rst.gp15_us && hal_servo_drop_push_us(want)) s_rst.gp15_us = want;
+            }
         }
         if (reset_test_active(&reset_test)) {
             reset_test_phase_t before = reset_test.phase;
@@ -492,9 +631,10 @@ void task_actuators(void *arg)
             if (step) {
                 servo_cal_t *sc = &s_servo_cal[ACT_GATE_RESET];
                 uint16_t prior = sc->current_us;
-                servo_cal_result_t sr = servo_cal_reset_step_dwell_ok(now, last_reset_pulse_ms) ?
-                    servo_cal_step_reset(sc, step, RESET_SERVO_MIN_SAFE_US, RESET_SERVO_PROBE_MAX_US) : SC_STEP_WAIT;
-                if (sr != SC_OK || !hal_servo_reset_arm_us(sc->current_us)) {
+                int32_t next = (int32_t)prior + step;
+                if (!sc->active || next < (int32_t)RESET_SERVO_TEST_OPEN_US ||
+                    next > (int32_t)(RESET_SERVO_CLOSED_US + RESET_SERVO_SEAT_PUSH_US) ||
+                    !hal_servo_reset_test_step_us((uint16_t)next)) {
                     sc->current_us = prior;
                     hal_servo_reset_off(); s_rst.gp14_us = 0;
                     servo_cal_abort(sc);
@@ -503,15 +643,26 @@ void task_actuators(void *arg)
                     xEventGroupSetBits(egFaults, FAULT_ACTUATOR);
                     reset_test_report(SERVO_CMD_RESET_TEST_START, false, "STEP_OR_HAL_FAILED_DISARMED", &reset_test);
                 } else {
+                    sc->current_us = (uint16_t)next;
                     s_rst.gp14_us = sc->current_us;
                     last_reset_pulse_ms = now;
                 }
             }
             if (reset_test.phase != before && reset_test.phase != RESET_TEST_ABORTED) {
-                if (reset_test.phase == RESET_TEST_COMPLETED)
+                if (reset_test.phase == RESET_TEST_COMPLETED) {
                     xEventGroupClearBits(egStatus, STATUS_RESET_TEST_ACTIVE);
-                reset_test_report(SERVO_CMD_RESET_TEST_START, true,
-                                  reset_test_phase_name(reset_test.phase), &reset_test);
+                    /* Cycle over: GP14 stays energized at CLOSED (holds the gate UP, and drives it
+                     * back UP whenever the 5 V supply returns). Only explicit STOP switches it off. */
+                    servo_cal_abort(&s_servo_cal[ACT_GATE_RESET]);
+                }
+                if (reset_test.returning)   /* GP14 stays at CLOSED; the cycle itself was interrupted */
+                    reset_test_report(SERVO_CMD_RESET_TEST_START, false,
+                                      reset_test.phase == RESET_TEST_COMPLETED ? "INTERRUPTED_RETURNED_UP" :
+                                      "INTERRUPTED_RETURNING_UP", &reset_test);
+                else {
+                    reset_test_report(SERVO_CMD_RESET_TEST_START, true,
+                                      reset_test_phase_name(reset_test.phase), &reset_test);
+                }
             } else if (reset_test.phase == RESET_TEST_ABORTED && before != RESET_TEST_ABORTED) {
                 hal_servo_reset_off(); s_rst.gp14_us = 0;
                 servo_cal_abort(&s_servo_cal[ACT_GATE_RESET]);
@@ -548,6 +699,9 @@ void task_actuators(void *arg)
         s_rst.reset_ready = act_logic_gate_calibrated(&act, ACT_GATE_RESET);
         s_rst.reset_ready = s_rst.reset_ready && RESET_SERVO_AUTOMATIC_ENABLED;
         s_rst.reset_pwm_active = hal_servo_reset_pwm_active();
+        s_rst.reset_holding_closed = s_rst.reset_pwm_active && s_rst.gp14_us == RESET_SERVO_CLOSED_US &&
+                                     !reset_test_active(&reset_test) && !s_servo_cal[ACT_GATE_RESET].active &&
+                                     !rservo_owns_reset(&rsv);
         s_rst.reset_test_phase = (uint8_t)reset_test.phase;
         s_rst.reset_test_verified = RESET_SERVO_TEST_CYCLE_VERIFIED;
         s_rst.reset_test_ready = reset_test_ready(&s_servo_cal[ACT_GATE_RESET],
@@ -560,10 +714,16 @@ void task_actuators(void *arg)
         s_rst.demo_running = s_demo.drop_running;
         s_rst.demo_witness_status = s_demo.witness_status;
         s_rst.demo_drop_phase = s_demo.drop_phase;
+        s_rst.auto_drop_running = auto_drop_running || game_drop_running;
         for (int i = 0; i < 3; ++i) s_rst.demo_counts[i] = s_demo.counts[i];
         s_rst.phase     = (uint8_t)rsv.phase;
         s_rst.gate_pos  = (uint8_t)act_logic_pos(&act, ACT_GATE_RESET);
         xQueueOverwrite(qRservoStatus, &s_rst);
+
+        if (act_logic_pos(&act, ACT_GATE_DROP) != GATE_CLOSED || drop_test_phase ||
+            s_demo.drop_running || s_servo_cal[ACT_GATE_DROP].active)
+            xEventGroupSetBits(egStatus, STATUS_DROP_ACTIVE);
+        else xEventGroupClearBits(egStatus, STATUS_DROP_ACTIVE);
 
         if (act_logic_both_closed(&act) && act_logic_gate_calibrated(&act, ACT_GATE_DROP) &&
             act_logic_gate_calibrated(&act, ACT_GATE_RESET) && RESET_SERVO_AUTOMATIC_ENABLED &&

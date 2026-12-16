@@ -16,6 +16,9 @@ What comes out:
     check(...)         the answer to one validation_requested, for CameraValidator. Only pictures whose reading STARTED
                        after the request (+ BUFFER_S) count, never the live state. Same rules, thresholds and retries
                        as validate_from_camera(); same guard: "verified" is not true -> error
+    game_check()       the end-of-round check for the PLAY page (Team 71): the same fresh pictures and rules as
+                       check(), with "verified" REPORTED in the answer instead of enforced. Never sent to the Pico
+    latest_jpeg()      the newest picture as a small JPEG, for the laptop view of the PLAY page
 Independent of the Pico: nothing here sends anything to the machine.
 """
 import threading
@@ -200,8 +203,9 @@ class CameraWatch:
                 self.on_change()
 
     # ------------------------------------------------------------ the answer for one request
-    def check(self, *_args, **_kwargs):
-        """(result dict, last picture) for CameraValidator: one fresh check, as validate_from_camera() does it."""
+    def check(self, *_args, require_verified=True, **_kwargs):
+        """(result dict, last picture) for CameraValidator: one fresh check, as validate_from_camera() does it.
+        require_verified=False only for game_check(): the Pico answer always keeps the guard."""
         from vision import puzzle_validator as PV
         asked = self.clock()
         try:
@@ -209,7 +213,7 @@ class CameraWatch:
             th, label = PV.thresholds(cfg)
         except Exception as e:
             return {"result": "error", "reason": "validator not ready: %s" % e, "wrong_cells": []}, None
-        if th.get("verified") is not True:
+        if require_verified and th.get("verified") is not True:
             return PV.not_verified(), None
         want = int(min(5, max(3, th.get("frames", 3))))
         end = asked + float(th.get("time_budget_s", 8.0))
@@ -249,6 +253,33 @@ class CameraWatch:
             reason = out["reason"]
         return dict(out or {}, result="error", wrong_cells=[], attempts=attempts,
                     reason="%s (after %d attempt%s)" % (reason, attempts, "" if attempts == 1 else "s")), frame
+
+    def game_check(self):
+        """(result dict + "verified", last picture): the PLAY page's end-of-round check. Only pictures taken after
+        this call, the same thresholds and retries; unreadable -> error. The answer says whether the thresholds
+        were confirmed on real photos ("verified"); it is shown to the players, never sent to the Pico."""
+        try:
+            from vision import puzzle_validator as PV
+            verified = PV.thresholds(self.config())[0].get("verified") is True
+        except Exception:
+            verified = False
+        out, frame = self.check(require_verified=False)
+        return dict(out, verified=verified), frame
+
+    def latest_jpeg(self, max_width=800, quality=80):
+        """The newest camera picture as JPEG bytes (smaller copy), or None when the camera is not live."""
+        status, _ = self._camera_now()
+        with self._cond:
+            item = self._latest
+        if status != "LIVE" or item is None:
+            return None
+        import cv2
+        frame = item[2]
+        h, w = frame.shape[:2]
+        if w > max_width:
+            frame = cv2.resize(frame, (max_width, max(1, int(h * max_width / w))), interpolation=cv2.INTER_AREA)
+        ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, int(quality)])
+        return buf.tobytes() if ok else None
 
     # ------------------------------------------------------------ the live state
     def _camera_now(self):

@@ -196,6 +196,13 @@ static bool rest(const char *p, char *dst, size_t cap)
     return true;
 }
 
+/* Serial monitors and pasted text often add trailing spaces: drop them (not for passwords). */
+static void rtrim_ws(char *s)
+{
+    size_t n = strlen(s);
+    while (n && (s[n - 1] == ' ' || s[n - 1] == '\t')) s[--n] = '\0';
+}
+
 static void parse_wifi(const char *p, con_cmd_t *o)
 {
     char a[16], b[16];
@@ -208,7 +215,9 @@ static void parse_wifi(const char *p, con_cmd_t *o)
     if (strcmp(a, "set") != 0) { bad(o, "unknown wifi command (try: wifi help)"); return; }
     p = next_tok(p, b, sizeof b);
     if (!strcmp(b, "ssid")) {
-        if (!rest(p, o->text, NET_SSID_MAX + 1) || !netcfg_ssid_ok(o->text)) { bad(o, "ssid: 1..32 printable characters"); return; }
+        bool fits = rest(p, o->text, sizeof o->text);
+        if (fits) rtrim_ws(o->text);
+        if (!fits || strlen(o->text) > NET_SSID_MAX || !netcfg_ssid_ok(o->text)) { bad(o, "ssid: 1..32 printable characters"); return; }
         o->kind = CON_WIFI_SET_SSID;
     } else if (!strcmp(b, "pass") || !strcmp(b, "password")) {
         if (!rest(p, o->text, sizeof o->text) || !netcfg_pass_ok(o->text)) {
@@ -218,7 +227,14 @@ static void parse_wifi(const char *p, con_cmd_t *o)
         }
         o->kind = CON_WIFI_SET_PASS;
     } else if (!strcmp(b, "host") || !strcmp(b, "ip")) {
-        if (!rest(p, o->text, NET_HOST_MAX + 1) || !netcfg_host_ok(o->text)) { bad(o, "host: laptop IPv4 address, e.g. 192.168.43.20"); return; }
+        /* One dotted IPv4 token; spaces around it (e.g. a trailing space) are ignored. */
+        char h[24], x[8];
+        p = next_tok(p, h, sizeof h);
+        next_tok(p, x, sizeof x);
+        if (!h[0] || x[0] || strlen(h) > NET_HOST_MAX || !netcfg_host_ok(h)) {
+            bad(o, "host: one laptop IPv4, e.g. wifi set host 172.20.10.2"); return;
+        }
+        memcpy(o->text, h, strlen(h) + 1);
         o->kind = CON_WIFI_SET_HOST;
     } else if (!strcmp(b, "port")) {
         char t[16];
@@ -269,8 +285,11 @@ void console_parse(const char *line, con_cmd_t *out)
         char t[16], x[16];
         p = next_tok(p, t, sizeof t);
         next_tok(p, x, sizeof x);
-        if (strcmp(t, "test") != 0 || x[0]) { bad(out, "usage: buzz test"); return; }
+        if (x[0] || (strcmp(t, "test") && strcmp(t, "win") && strcmp(t, "lose"))) {
+            bad(out, "usage: buzz test|win|lose"); return;
+        }
         out->kind = CON_BUZZER;
+        out->num = !strcmp(t, "win") ? 1u : !strcmp(t, "lose") ? 2u : 0u;
         return;
     }
     if (!strcmp(w, "rservo")) { parse_gate_servo(p, out, false); return; }
@@ -289,6 +308,80 @@ void console_parse(const char *line, con_cmd_t *out)
             out->num = SERVO_CMD_DEMO_SELECT; out->us = (uint16_t)(b[0] - '0');
         } else { bad(out, "demo on|off|status|column 1|2|3|drop"); return; }
         out->kind = CON_MANUAL_DEMO; return;
+    }
+    if (!strcmp(w, "rail")) {
+        char action[16], extra[16];
+        p = next_tok(p, action, sizeof action);
+        next_tok(p, extra, sizeof extra);
+        if (extra[0] && (strcmp(action, "reversec2") || strcmp(extra, "confirmed"))) {
+            bad(out, "rail: one action only; reversec2 requires confirmed"); return;
+        }
+        if (!strcmp(action, "reversec2") && strcmp(extra, "confirmed")) {
+            bad(out, "rail reversec2 confirmed required"); return;
+        }
+        if (!strcmp(action, "arm")) out->num = MCMD_AUTO_ARM;
+        else if (!strcmp(action, "c1")) out->num = MCMD_AUTO_C1;
+        else if (!strcmp(action, "c2")) out->num = MCMD_AUTO_C2;
+        else if (!strcmp(action, "c3")) out->num = MCMD_AUTO_C3;
+        else if (!strcmp(action, "sequence")) out->num = MCMD_AUTO_SEQUENCE;
+        else if (!strcmp(action, "reference")) out->num = MCMD_AUTO_HOME_REF;
+        else if (!strcmp(action, "manualhome")) out->num = MCMD_AUTO_MANUAL_HOME;
+        else if (!strcmp(action, "manualc1")) out->num = MCMD_AUTO_MANUAL_C1;
+        else if (!strcmp(action, "manualc2")) out->num = MCMD_AUTO_MANUAL_C2;
+        else if (!strcmp(action, "manualc3")) out->num = MCMD_AUTO_MANUAL_C3;
+        else if (!strcmp(action, "home")) out->num = MCMD_AUTO_HOME;
+        else if (!strcmp(action, "reversec2")) out->num = MCMD_AUTO_REVERSE_C2;
+        else if (!strcmp(action, "full")) out->num = MCMD_AUTO_FULL_SEQUENCE;
+        else if (!strcmp(action, "retreat")) out->num = MCMD_AUTO_RETREAT;
+        else if (!strcmp(action, "seek")) out->num = MCMD_AUTO_LIMIT_SEEK;
+        else if (!strcmp(action, "gamestart")) out->num = MCMD_GAME_START;
+        else if (!strcmp(action, "gamedrop")) out->num = MCMD_GAME_DROP;
+        else if (!strcmp(action, "gameend")) out->num = MCMD_GAME_END;
+        else if (!strcmp(action, "calapproach")) out->num = MCMD_AUTO_CAL_APPROACH;
+        else if (!strcmp(action, "calcruise")) out->num = MCMD_AUTO_CAL_CRUISE;
+          else if (!strcmp(action, "calibrate")) out->num = MCMD_AUTO_CAL_GUIDE;
+          else if (!strcmp(action, "calsave")) out->num = MCMD_AUTO_CAL_SAVE;
+        else if (!strcmp(action, "stop")) out->num = MCMD_STOP;
+        else if (!strcmp(action, "status")) out->num = 0;
+          else { bad(out, "rail: manual*|arm|c1..3|home|seek|game*|stop"); return; }
+        out->kind = CON_AUTO_RAIL; return;
+    }
+    if (!strcmp(w, "sub")) {
+        char action[16], extra[16];
+        p = next_tok(p, action, sizeof action);
+        next_tok(p, extra, sizeof extra);
+        if (extra[0]) { bad(out, "sub arm|c1|c2|c3|sequence|full|stop|status"); return; }
+        if (!strcmp(action, "arm")) out->num = MCMD_AUTO_ARM;
+        else if (!strcmp(action, "c1")) out->num = MCMD_SUB_C1;
+        else if (!strcmp(action, "c2")) out->num = MCMD_SUB_C2;
+        else if (!strcmp(action, "c3")) out->num = MCMD_SUB_C3;
+        else if (!strcmp(action, "sequence")) out->num = MCMD_SUB_SEQUENCE;
+        else if (!strcmp(action, "full")) out->num = MCMD_SUB_FULL;
+        else if (!strcmp(action, "stop")) out->num = MCMD_STOP;
+        else if (!strcmp(action, "status")) out->num = 0;
+        else { bad(out, "sub arm|c1|c2|c3|sequence|full|stop|status"); return; }
+        out->kind = CON_AUTO_SUB; return;
+    }
+    if (!strcmp(w, "jog")) {
+        char action[16], duty[16], extra[16];
+        p = next_tok(p, action, sizeof action);
+        p = next_tok(p, duty, sizeof duty);
+        next_tok(p, extra, sizeof extra);
+        if (extra[0]) { bad(out, "jog a|b 20..40; jog stop|status"); return; }
+        if (!strcmp(action, "stop") && !duty[0]) out->num = MCMD_STOP;
+        else if (!strcmp(action, "release") && !duty[0]) out->num = MCMD_JOG_RELEASE;
+        else if (!strcmp(action, "status") && !duty[0]) out->num = 0;
+        else if ((!strcmp(action, "a") || !strcmp(action, "b")) && duty[0]) {
+            char *end = NULL;
+            long value = strtol(duty, &end, 10);
+            if (*end || value < (long)JOG_DUTY_MIN_PCT || value > (long)JOG_DUTY_MAX_PCT ||
+                value % (long)JOG_DUTY_STEP_PCT != 0) {
+                bad(out, "jog a|b duty 20,25,30,35,40"); return;
+            }
+            out->num = !strcmp(action, "a") ? MCMD_JOG_A : MCMD_JOG_B;
+            out->us = (uint16_t)value;
+        } else { bad(out, "jog a|b 20..40; jog stop|status"); return; }
+        out->kind = CON_JOG; return;
     }
     if (!strcmp(w, "motion")) {
         char action[16], extra[16];

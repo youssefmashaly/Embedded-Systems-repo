@@ -14,6 +14,14 @@ int main(void)
     assert(fabsf(manual_demo_target(1) - COLUMN1_SONAR_CM) < 0.001f);
     assert(fabsf(manual_demo_target(2) - COLUMN2_SONAR_CM) < 0.001f);
     assert(fabsf(manual_demo_target(3) - COLUMN3_SONAR_CM) < 0.001f);
+    manual_demo_t jitter;
+    manual_demo_init(&jitter); jitter.active = true; manual_demo_select(&jitter, 2);
+    feed(&jitter, 1, 9.45f); feed(&jitter, 2, 9.48f); feed(&jitter, 3, 9.47f);
+    assert(jitter.aligned && manual_demo_drop_allowed(&jitter)); /* widened C2 +/-0.5 */
+    feed(&jitter, 4, 10.42f);
+    assert(!jitter.aligned && jitter.stable == 3 && !manual_demo_drop_allowed(&jitter));
+    feed(&jitter, 5, 9.48f);
+    assert(jitter.aligned); /* hysteresis preserves progress, never enables outside the band */
     assert(!manual_demo_drop_allowed(&d));
     d.active = true;
     manual_demo_select(&d, 1);
@@ -76,6 +84,15 @@ int main(void)
     manual_demo_select(&d, 2); assert(!d.aligned && !manual_demo_drop_allowed(&d));
     feed(&d, 41, 9.90f); feed(&d, 42, 9.91f); feed(&d, 43, 9.89f);
     assert(d.aligned && manual_demo_drop_allowed(&d));
+    /* Integrated auto subsystem reuses the BENCH counter with manual mode off.
+     * The actuator calls this only after its closed-gate completion event. */
+    d.active = false; d.column = 2; d.drop_running = true;
+    manual_demo_drop_complete(&d, true);
+    assert(d.counts[1] == 2 && d.counts[0] == 1);
+    d.drop_running = true; manual_demo_drop_complete(&d, true);
+    assert(d.counts[1] == 3);
+    d.drop_running = true; manual_demo_drop_complete(&d, true);
+    assert(d.counts[1] == 3); /* never a fourth BENCH piece */
     puts("manual sonar C1/C2/C3 selection, GP18, C3 band, three-drop cap and bench counts PASS");
     return 0;
 }

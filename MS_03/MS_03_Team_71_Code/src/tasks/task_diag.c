@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
+#include <math.h>
 #include "pico/stdlib.h"
 #include "web_control.h"
 #include "servo_cal.h"
@@ -33,6 +34,8 @@
 #include "safe_halt.h"
 #include "hal.h"
 #include "motion_safety.h"
+#include "auto_rail.h"
+#include "manual_jog.h"
 #include "actuator_logic.h"
 #include "proto.h"
 #include "console.h"
@@ -53,6 +56,7 @@ static bool wifi_public_line(const char *s)
            strncmp(s, "[RESET-TEST]", 12) == 0 ||
            strncmp(s, "[DSERVO]", 8) == 0 || strncmp(s, "[RSERVO]", 8) == 0 ||
            strncmp(s, "[MOTOR-BENCH]", 13) == 0 ||
+           strncmp(s, "[RAIL]", 6) == 0 ||
            strncmp(s, "[CMD] buzzer", 12) == 0 ||
            strncmp(s, "[BUZZ]", 6) == 0 ||
            strncmp(s, " marks=", 7) == 0 ||
@@ -80,11 +84,15 @@ static int wifi_diag_printf(const char *fmt, ...)
     if (n < 0 || (size_t)n >= sizeof chunk) { s_wifi_overflow = true; return result; }
     for (int i = 0; i < n; ++i) {
         if (chunk[i] == '\n') {
-            if (!s_wifi_overflow && s_wifi_len < sizeof s_wifi_line.s - 1) {
+            if (s_wifi_overflow) {
+                g_wifi_tx_oversize++;                       /* dropped whole, never truncated */
+            } else if (s_wifi_len < sizeof s_wifi_line.s - 1) {
                 s_wifi_line.s[s_wifi_len++] = '\n';
                 s_wifi_line.s[s_wifi_len] = '\0';
                 if (wifi_public_line(s_wifi_line.s)) {
+                    if (s_wifi_len > g_wifi_tx_max_len) g_wifi_tx_max_len = (uint32_t)s_wifi_len;
                     if (xQueueSend(qWifiTx, &s_wifi_line, 0) != pdPASS) {
+                        g_wifi_tx_qdrops++;
                         static wifi_tx_line_t dropped;
                         (void)xQueueReceive(qWifiTx, &dropped, 0);
                         (void)xQueueSend(qWifiTx, &s_wifi_line, 0);
@@ -106,7 +114,8 @@ static bool wifi_console_allowed(const con_cmd_t *c, const char *line)
     switch (c->kind) {
     case CON_TELEMETRY_ON: case CON_MOTION_STATUS: case CON_BUZZER:
     case CON_RSERVO_STATUS: case CON_DSERVO_STATUS:
-    case CON_MOTOR_BENCH: case CON_MANUAL_DEMO: return true;
+    case CON_MOTOR_BENCH: case CON_MANUAL_DEMO: case CON_AUTO_RAIL:
+    case CON_AUTO_SUB: return true;
     case CON_PROTO_LINE: return strncmp(line, "{\"type\":\"control\"", 17) == 0;
     case CON_RSERVO_CMD:
         return c->num == SERVO_CMD_DROP_TEST || c->num == SERVO_CMD_RESET_TEST_START ||
@@ -125,7 +134,8 @@ static bool usb_mutation_blocked(const con_cmd_t *c, const char *line)
         return c->num != SERVO_CMD_RESET_TEST_STOP && c->num != SERVO_CMD_RESET_OFF &&
                c->num != SERVO_CMD_CAL_ABORT;
     if (c->kind == CON_MOTOR_BENCH) return c->num != 4 && c->num != 5; /* STOP/status */
-    if (c->kind == CON_MOTION_CMD) return c->num != MCMD_STOP;
+    if (c->kind == CON_MOTION_CMD || c->kind == CON_AUTO_RAIL || c->kind == CON_AUTO_SUB)
+        return c->num != MCMD_STOP && c->num != 0;
     if (c->kind == CON_MANUAL_DEMO) return c->num != SERVO_CMD_DEMO_OFF && c->num != SERVO_CMD_DEMO_STATUS;
     return c->kind == CON_BUZZER || c->kind == CON_CAL_CMD || c->kind == CON_WIFI_SAVE ||
            c->kind == CON_WIFI_CLEAR || c->kind == CON_WIFI_TEST || c->kind == CON_LINK_SET;
@@ -203,6 +213,46 @@ static void print_wifi_help(void)
            NET_DEFAULT_PORT);
 }
 
+static void print_wifi_ip(uint32_t a)   /* lwIP stores IPv4 in network byte order */
+{
+    printf("%u.%u.%u.%u", (unsigned)(a & 0xFF), (unsigned)((a >> 8) & 0xFF), (unsigned)((a >> 16) & 0xFF),
+           (unsigned)(a >> 24));
+}
+
+static const char *tcp_err_text(int32_t e)
+{
+    switch (e) {
+    case 0:   return "ok / not tried";
+    case -1:  return "no answer within the connect timeout (firewall drop, client isolation or wrong host)";
+    case -2:  return "host is not an IPv4 address";
+    case -3:  return "no socket";
+    case 104: return "refused/reset (nothing listening on that port, or firewall reject)";
+    case 113: return "no route to host";
+    default:  return "lwIP errno";
+    }
+}
+
+/* Pico address, target and the last TCP connect result: "same subnet?" at a glance. */
+static void print_wifi_net(void)
+{
+    printf("[WIFI] pico ip="); print_wifi_ip(g_wifi_ip);
+    printf(" mask="); print_wifi_ip(g_wifi_mask);
+    printf(" gw="); print_wifi_ip(g_wifi_gw);
+    printf(" -> laptop %s:%u\n", s_net_sel.cfg.host, (unsigned)s_net_sel.cfg.port);
+    printf("[WIFI] last tcp=%ld (%s) radio_power_save=off\n", (long)g_wifi_tcp_err, tcp_err_text(g_wifi_tcp_err));
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    printf("[WIFI] sessions=%lu up_for_ms=%lu lines_sent=%lu last_tx_ago_ms=%ld last_rx_ago_ms=%ld send_fails=%lu\n",
+           (unsigned long)g_wifi_sessions,
+           (unsigned long)(g_wifi_session_ms && (xEventGroupGetBits(egStatus) & STATUS_LINK_UP) ? now - g_wifi_session_ms : 0),
+           (unsigned long)g_wifi_lines_sent,
+           g_wifi_last_tx_ms ? (long)(now - g_wifi_last_tx_ms) : -1L,
+           g_wifi_last_rx_ms ? (long)(now - g_wifi_last_rx_ms) : -1L,
+           (unsigned long)g_wifi_send_fails);
+    printf("[WIFI] longest_line=%lu/%u oversize_dropped=%lu queue_dropped=%lu last_session_end=%s\n",
+           (unsigned long)g_wifi_tx_max_len, (unsigned)(WIFI_TX_LINE_MAX - 1),
+           (unsigned long)g_wifi_tx_oversize, (unsigned long)g_wifi_tx_qdrops, g_wifi_last_end);
+}
+
 static void print_wifi_show(void)
 {
     net_select_now(&s_net_sel);
@@ -211,6 +261,7 @@ static void print_wifi_show(void)
     printf("[WIFI]   %s\n", s_show);
     netcfg_format_show(&s_net_draft, "draft", s_show, sizeof s_show);
     printf("[WIFI] draft: %s\n", s_show);
+    print_wifi_net();
     memset(&s_net_sel, 0, sizeof s_net_sel);
     EventBits_t st = xEventGroupGetBits(egStatus);
     printf("[WIFI] link=%s wifi_up=%u tcp_up=%u compile-time header=%s\n",
@@ -237,11 +288,6 @@ static void send_store(uint8_t kind, bool check_wifi)
     memset(&s_store, 0, sizeof s_store);
 }
 
-static void print_wifi_ip(uint32_t a)   /* lwIP stores IPv4 in network byte order */
-{
-    printf("%u.%u.%u.%u", (unsigned)(a & 0xFF), (unsigned)((a >> 8) & 0xFF), (unsigned)((a >> 16) & 0xFF),
-           (unsigned)(a >> 24));
-}
 
 static void print_cal_help(void)
 {
@@ -308,7 +354,7 @@ static void print_rservo_help(void)
            "  rservo status          GP14 PWM OFF/ACTIVE, RAM marks, type/auto interlocks\n"
            "  rservo closed|open <us>  legacy direct writes REFUSED; use bounded steps\n"
            "  rservo test            REFUSED while automatic Reset is disabled\n"
-           "  rservo demo start      supervised 600 us bench cycle; explicitly starts at 1150 us CLOSED, never on boot\n"
+           "  rservo demo start      supervised 500 us bench cycle (smooth down, slow 5 us lift to 1100, 50 us seat to 1150, 2 s CLOSED hold); explicitly starts at 1150 us CLOSED, never on boot\n"
            "  rservo demo stop       immediately disarm GP14 PWM and abort the bench cycle\n"
            "  Build flags: attached probe=%u, automatic reset=%u, EXPERIMENTAL_600US=%u.\n"
            "  %s\n"
@@ -321,7 +367,7 @@ static void print_rservo_help(void)
            RESET_SERVO_ATTACHED_PROBE_ENABLED, RESET_SERVO_AUTOMATIC_ENABLED,
            RESET_SERVO_EXPERIMENTAL_600US_ENABLED,
            RESET_SERVO_EXPERIMENTAL_600US_ENABLED ?
-           "600..999 us EXPERIMENTAL / OUTSIDE VERIFIED SERVO SPECIFICATIONS; below 600 and above 1150 us REFUSED" :
+           "500..999 us EXPERIMENTAL / OUTSIDE VERIFIED SERVO SPECIFICATIONS; below 500 and above 1150 us REFUSED" :
            "Below 1000 us REFUSED; experimental bench flag is OFF");
 }
 
@@ -352,7 +398,7 @@ static void print_rservo_status(const rservo_status_t *r, bool have)
            RESET_SERVO_MIN_SAFE_US, RESET_SERVO_PROBE_MAX_US,
            RESET_SERVO_EXPERIMENTAL_600US_ENABLED);
     if (RESET_SERVO_EXPERIMENTAL_600US_ENABLED)
-        printf("[RSERVO] 600..999 us EXPERIMENTAL / OUTSIDE VERIFIED SERVO SPECIFICATIONS; 600 us %s; first pulse 1150 us ONLY; manual 50 us steps with >=%u ms between accepted pulses; cut servo 5 V for strain or stall\n",
+        printf("[RSERVO] 500..999 us EXPERIMENTAL / OUTSIDE VERIFIED SERVO SPECIFICATIONS; 500 us %s; first pulse 1150 us ONLY; manual 50 us steps with >=%u ms between accepted pulses; cut servo 5 V for strain or stall\n",
                RESET_SERVO_TEST_CYCLE_VERIFIED ? "bench-verified on this mechanism" : "UNVERIFIED",
                RESET_SERVO_EXPERIMENTAL_STEP_DWELL_MS);
     printf("[RSERVO] CLOSED reference=0 degrees physically observed at %u us; other angles UNKNOWN, actual commanded pulse shown above\n",
@@ -370,7 +416,7 @@ static void print_rservo_status(const rservo_status_t *r, bool have)
     printf("[RSERVO] attached probe=%u automatic reset=%u; positional type verified=%u DOWN travel verified=%u\n",
            RESET_SERVO_ATTACHED_PROBE_ENABLED, RESET_SERVO_AUTOMATIC_ENABLED,
            RESET_SERVO_POSITIONAL_VERIFIED, RESET_SERVO_DOWN_TRAVEL_VERIFIED);
-    printf("[RESET-TEST] ready=%u full_cycle_physically_verified=%u requested_open=%uus hold=%ums phase=%s; first commanded pulse is %uus CLOSED when GP14 is OFF; 600 us remains outside documented servo specifications\n",
+    printf("[RESET-TEST] ready=%u full_cycle_physically_verified=%u requested_open=%uus hold=%ums phase=%s; first commanded pulse is %uus CLOSED when GP14 is OFF; 500 us remains outside documented servo specifications\n",
            r->reset_test_ready, r->reset_test_verified, RESET_SERVO_TEST_OPEN_US,
            RESET_SERVO_TEST_HOLD_MS,
            reset_test_phase_name((reset_test_phase_t)r->reset_test_phase), RESET_SERVO_CLOSED_US);
@@ -519,6 +565,10 @@ static void print_rtos_table(const motor_status_t *ms, bool have_ms, const sonar
                    (double)COLUMN2_SONAR_CM, (double)COLUMN3_SONAR_CM,
                    MOTOR_SONAR_NEAR_TARGETS_VERIFIED ? "ALLOWED_BY_SENSOR_FLAG" : "BLOCKED",
                    (double)MOTOR_SONAR_STOP_BAND_CM, (double)MOTOR_SONAR_ALIGN_TOLERANCE_CM);
+            printf("[MOTION] acceptance +/- cm: HOME=%.2f C1=%.2f C2=%.2f C3=%.2f; hysteresis=%.2f; C3 requires GP18 LOW and verified coast\n",
+                   (double)MOTOR_SONAR_HOME_TOLERANCE_CM, (double)MOTOR_SONAR_C1_TOLERANCE_CM,
+                   (double)MOTOR_SONAR_C2_TOLERANCE_CM, (double)MOTOR_SONAR_C3_TOLERANCE_CM,
+                   (double)MOTOR_SONAR_HYSTERESIS_CM);
         }
         if (TEAM71_MOTOR_DRIVER == MOTOR_DRV_MD10C)
             printf("FAR GP18 raw=%u (HIGH=pressed OR disconnected) rises=%lu stop_latency last=%luus worst=%luus\n",
@@ -646,29 +696,35 @@ static void run_selftest(const uint32_t *hb_last_ms, uint32_t now, bool fed, uin
 
 static void print_state_json(const sup_status_t *s, const motor_status_t *ms, bool have_ms)
 {
-    char dist[16], targ[16], raw[16], filtered[16], home[16], err[16];
+    char dist[16], targ[16], raw[16], filtered[16], home[16], auto_home[16], err[16];
     if (have_ms && ms->x_valid && ms->sonar_valid) snprintf(dist, sizeof dist, "%.2f", (double)ms->x_cm); else strcpy(dist, "null");
     if (have_ms && ms->target_cm == ms->target_cm && s->selected) snprintf(targ, sizeof targ, "%.2f", (double)ms->target_cm);
     else strcpy(targ, "null");
-    if (have_ms && ms->sonar_valid) {
+    if (have_ms && isfinite(ms->sonar_raw_cm) && ms->sonar_raw_cm >= 0.0f)
         snprintf(raw, sizeof raw, "%.2f", (double)ms->sonar_raw_cm);
+    else strcpy(raw, "null");
+    if (have_ms && ms->sonar_valid && isfinite(ms->sonar_filtered_cm))
         snprintf(filtered, sizeof filtered, "%.2f", (double)ms->sonar_filtered_cm);
-    } else { strcpy(raw, "null"); strcpy(filtered, "null"); }
+    else strcpy(filtered, "null");
     if (have_ms && ms->homed) snprintf(home, sizeof home, "%.2f", (double)ms->home_distance_cm); else strcpy(home, "null");
+    if (have_ms && ms->auto_home_witnessed)
+        snprintf(auto_home, sizeof auto_home, "%.2f", (double)ms->auto_home_ref_cm);
+    else strcpy(auto_home, "null");
     if (have_ms && ms->x_valid && ms->sonar_valid) snprintf(err, sizeof err, "%.2f", (double)ms->error_cm); else strcpy(err, "null");
     printf("{\"type\":\"state\",\"proto\":1,\"boot_id\":%lu,\"t_ms\":%lu,\"phase\":\"%s\",\"selected_column\":%u,"
            "\"counts\":[%u,%u,%u],\"total\":%u,\"col_enabled\":[%s,%s,%s],\"drop_enabled\":%s,"
            "\"confirm_enabled\":%s,\"start_over_enabled\":%s,"
-           "\"motion\":{\"moving\":%s,\"aligned\":%s,\"fault\":%s,\"fault_bits\":%lu,\"distance_cm\":%s,\"target_cm\":%s,\"position_estimated\":%s,\"home_estimated\":%s,\"sonar_raw_cm\":%s,\"sonar_filtered_cm\":%s,\"home_distance_cm\":%s,\"error_cm\":%s,\"sonar_age_ms\":%lu,\"sonar_valid\":%s,\"sonar_sign\":%d,\"selected_column\":%u,\"gp18_high\":%s,\"direction\":%d,\"pwm_pct\":%u,\"bench_armed\":%s,\"bench_running\":%s,\"bench_dir\":%u,\"bench_level\":%u,\"bench_completed_level\":%u,\"bench_last_result\":%u,\"bench_result_seq\":%lu,\"bench_guard_bits\":%u},"
+           "\"motion\":{\"moving\":%s,\"aligned\":%s,\"fault\":%s,\"fault_bits\":%lu,\"distance_cm\":%s,\"target_cm\":%s,\"tolerance_cm\":%.2f,\"position_estimated\":%s,\"home_estimated\":%s,\"sonar_raw_cm\":%s,\"sonar_filtered_cm\":%s,\"home_distance_cm\":%s,\"error_cm\":%s,\"sonar_age_ms\":%lu,\"sonar_valid\":%s,\"sonar_sign\":%d,\"selected_column\":%u,\"gp18_high\":%s,\"direction\":%d,\"pwm_pct\":%u,\"bench_armed\":%s,\"bench_running\":%s,\"bench_dir\":%u,\"bench_level\":%u,\"bench_completed_level\":%u,\"bench_last_result\":%u,\"bench_result_seq\":%lu,\"bench_guard_bits\":%u},"
            "\"drop_gate_open\":%s,\"reset_gate_open\":%s,",
            (unsigned long)g_boot_id, (unsigned long)(time_us_64() / 1000u), fsm_state_name((fsm_state_t)s->state),
            s->selected, s->counts[0], s->counts[1], s->counts[2], s->total,
            s->col_enabled[0] ? "true" : "false", s->col_enabled[1] ? "true" : "false",
            s->col_enabled[2] ? "true" : "false", s->drop_enabled ? "true" : "false",
            s->confirm_enabled ? "true" : "false", s->start_over_enabled ? "true" : "false",
-           s->motion_moving ? "true" : "false", s->motion_aligned ? "true" : "false",
+           have_ms && ms->moving ? "true" : "false", s->motion_aligned ? "true" : "false",
            s->motion_fault ? "true" : "false",
            (unsigned long)((uint32_t)xEventGroupGetBits(egFaults) & FAULT_ALL_MASK), dist, targ,
+           (double)(have_ms ? ms->tolerance_cm : 0),
            (have_ms && ms->position_estimated) ? "true" : "false",
            (have_ms && ms->home_estimated) ? "true" : "false",
            raw, filtered, home, err, (unsigned long)(have_ms ? ms->sonar_age_ms : 0),
@@ -683,8 +739,150 @@ static void print_state_json(const sup_status_t *s, const motor_status_t *ms, bo
            (unsigned long)(have_ms ? ms->bench_result_seq : 0),
            have_ms ? ms->bench_guard_bits : 0,
            s->drop_gate_open ? "true" : "false", s->reset_gate_open ? "true" : "false");
+    printf("\"auto_rail\":{\"phase\":\"%s\",\"column\":%u,\"sequence_step\":%u,\"sequence_kind\":%u,\"subsystem_mode\":%s,\"left_only\":%s,\"target_cm\":%.2f,\"tolerance_cm\":%.2f,\"error_cm\":%.2f,\"stable\":%u,\"result_seq\":%lu,\"reason\":\"%s\",\"limit_mode\":\"%s\",\"home_witnessed\":%s,\"home_ref_cm\":%.2f,\"stop_echo_cm\":%.2f,\"post_stop_change_cm\":%.2f,\"home_limit_installed\":%s,\"gp20_high\":%s,\"direction_verified\":%s,\"end_verified\":%s,\"targets_verified\":%s,\"near_verified\":%s,\"coast_verified\":%s,",
+           auto_rail_phase_name((ar_phase_t)(have_ms ? ms->auto_phase : 0)),
+           have_ms ? ms->auto_column : 0, have_ms ? ms->auto_sequence_step : 0,
+           have_ms ? ms->auto_sequence_kind : 0,
+           have_ms && ms->auto_subsystem_mode ? "true" : "false",
+           have_ms && ms->auto_left_only ? "true" : "false",
+           (double)(have_ms ? ms->auto_target_cm : 0), (double)(have_ms ? ms->auto_tolerance_cm : 0),
+           (double)(have_ms ? ms->auto_error_cm : 0), have_ms ? ms->auto_verify_count : 0,
+           (unsigned long)(have_ms ? ms->auto_result_seq : 0),
+           have_ms && ms->auto_reason ? ms->auto_reason : "IDLE",
+           RAIL_LIMIT_CONFIGURATION == RAIL_SINGLE_FAR_LIMIT ? "SINGLE_FAR_LIMIT" : "TWO_LIMITS",
+           have_ms && ms->auto_home_witnessed ? "true" : "false",
+           (double)(have_ms ? ms->auto_home_ref_cm : 0),
+           (double)(have_ms ? ms->auto_stop_position_cm : 0),
+           (double)(have_ms ? ms->auto_observed_coast_cm : 0),
+           RAIL_LIMIT_CONFIGURATION == RAIL_TWO_LIMITS && MOTOR_HOME_LIMIT_INSTALLED ? "true" : "false",
+           RAIL_LIMIT_CONFIGURATION == RAIL_TWO_LIMITS && MOTOR_HOME_LIMIT_INSTALLED ?
+               (have_ms && ms->raw_left ? "true" : "false") : "null",
+           MOTOR_DIRECTION_VERIFIED ? "true" : "false",
+           MOTOR_END_PROTECTION_VERIFIED ? "true" : "false",
+           MOTOR_SONAR_TARGETS_VERIFIED ? "true" : "false",
+           MOTOR_SONAR_NEAR_TARGETS_VERIFIED ? "true" : "false",
+           MOTOR_STOPPING_DISTANCE_VERIFIED ? "true" : "false");
+    printf("\"manual_home_confirmed\":%s,\"manual_ref_valid\":%s,\"manual_ref_column\":%u,\"timed_only\":%s,\"reverse_c2_ready\":%s,\"last_home_c2_on_ms\":%lu,\"calibration_armed\":%s,\"calibration_saved\":%s,\"calibration_reason\":\"%s\",",
+           have_ms && ms->auto_manual_home_confirmed ? "true" : "false",
+           have_ms && ms->auto_manual_reference_valid ? "true" : "false",
+           have_ms ? ms->auto_manual_reference_column : 0,
+           have_ms && ms->auto_timed_only ? "true" : "false",
+           have_ms && ms->auto_reverse_c2_ready ? "true" : "false",
+           (unsigned long)(have_ms ? ms->auto_last_home_c2_on_ms : 0),
+           have_ms && ms->auto_calibration_armed ? "true" : "false",
+           have_ms && ms->auto_calibration_saved ? "true" : "false",
+           have_ms && ms->auto_calibration_reason ? ms->auto_calibration_reason : "NO_MEASURED_JOG");
+    printf("\"position\":\"%s\",\"position_tracked\":%s,\"route_ms\":[%lu,%lu,%lu,%lu],"
+           "\"route_adj_ms\":[%ld,%ld,%ld,%ld],\"route_dir\":[%d,%d,%d,%d],"
+           "\"route_block\":[\"%s\",\"%s\",\"%s\",\"%s\"],"
+           "\"gp18_return\":{\"state\":\"%s\",\"trip_at\":\"%s\",\"trip_est_ms\":%lu,"
+           "\"return_ms\":%lu,\"past_c3_ms\":%lu,\"pending\":%s,\"running\":%s},"
+           "\"seek_ms\":%lu,\"seek_block\":\"%s\",\"seeking\":%s,",
+           have_ms && ms->auto_position_label ? ms->auto_position_label : "UNKNOWN",
+           have_ms && ms->auto_position_tracked ? "true" : "false",
+           (unsigned long)(have_ms ? ms->auto_route_plan_ms[0] : 0), (unsigned long)(have_ms ? ms->auto_route_plan_ms[1] : 0),
+           (unsigned long)(have_ms ? ms->auto_route_plan_ms[2] : 0), (unsigned long)(have_ms ? ms->auto_route_plan_ms[3] : 0),
+           (long)(have_ms ? ms->auto_route_adj_ms[0] : 0), (long)(have_ms ? ms->auto_route_adj_ms[1] : 0),
+           (long)(have_ms ? ms->auto_route_adj_ms[2] : 0), (long)(have_ms ? ms->auto_route_adj_ms[3] : 0),
+           have_ms ? ms->auto_route_dir[0] : -1, have_ms ? ms->auto_route_dir[1] : -1,
+           have_ms ? ms->auto_route_dir[2] : -1, have_ms ? ms->auto_route_dir[3] : -1,
+           have_ms && ms->auto_route_block[0] ? ms->auto_route_block[0] : "NO_STATUS",
+           have_ms && ms->auto_route_block[1] ? ms->auto_route_block[1] : "NO_STATUS",
+           have_ms && ms->auto_route_block[2] ? ms->auto_route_block[2] : "NO_STATUS",
+           have_ms && ms->auto_route_block[3] ? ms->auto_route_block[3] : "NO_STATUS",
+           have_ms && ms->auto_gp18_return_state ? ms->auto_gp18_return_state : "NONE",
+           have_ms && ms->auto_gp18_trip_label ? ms->auto_gp18_trip_label : "NONE",
+           (unsigned long)(have_ms ? ms->auto_gp18_trip_tau_ms : 0),
+           (unsigned long)(have_ms ? ms->auto_gp18_return_on_ms : 0),
+           (unsigned long)(have_ms ? ms->auto_gp18_past_c3_ms : 0),
+           have_ms && ms->auto_gp18_return_pending ? "true" : "false",
+           have_ms && ms->auto_gp18_returning ? "true" : "false",
+           (unsigned long)(have_ms ? ms->auto_seek_plan_ms : 0),
+           have_ms && ms->auto_seek_block ? ms->auto_seek_block : "NO_STATUS",
+           have_ms && ms->auto_limit_seeking ? "true" : "false");
+    printf("\"game\":{\"active\":%s,\"counts\":[%u,%u,%u],\"total\":%u,\"state\":\"%s\","
+           "\"reason\":\"%s\",\"seq\":%lu,\"home_in_ms\":%lu,\"per_column\":%u},",
+           have_ms && ms->auto_game_active ? "true" : "false",
+           have_ms ? ms->auto_game_counts[0] : 0u, have_ms ? ms->auto_game_counts[1] : 0u,
+           have_ms ? ms->auto_game_counts[2] : 0u,
+           have_ms ? (unsigned)(ms->auto_game_counts[0] + ms->auto_game_counts[1] + ms->auto_game_counts[2]) : 0u,
+           have_ms && ms->auto_game_state ? ms->auto_game_state : "NONE",
+           have_ms && ms->auto_game_reason ? ms->auto_game_reason : "NONE",
+           (unsigned long)(have_ms ? ms->auto_game_seq : 0),
+           (unsigned long)(have_ms ? ms->auto_game_home_in_ms : 0),
+           (unsigned)AUTO_RAIL_GAME_DROPS_PER_COLUMN);
+    printf("\"home_samples\":%u,\"home_inliers\":%u,\"home_spread_cm\":%.2f,\"move_id\":%lu,"
+           "\"move_start_cm\":%.2f,\"move_end_cm\":%.2f,\"move_delta_cm\":%.2f,\"move_dir_gp17\":%u,"
+           "\"cruise_pwm_pct\":%u,\"approach_pwm_pct\":%u,\"max_actual_pwm_pct\":%u,\"motor_on_ms\":%lu,"
+           "\"last_phase\":\"%s\",\"last_reason\":\"%s\","
+           "\"planned_motor_on_ms\":%lu,\"planned_travel_cm\":%.2f,"
+           "\"planned_cruise_ms\":%lu,\"planned_approach_ms\":%lu,\"planned_ramp_ms\":%lu,\"planned_adjustment_ms\":%ld,"
+           "\"watchdog_ms\":%u,\"approach_profile_used\":%s,"
+           "\"estimated_time_position_cm\":%.2f,\"planned_coast_cm\":%.2f,"
+           "\"calibration\":[",
+           have_ms ? ms->auto_home_samples : 0, have_ms ? ms->auto_home_inliers : 0,
+           (double)(have_ms ? ms->auto_home_spread_cm : 0), (unsigned long)(have_ms ? ms->auto_move_id : 0),
+           (double)(have_ms ? ms->auto_move_start_cm : 0), (double)(have_ms ? ms->auto_move_end_cm : 0),
+           (double)(have_ms ? ms->auto_move_end_cm - ms->auto_move_start_cm : 0),
+           have_ms && ms->auto_dir_level <= 1 ? ms->auto_dir_level : 2,
+           have_ms && ms->auto_planned_duty_pct ? ms->auto_planned_duty_pct :
+           have_ms && ms->auto_dir_level <= 1 ? ms->auto_speed_cal[ms->auto_dir_level][1].duty_pct : 0,
+           have_ms && ms->auto_dir_level <= 1 ?
+               ms->auto_speed_cal[ms->auto_dir_level][ms->auto_use_approach_profile ? 0 : 1].duty_pct : 0,
+           have_ms ? ms->auto_max_actual_pwm : 0,
+           (unsigned long)(have_ms ? ms->auto_motor_on_ms : 0),
+           auto_rail_phase_name((ar_phase_t)(have_ms ? ms->auto_terminal_phase : AR_IDLE)),
+           have_ms && ms->auto_terminal_reason ? ms->auto_terminal_reason : "NONE",
+           (unsigned long)(have_ms ? ms->auto_planned_motor_on_ms : 0),
+           (double)(have_ms ? ms->auto_planned_travel_cm : 0),
+           (unsigned long)(have_ms ? ms->auto_planned_cruise_ms : 0),
+           (unsigned long)(have_ms ? ms->auto_planned_approach_ms : 0),
+           (unsigned long)(have_ms ? ms->auto_planned_ramp_ms : 0),
+           (long)(have_ms ? ms->auto_planned_adjustment_ms : 0),
+           have_ms && ms->auto_planned_on_limit_ms ? (unsigned)ms->auto_planned_on_limit_ms :
+           have_ms && ms->auto_dir_level == MOTOR_DIR_LEVEL_SONAR_INCREASE &&
+           ms->auto_column == 2u && ms->auto_manual_reference_column == 0u &&
+           ms->auto_planned_adjustment_ms == (int32_t)AUTO_RAIL_TIMED_HOME_C2_EXTRA_ON_MS ?
+               AUTO_RAIL_TIMED_HOME_C2_MAX_ON_MS :
+           have_ms && ms->auto_dir_level == MOTOR_DIR_LEVEL_SONAR_INCREASE ?
+               AUTO_RAIL_SUPERVISED_LEFT_MAX_ON_MS : MOTOR_MAX_ON_MS,
+           have_ms && ms->auto_use_approach_profile ? "true" : "false",
+           (double)(have_ms ? ms->auto_estimated_cm : 0),
+           (double)(have_ms ? ms->auto_planned_coast_cm : 0));
+    for (unsigned level = 0; level < 2; ++level) {
+        for (unsigned role = 0; role < 2; ++role) {
+            const ar_speed_cal_t *cal = have_ms ? &ms->auto_speed_cal[level][role] : NULL;
+            printf("%s[%u,%.3f,%.2f,%u]", level || role ? "," : "",
+                   cal ? cal->duty_pct : 0, (double)(cal ? cal->cm_per_s : 0),
+                   (double)(cal ? cal->coast_cm : 0), cal && cal->valid ? 1u : 0u);
+        }
+    }
+    printf("]},");
+    printf("\"sonar_detail\":{\"status\":\"%s\",\"raw_cm\":%s,\"filtered_cm\":%s,\"age_ms\":%lu,"
+           "\"home_baseline_cm\":%s,\"home_spread_cm\":%.2f},",
+           have_ms ? us_status_name(ms->sonar_status) : "WAITING", raw, filtered,
+           (unsigned long)(have_ms ? ms->sonar_age_ms : 0),
+           auto_home,
+           (double)(have_ms ? ms->auto_home_spread_cm : 0));
+    printf("\"manual_jog\":{\"phase\":\"%s\",\"dir_level\":%d,\"requested_pwm_pct\":%u,\"actual_pwm_pct\":%u,\"start_cm\":%.2f,\"end_cm\":%.2f,\"delta_cm\":%.2f,\"motor_on_ms\":%lu,\"pwm_off_cm\":%.2f,\"settle_echoes\":%u,\"settle_spread_cm\":%.2f,\"result_seq\":%lu,\"reason\":\"%s\"},",
+           manual_jog_phase_name((jog_phase_t)(have_ms ? ms->jog_phase : 0)),
+           have_ms ? ms->jog_dir_level : -1, have_ms ? ms->jog_requested_duty : 0,
+           have_ms ? ms->jog_actual_duty : 0, (double)(have_ms ? ms->jog_start_cm : 0),
+           (double)(have_ms ? ms->jog_end_cm : 0), (double)(have_ms ? ms->jog_delta_cm : 0),
+           (unsigned long)(have_ms ? ms->jog_motor_on_ms : 0),
+           (double)(have_ms ? ms->jog_pwm_off_cm : 0),
+           have_ms ? ms->jog_settle_samples : 0,
+           (double)(have_ms ? ms->jog_settle_spread_cm : 0),
+           (unsigned long)(have_ms ? ms->jog_result_seq : 0),
+           have_ms && ms->jog_reason ? ms->jog_reason : "IDLE");
     rservo_status_t ds = {0};
     bool have_ds = xQueuePeek(qRservoStatus, &ds, 0) == pdPASS;
+    printf("\"auto_drop\":{\"running\":%s,\"column\":%u,\"phase\":\"%s\",\"seq\":%lu,\"ok\":%s,\"reason\":\"%s\"},",
+           have_ds && ds.auto_drop_running ? "true" : "false", have_ds ? ds.auto_drop_column : 0,
+           manual_demo_drop_name(have_ds ? ds.demo_drop_phase : DEMO_DROP_IDLE),
+           (unsigned long)(have_ds ? ds.auto_drop_seq : 0),
+           have_ds && ds.auto_drop_ok ? "true" : "false",
+           have_ds && ds.auto_drop_reason ? ds.auto_drop_reason : "NONE");
     printf("\"manual_demo\":{\"active\":%s,\"selected_column\":%u,\"aligned\":%s,\"stable\":%u,\"drop_running\":%s,\"counts\":[%u,%u,%u],\"seq\":%lu,\"last_ok\":%s,\"last_reason\":\"%s\"},",
            have_ds && ds.demo_active ? "true" : "false", have_ds ? ds.demo_column : 0,
            have_ds && ds.demo_aligned ? "true" : "false", have_ds ? ds.demo_stable : 0,
@@ -709,7 +907,7 @@ static void print_state_json(const sup_status_t *s, const motor_status_t *ms, bo
         else printf("null");
     } else printf("null,\"band_min_cm\":null,\"band_max_cm\":null,\"error_cm\":null");
     printf("},");
-    printf("\"reset_test\":{\"ready\":%s,\"verified\":%s,\"positional_verified\":%s,\"down_travel_verified\":%s,\"calibration_active\":%s,\"calibration_seq\":%lu,\"phase\":\"%s\",\"pwm_active\":%s,\"pulse_us\":%u,\"closed_us\":%u,\"requested_open_us\":%u,\"hold_ms\":%u,\"seq\":%lu,\"last_ok\":%s,\"last_reason\":\"%s\"},",
+    printf("\"reset_test\":{\"ready\":%s,\"verified\":%s,\"positional_verified\":%s,\"down_travel_verified\":%s,\"calibration_active\":%s,\"calibration_seq\":%lu,\"phase\":\"%s\",\"pwm_active\":%s,\"holding_closed\":%s,\"pulse_us\":%u,\"closed_us\":%u,\"requested_open_us\":%u,\"hold_ms\":%u,\"seq\":%lu,\"last_ok\":%s,\"last_reason\":\"%s\"},",
            have_ds && ds.reset_test_ready ? "true" : "false",
            have_ds && ds.reset_test_verified ? "true" : "false",
            RESET_SERVO_POSITIONAL_VERIFIED ? "true" : "false",
@@ -717,7 +915,8 @@ static void print_state_json(const sup_status_t *s, const motor_status_t *ms, bo
            have_ds && ds.reset_cal_active ? "true" : "false",
            (unsigned long)(have_ds ? ds.seq : 0),
            reset_test_phase_name((reset_test_phase_t)(have_ds ? ds.reset_test_phase : 0)),
-           have_ds && ds.reset_pwm_active ? "true" : "false", have_ds ? ds.gp14_us : 0,
+           have_ds && ds.reset_pwm_active ? "true" : "false",
+           have_ds && ds.reset_holding_closed ? "true" : "false", have_ds ? ds.gp14_us : 0,
            RESET_SERVO_CLOSED_US, RESET_SERVO_TEST_OPEN_US, RESET_SERVO_TEST_HOLD_MS,
            (unsigned long)(have_ds ? ds.reset_test_seq : 0),
            have_ds && ds.reset_test_last_ok ? "true" : "false",
@@ -1004,9 +1203,10 @@ void task_diag(void *arg)
             case CON_MOTION_STATUS: print_rtos_table(&ms, have_ms, &ss, have_ss); break;
             case CON_SELFTEST: run_selftest(hb_last_ms, now, wd_fed, wd_withheld, &ms, have_ms, &ss, have_ss); break;
             case CON_BUZZER: {
-                diag_cmd_t d = { DCMD_TONE_TEST };
+                diag_cmd_t d = { cmd.num == 1u ? DCMD_TONE_WIN : cmd.num == 2u ? DCMD_TONE_LOSE : DCMD_TONE_TEST };
                 if (xQueueSend(qDiagCmd, &d, 0) != pdPASS) printf("[CMD] busy\n");
-                else printf("[CMD] buzzer test requested (%s)\n",
+                else printf("[CMD] buzzer %s requested (%s)\n",
+                            cmd.num == 1u ? "win" : cmd.num == 2u ? "lose" : "test",
                             hal_buzzer_hw_enabled() ? "GP19 PWM" : "GATED OFF: simulated, GP19 untouched");
                 break;
             }
@@ -1051,6 +1251,126 @@ void task_diag(void *arg)
                          mc.kind == MCMD_REFERENCE || mc.kind == MCMD_MARK_COLUMN)
                     printf("[MOTION] manual sonar command queued; PWM is not requested; await result, then use motion status\n");
                 else printf("[MOTION] operator command queued; inspect motor status and physical rail\n");
+                break;
+            }
+            case CON_AUTO_RAIL: {
+                if (cmd.num == 0) {
+                    printf("[RAIL] mode=%s phase=%s col=%u target=%.2f tol=%.2f error=%+.2f PWM=%u%% reason=%s GP18=%u HOME_witness=%u MANUAL_HOME=%u TIMED_ONLY=%u HOME_ref=%.2f GP20_installed=%u dir_verified=%u end_verified=%u targets_verified=%u coast_verified=%u\n",
+                           RAIL_LIMIT_CONFIGURATION == RAIL_SINGLE_FAR_LIMIT ? "SINGLE_FAR_LIMIT" : "TWO_LIMITS",
+                           auto_rail_phase_name((ar_phase_t)(have_ms ? ms.auto_phase : 0)),
+                           have_ms ? ms.auto_column : 0, (double)(have_ms ? ms.auto_target_cm : 0),
+                           (double)(have_ms ? ms.auto_tolerance_cm : 0), (double)(have_ms ? ms.auto_error_cm : 0),
+                           have_ms ? ms.duty : 0, have_ms && ms.auto_reason ? ms.auto_reason : "IDLE",
+                           have_ms ? ms.raw_right : 1, have_ms ? ms.auto_home_witnessed : 0,
+                           have_ms ? ms.auto_manual_home_confirmed : 0,
+                           have_ms ? ms.auto_timed_only : 0,
+                           (double)(have_ms ? ms.auto_home_ref_cm : 0),
+                           RAIL_LIMIT_CONFIGURATION == RAIL_TWO_LIMITS && MOTOR_HOME_LIMIT_INSTALLED,
+                           MOTOR_DIRECTION_VERIFIED,
+                           MOTOR_END_PROTECTION_VERIFIED, MOTOR_SONAR_TARGETS_VERIFIED,
+                           MOTOR_STOPPING_DISTANCE_VERIFIED);
+                    if (have_ms) printf("[RAIL] move_id=%lu start=%.2f end=%.2f delta=%+.2f GP17=%u max_actual=%u%% motor_on=%lums last=%s/%s sonar=%s age=%lums HOME_window=%u/%u spread=%.2fcm\n",
+                        (unsigned long)ms.auto_move_id, (double)ms.auto_move_start_cm,
+                        (double)ms.auto_move_end_cm, (double)(ms.auto_move_end_cm - ms.auto_move_start_cm),
+                        ms.auto_dir_level, ms.auto_max_actual_pwm, (unsigned long)ms.auto_motor_on_ms,
+                        auto_rail_phase_name((ar_phase_t)ms.auto_terminal_phase),
+                        ms.auto_terminal_reason ? ms.auto_terminal_reason : "NONE",
+                        us_status_name(ms.sonar_status), (unsigned long)ms.sonar_age_ms,
+                        ms.auto_home_inliers, ms.auto_home_samples, (double)ms.auto_home_spread_cm);
+                    if (have_ms) printf("[RAIL] position=%s tracked=%u routes_ms HOME=%lu C1=%lu C2=%lu C3=%lu seek=%lu(%s) GP18_return=%s trip_at=%s past_C3=%lums return=%lums\n",
+                        ms.auto_position_label ? ms.auto_position_label : "UNKNOWN", ms.auto_position_tracked,
+                        (unsigned long)ms.auto_route_plan_ms[0], (unsigned long)ms.auto_route_plan_ms[1],
+                        (unsigned long)ms.auto_route_plan_ms[2], (unsigned long)ms.auto_route_plan_ms[3],
+                        (unsigned long)ms.auto_seek_plan_ms, ms.auto_seek_block ? ms.auto_seek_block : "NO_STATUS",
+                        ms.auto_gp18_return_state ? ms.auto_gp18_return_state : "NONE",
+                        ms.auto_gp18_trip_label ? ms.auto_gp18_trip_label : "NONE",
+                        (unsigned long)ms.auto_gp18_past_c3_ms,
+                        (unsigned long)ms.auto_gp18_return_on_ms);
+                    if (have_ms) {
+                        printf("[RAIL] time_assist travel=%.2fcm base=%lums approach=%lums ramp_reserve=%lums adjustment=%ldms total=%lums watchdog=%ums approach_used=%u actual_on=%lums estimated=%.2fcm REAL_SONAR=%.2fcm coast_allowance=%.2fcm %s\n",
+                               (double)ms.auto_planned_travel_cm,
+                               (unsigned long)ms.auto_planned_cruise_ms,
+                               (unsigned long)ms.auto_planned_approach_ms,
+                               (unsigned long)ms.auto_planned_ramp_ms,
+                               (long)ms.auto_planned_adjustment_ms,
+                               (unsigned long)ms.auto_planned_motor_on_ms,
+                               ms.auto_planned_on_limit_ms ? (unsigned)ms.auto_planned_on_limit_ms :
+                               ms.auto_dir_level == MOTOR_DIR_LEVEL_SONAR_INCREASE &&
+                               ms.auto_column == 2u && ms.auto_manual_reference_column == 0u &&
+                               ms.auto_planned_adjustment_ms == (int32_t)AUTO_RAIL_TIMED_HOME_C2_EXTRA_ON_MS ?
+                                   AUTO_RAIL_TIMED_HOME_C2_MAX_ON_MS :
+                               ms.auto_dir_level == MOTOR_DIR_LEVEL_SONAR_INCREASE ?
+                                   AUTO_RAIL_SUPERVISED_LEFT_MAX_ON_MS : MOTOR_MAX_ON_MS,
+                               ms.auto_use_approach_profile,
+                               (unsigned long)ms.auto_motor_on_ms,
+                               (double)ms.auto_estimated_cm, (double)ms.sonar_filtered_cm,
+                               (double)ms.auto_planned_coast_cm,
+                               ms.auto_timed_only || ms.auto_phase == AR_TIMED_DONE ?
+                                   "TIME_ONLY_POSITION_UNVERIFIED" : "FINAL_ECHO_REQUIRED");
+                        printf("[RAIL] guided_capture=%u saved_flash=%u decision=%s\n",
+                               ms.auto_calibration_armed, ms.auto_calibration_saved,
+                               ms.auto_calibration_reason ? ms.auto_calibration_reason : "NO_MEASURED_JOG");
+                        for (unsigned level = 0; level < 2; ++level)
+                            for (unsigned role = 0; role < 2; ++role) {
+                                const ar_speed_cal_t *cal = &ms.auto_speed_cal[level][role];
+                                printf("[RAIL] cal GP17=%u %s=%s duty=%u%% speed=%.3fcm/s coast=%.2fcm\n",
+                                       level, role ? "cruise" : "approach",
+                                       cal->valid ? (ms.auto_calibration_saved ? "MEASURED_SAVED_FLASH" : "MEASURED_UNSAVED") : "MISSING",
+                                       cal->duty_pct, (double)cal->cm_per_s, (double)cal->coast_cm);
+                            }
+                    }
+                } else if (cmd.num == MCMD_STOP) {
+                    xTaskNotify(g_task[TASK_MOTOR], MOTOR_NOTIFY_STOP_NOW, eSetBits);
+                    printf("[RAIL] STOP_REQUESTED; confirm PWM=0; physical 12V cutoff is emergency stop\n");
+                } else {
+                    motion_cmd_t mc = {(uint8_t)cmd.num, (uint8_t)(from_wifi ? 2 : 1)};
+                    if (xQueueSend(qMotionCmd, &mc, 0) != pdPASS) printf("[RAIL] REFUSED_QUEUE_FULL\n");
+                    else printf("[RAIL] QUEUED; await auto_rail phase/reason from Pico\n");
+                }
+                break;
+            }
+            case CON_AUTO_SUB: {
+                if (cmd.num == 0) {
+                    printf("[SUB] phase=%s col=%u step=%u mode=%u motor_pwm=%u GP18=%u drop_seq=%lu drop_ok=%u bench=[%u,%u,%u] reason=%s\n",
+                           auto_rail_phase_name((ar_phase_t)(have_ms ? ms.auto_phase : 0)),
+                           have_ms ? ms.auto_column : 0, have_ms ? ms.auto_sequence_step : 0,
+                           have_ms ? ms.auto_subsystem_mode : 0, have_ms ? ms.duty : 0,
+                           have_ms ? ms.raw_right : 1, (unsigned long)(have_rst ? rst.auto_drop_seq : 0),
+                           have_rst ? rst.auto_drop_ok : 0, have_rst ? rst.demo_counts[0] : 0,
+                           have_rst ? rst.demo_counts[1] : 0, have_rst ? rst.demo_counts[2] : 0,
+                           have_ms && ms.auto_reason ? ms.auto_reason : "IDLE");
+                } else if (cmd.num == MCMD_STOP) {
+                    xTaskNotify(g_task[TASK_MOTOR], MOTOR_NOTIFY_STOP_NOW, eSetBits);
+                    xTaskNotify(g_task[TASK_ACTUATORS], ACT_NOTIFY_AUTO_DROP_STOP, eSetBits);
+                    printf("[SUB] STOP_REQUESTED motor PWM=0 and GP15 close requested; physical 12V cutoff remains emergency stop\n");
+                } else {
+                    motion_cmd_t mc = {(uint8_t)cmd.num, (uint8_t)(from_wifi ? 2 : 1)};
+                    if (xQueueSend(qMotionCmd, &mc, 0) != pdPASS) printf("[SUB] REFUSED_QUEUE_FULL\n");
+                    else printf("[SUB] QUEUED; await Pico auto_rail and auto_drop state\n");
+                }
+                break;
+            }
+            case CON_JOG: {
+                if (cmd.num == 0) {
+                    printf("[JOG] phase=%s GP17=%d requested=%u%% actual=%u%% start=%.2f end=%.2f delta=%+.2f GP18=%u reason=%s\n",
+                           manual_jog_phase_name((jog_phase_t)(have_ms ? ms.jog_phase : 0)),
+                           have_ms ? ms.jog_dir_level : -1, have_ms ? ms.jog_requested_duty : 0,
+                           have_ms ? ms.jog_actual_duty : 0, (double)(have_ms ? ms.jog_start_cm : 0),
+                           (double)(have_ms ? ms.jog_end_cm : 0), (double)(have_ms ? ms.jog_delta_cm : 0),
+                           have_ms ? ms.raw_right : 1, have_ms && ms.jog_reason ? ms.jog_reason : "IDLE");
+                } else if (cmd.num == MCMD_JOG_RELEASE) {
+                    xTaskNotify(g_task[TASK_MOTOR], MOTOR_NOTIFY_JOG_RELEASE_NOW, eSetBits);
+                    printf("[JOG] RELEASE_REQUESTED; await actual PWM=0 and settled echo\n");
+                } else if (cmd.num == MCMD_STOP) {
+                    xTaskNotify(g_task[TASK_MOTOR], MOTOR_NOTIFY_STOP_NOW, eSetBits);
+                    printf("[JOG] STOP_REQUESTED; confirm PWM=0; use physical 12V cutoff for emergencies\n");
+                } else {
+                    motion_cmd_t mc = {(uint8_t)cmd.num,
+                                       (uint8_t)((cmd.us & 0x3fu) | (from_wifi ? 0x40u : 0u))};
+                    if (xQueueSend(qMotionCmd, &mc, 0) != pdPASS) printf("[JOG] REFUSED_QUEUE_FULL\n");
+                    /* Renewals arrive about every 80 ms. Telemetry carries the actual
+                     * result; printing every queued renewal would flood USB QUIET mode. */
+                }
                 break;
             }
             case CON_MOTOR_BENCH: {

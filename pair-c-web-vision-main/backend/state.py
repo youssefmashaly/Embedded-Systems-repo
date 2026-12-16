@@ -18,7 +18,7 @@ The dashboard only DISPLAYS this. Nothing in here can change the machine.
 import json
 from collections import deque
 
-MAX_LINE_BYTES = 2048         # USB state telemetry includes detailed sonar and motor bench fields
+MAX_LINE_BYTES = 8192         # full Pico state includes rail (route plans, GP18 return), jog, sonar, demo and reset snapshots
 DISCONNECT_AFTER_S = 3.0      # protocol section 4.2
 ALLOWED_RESULTS = ("valid", "invalid", "error")
 

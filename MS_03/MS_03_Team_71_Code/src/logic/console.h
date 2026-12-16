@@ -1,7 +1,8 @@
 /*
  * console.h - USB console line parser (PURE LOGIC, host-tested). Diagnostics reads characters,
  * assembles a bounded line and calls console_parse(); it never interprets commands itself.
- * "b" and "buzz test" both send the buzzer TEST pattern (DCMD_TONE_TEST).
+ * "b" and "buzz test" both send the buzzer TEST pattern (DCMD_TONE_TEST);
+ * "buzz win" / "buzz lose" play the puzzle-result patterns (DCMD_TONE_WIN / _LOSE).
  * Keywords are case-insensitive; free-text arguments (note text) keep their case.
  */
 #ifndef CONSOLE_H
@@ -34,6 +35,9 @@ typedef enum {
     CON_MOTION_STATUS,
     CON_MOTOR_BENCH,                                /* explicit unloaded MD10C direction witness */
     CON_MANUAL_DEMO,                                /* fixed manual C2/C3 sonar + drop demo commands */
+    CON_AUTO_RAIL,                                  /* independent guarded rail test */
+    CON_JOG,                                        /* leased, sonar-bounded carriage commissioning */
+    CON_AUTO_SUB,                                   /* rail arrival -> guarded GP15 bench DROP */
     CON_KIND_COUNT
 } con_kind_t;
 

@@ -71,6 +71,9 @@ def test_simulated_game_with_camera_validator_never_wins_on_a_board_without_piec
     so the game must end in CAMERA_ERROR, never WIN."""
     gray = np.full((480, 640, 3), 120, np.uint8)
     v = CameraValidator(logs_dir=tmp_path, check=fake_camera(gray))
+    # Warm-up: the FIRST check in a process loads the vision modules (~0.4 s), longer than the simulator's
+    # 15 s timeout at speed 100 (0.15 s); without it the test fails when it runs alone (order-dependent).
+    assert v(0)["result"] == "error"
     store = MachineStore("sim")
     b = PicoBridge(store, lambda: SimPico(speed=100, loop=False, seed=13), validator=v)
     v.boot_id_source = lambda: store.boot_id

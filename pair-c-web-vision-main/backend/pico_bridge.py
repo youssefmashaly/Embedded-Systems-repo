@@ -26,9 +26,11 @@ Connection messages (shown on the dashboard as "Link" and printed in the termina
 
 import asyncio
 import json
+import math
 import re
 import socket
 import time
+from .state import MAX_LINE_BYTES
 
 CONTROL_TIMEOUT_S = 2.0
 CONTROL_ACTIONS = ("column_1", "column_2", "column_3", "drop", "confirm", "start_over")
@@ -46,18 +48,72 @@ HARDWARE_TEST_COMMANDS = {"buzzer": "buzz test", "drop": "dservo test", "reset_s
                           "reset_test": "rservo demo start", "reset_stop": "rservo demo stop",
                           "reset_cal_start": "rservo cal start 1150", "reset_step_down": "rservo step -50",
                           "reset_step_up": "rservo step +50"}
-HARDWARE_TEST_COOLDOWN_S = {"buzzer": 2.0, "drop": 10.0, "reset_status": 1.0,
+HARDWARE_TEST_COMMANDS.update({"rail_arm": "rail arm", "rail_c1": "rail c1",
+                               "rail_c2": "rail c2", "rail_c3": "rail c3",
+                               "rail_sequence": "rail sequence", "rail_stop": "rail stop",
+                               "rail_reference": "rail reference", "rail_manual_home": "rail manualhome",
+                               "rail_manual_c1": "rail manualc1", "rail_manual_c2": "rail manualc2",
+                               "rail_manual_c3": "rail manualc3",
+                               "rail_home": "rail home", "rail_reverse_c2": "rail reversec2 confirmed",
+                               "rail_full": "rail full", "rail_retreat": "rail seek"})
+HARDWARE_TEST_COMMANDS.update({"rail_cal_approach": "rail calapproach",
+                               "rail_cal_cruise": "rail calcruise",
+                               "rail_calibrate": "rail calibrate", "rail_cal_save": "rail calsave"})
+HARDWARE_TEST_COMMANDS.update({"sub_arm": "sub arm", "sub_c1": "sub c1",
+                               "sub_c2": "sub c2", "sub_c3": "sub c3",
+                               "sub_sequence": "sub sequence", "sub_full": "sub full",
+                               "sub_stop": "sub stop"})
+# Player game (PLAY tab). The Pico owns the per-column counts and the 9/9 -> 5 s -> HOME run.
+HARDWARE_TEST_COMMANDS.update({"rail_game_start": "rail gamestart", "rail_game_drop": "rail gamedrop",
+                               "rail_game_end": "rail gameend", "buzz_win": "buzz win",
+                               "buzz_lose": "buzz lose"})
+# The one player phone may send only these (game moves reuse the timed column runs).
+PLAYER_ACTIONS = ("rail_game_start", "rail_c1", "rail_c2", "rail_c3", "rail_game_drop", "rail_stop")
+# Player PLAY refused because the Pico has no fresh confirmed position: the operator must check HOME.
+PLAYER_WAIT_FOR_OPERATOR = ("ASK_THE_OPERATOR_TO_CONFIRM_HOME", "GAME_START_REQUIRES_CONFIRMED_POSITION_USE_ADMIN")
+GAME_SEQ_ACTIONS = {"rail_game_start": ("GAME_STARTED",), "rail_game_drop": ("GAME_DROP_STARTED",),
+                    "rail_game_end": ("GAME_ENDED",)}
+RAIL_BUSY_PHASES = ("DEADTIME", "MOVING", "APPROACHING", "STOPPING", "VERIFY", "SENSOR_PAUSE", "PAUSE",
+                    "DROP_WAIT", "TIMED_DEADTIME", "TIMED_MOVING", "HOME_CHECK")
+HARDWARE_TEST_COOLDOWN_S = {"buzzer": 2.0, "buzz_win": 2.0, "buzz_lose": 2.0,
+                            "rail_game_start": 1.0, "rail_game_drop": 1.0, "rail_game_end": 0.0, "drop": 10.0, "reset_status": 1.0,
                             "motor_status": 0.5, "motor_arm": 1.0, "motor_a": 1.0,
                             "motor_b": 1.0, "motor_stop": 0.0,
                             "demo_on": 2.0, "demo_off": 0.0, "demo_select_1": 0.5, "demo_select_2": 0.5,
                             "demo_select_3": 0.5, "demo_drop": 7.0, "demo_status": 0.5,
                             "reset_test": 20.0, "reset_stop": 0.0,
                             "reset_cal_start": 2.0, "reset_step_down": 0.55, "reset_step_up": 0.55}
+HARDWARE_TEST_COOLDOWN_S.update({"rail_arm": 1.0, "rail_c1": 1.0, "rail_c2": 1.0,
+                                 "rail_c3": 1.0, "rail_sequence": 1.0, "rail_stop": 0.0,
+                                 "rail_reference": 1.0, "rail_manual_home": 1.0,
+                                 "rail_manual_c1": 1.0, "rail_manual_c2": 1.0,
+                                 "rail_manual_c3": 1.0, "rail_home": 1.0, "rail_reverse_c2": 1.0,
+                                 "rail_full": 1.0, "rail_retreat": 1.0})
+HARDWARE_TEST_COOLDOWN_S.update({"rail_cal_approach": 1.0, "rail_cal_cruise": 1.0,
+                                 "rail_calibrate": 1.0, "rail_cal_save": 2.0})
+HARDWARE_TEST_COOLDOWN_S.update({a: (0.0 if a == "sub_stop" else 1.0)
+                                 for a in HARDWARE_TEST_COMMANDS if a.startswith("sub_")})
 DEMO_CMD_IDS = {"demo_on": 108, "demo_off": 109, "demo_select_1": 110, "demo_select_2": 110,
                 "demo_select_3": 110, "demo_drop": 111, "demo_status": 112}
 RESET_TEST_CMD_IDS = {"reset_test": 113, "reset_stop": 114}
 RESET_CAL_CMD_IDS = {"reset_cal_start": 101, "reset_step_down": 102, "reset_step_up": 102}
 MOTOR_BENCH_SETTINGS = {1: (10, 150), 2: (20, 250), 3: (30, 300)}
+
+
+def hardware_result_deadline_s(action):
+    """Backend must wait longer than the bounded Pico motion plus settling."""
+    if action == "sub_full": return 130.0
+    if action == "sub_sequence": return 90.0
+    if action in ("sub_c1", "sub_c2", "sub_c3"): return 30.0
+    if action == "rail_full": return 70.0
+    if action == "rail_sequence": return 40.0
+    # Any column-to-column timed run may touch C3: up to 32 s PWM-on (34 s wall).
+    if action in ("rail_c1", "rail_c2", "rail_c3", "rail_home"): return 36.0
+    if action == "rail_reverse_c2": return 20.0
+    # LEFT RETREAT: up to 38 s LEFT until GP18 (40 s wall); the reply is the GP18 hit.
+    if action == "rail_retreat": return 42.0
+    if action == "reset_test": return 30.0
+    return 12.0
 
 
 class SerialTransport:
@@ -68,12 +124,27 @@ class SerialTransport:
         self.port_name = port
         # timeout = how long readline() waits before returning what it has
         self.ser = serial.Serial(port, baud, timeout=READ_TIMEOUT_S, write_timeout=1.0)
+        self.pending = bytearray()
+        self.discarding_oversize = False
 
     def read_line(self, timeout):
         raw = self.ser.readline()      # raises serial.SerialException if unplugged
         if not raw:
             return None
-        return raw.decode("utf-8", errors="replace")
+        if self.discarding_oversize:
+            if b"\n" in raw:
+                self.discarding_oversize = False
+            return None
+        self.pending.extend(raw)
+        if len(self.pending) > MAX_LINE_BYTES + 1:
+            self.pending.clear()
+            self.discarding_oversize = b"\n" not in raw
+            return "{oversize USB line"  # counted as malformed; never use a fragment as state
+        if b"\n" not in self.pending:
+            return None  # pyserial timed out mid-frame; keep the bytes for the next read
+        line = bytes(self.pending)
+        self.pending.clear()
+        return line.decode("utf-8", errors="replace")
 
     def write_line(self, line):
         self.ser.write((line + "\n").encode("utf-8"))
@@ -110,7 +181,7 @@ class WifiSocketTransport:
             if not data:
                 raise ConnectionError("Pico TCP session closed")
             self.pending.extend(data)
-            if len(self.pending) > 2048 and b"\n" not in self.pending:
+            if len(self.pending) > MAX_LINE_BYTES and b"\n" not in self.pending:
                 raise ValueError("oversize Pico TCP line")
 
     def write_line(self, line):
@@ -195,6 +266,12 @@ class PicoBridge:
         self._control_pending = None
         self._control_lock = asyncio.Lock()
         self._write_lock = asyncio.Lock()
+        self._jog_lock = asyncio.Lock()
+        self._jog_hold_id = None
+        self._jog_cancelled = set()
+        self._jog_last_send = 0.0
+        self._jog_action = None
+        self._jog_duty = 0
         self._last_command_id = 0
         self._hardware_pending = None
         self._hardware_last = {}
@@ -221,6 +298,7 @@ class PicoBridge:
                 self._receive_hardware_line(line)
                 hello_before, state_before = self.store.hello, self.store.last_state_at
                 actions = self.store.handle_line(line, now)
+                self._receive_rail_state()
                 if self._hardware_pending is not None and self._hardware_pending["boot_id"] != self.store.boot_id:
                     self._finish_hardware(False, "PICO_REBOOTED", "Pico boot ID changed", "unconfirmed")
                 if self._control_pending is not None and self.store.boot_id != self._control_pending[0]:
@@ -249,11 +327,23 @@ class PicoBridge:
                 changed = True
             if (self._hardware_pending is not None and self._hardware_pending["future"].done() and
                     now - self._hardware_pending["sent_at"] >
-                    (30.0 if self._hardware_pending["action"] == "reset_test" else 12.0)):
+                    hardware_result_deadline_s(self._hardware_pending["action"])):
                 if self._hardware_pending["action"] == "reset_test":
                     # A missing terminal reply must not leave a supervised GP14 cycle running.
                     await self._write("rservo demo stop", record=False)
-                self._finish_hardware(False, "CYCLE_TIMEOUT", "No completed cycle reply from Pico", "unconfirmed")
+                if self._hardware_pending["action"].startswith(("rail_", "sub_")):
+                    rail = ((self.store.state or {}).get("auto_rail") or {})
+                    moving = rail.get("phase") in ("DEADTIME", "MOVING", "APPROACHING",
+                                                    "SENSOR_PAUSE", "STOPPING", "VERIFY", "PAUSE", "DROP_WAIT")
+                    stop_line = "sub stop" if self._hardware_pending["action"].startswith("sub_") else "rail stop"
+                    self._finish_hardware(False, "BACKEND_RESULT_TIMEOUT_STOP_REQUESTED" if moving else
+                                          "PICO_TERMINAL_RESULT_NOT_CORRELATED",
+                                          "Backend result deadline; stop sent only if Pico state still active",
+                                          "unconfirmed")
+                    if moving:
+                        await self._write(stop_line, record=False)
+                else:
+                    self._finish_hardware(False, "CYCLE_TIMEOUT", "No completed cycle reply from Pico", "unconfirmed")
             control_ready = (self.transport is not None and self._seen_hello and self._seen_state
                              and self.store.connected and self.store.state is not None and
                              (self.store.source == "sim" or
@@ -324,6 +414,10 @@ class PicoBridge:
         self.on_change()
 
     def _lost(self, why):
+        was_wifi = self.transport is not None and getattr(self.transport, "is_wifi", False)
+        if self._jog_hold_id:
+            self._jog_cancelled.add(self._jog_hold_id)
+        self._jog_hold_id = None
         self._finish_hardware(False, "DISCONNECTED", "Pico link lost", "refused")
         if self._control_pending is not None:
             pending = self._control_pending
@@ -403,6 +497,59 @@ class PicoBridge:
         except Exception as e:
             self._lost("write failed (%s)" % (e.__class__.__name__,))
 
+    async def manual_jog(self, action, hold_id=None, duty=0, confirmed=False):
+        """Fixed allowlist. A write is only SENT; Pico manual_jog telemetry confirms output."""
+        if action not in ("start_a", "start_b", "renew", "release", "stop"):
+            return {"accepted": False, "status": "refused", "reason": "INVALID_JOG_ACTION"}
+        async with self._jog_lock:
+            if action in ("release", "stop"):
+                if hold_id:
+                    self._jog_cancelled.add(hold_id)
+                self._jog_hold_id = None
+                if self.transport is None:
+                    return {"accepted": False, "status": "refused", "reason": "REAL_PICO_DISCONNECTED_LEASE_WILL_EXPIRE"}
+                await self._write("jog release" if action == "release" else "jog stop", record=False)
+                if self.transport is None:
+                    return {"accepted": False, "status": "refused", "reason": "STOP_WRITE_FAILED_LEASE_WILL_EXPIRE"}
+                return {"accepted": False, "status": "sent", "reason":
+                        "RELEASE_SENT_AWAIT_PICO_PWM_ZERO" if action == "release" else
+                        "STOP_SENT_AWAIT_PICO_PWM_ZERO"}
+            if self.transport is None or not self._seen_hello or not self._seen_state:
+                return {"accepted": False, "status": "refused", "reason": "REAL_PICO_DISCONNECTED"}
+            if not hold_id or hold_id in self._jog_cancelled:
+                return {"accepted": False, "status": "refused", "reason": "HOLD_CANCELLED_OR_MISSING"}
+            if action.startswith("start_"):
+                if self._jog_hold_id is not None:
+                    return {"accepted": False, "status": "refused", "reason": "JOG_ALREADY_ACTIVE"}
+                if confirmed is not True:
+                    return {"accepted": False, "status": "refused", "reason": "CUTOFF_AND_C2_POSITION_CONFIRMATION_REQUIRED"}
+                if type(duty) is not int or duty not in (20, 25, 30, 35, 40):
+                    return {"accepted": False, "status": "refused", "reason": "DUTY_MUST_BE_20_TO_40_IN_STEPS_OF_5"}
+                state = self.store.state or {}
+                motion = state.get("motion") or {}
+                cm = motion.get("sonar_filtered_cm")
+                if (motion.get("moving") is not False or motion.get("pwm_pct") != 0 or
+                        motion.get("fault") is not False or motion.get("gp18_high") is not False or
+                        motion.get("sonar_valid") is not True or not isinstance(cm, (float, int)) or
+                        not 7.0 <= cm <= 12.0 or (state.get("manual_demo") or {}).get("active") or
+                        (state.get("reset_test") or {}).get("phase") in
+                        ("STARTED", "OPENING", "OPEN", "HOLDING", "CLOSING")):
+                    return {"accepted": False, "status": "refused", "reason": "JOG_REQUIRES_STOPPED_C2_INTERIOR_HEALTHY_SONAR_GP18_LOW"}
+                self._jog_hold_id = hold_id
+                self._jog_action = "a" if action == "start_a" else "b"
+                self._jog_duty = duty
+            elif hold_id != self._jog_hold_id:
+                return {"accepted": False, "status": "refused", "reason": "HOLD_NOT_ACTIVE"}
+            now = self.clock()
+            if action == "renew" and now - self._jog_last_send < 0.05:
+                return {"accepted": False, "status": "throttled", "reason": "RENEWAL_TOO_FAST"}
+            await self._write("jog %s %d" % (self._jog_action, self._jog_duty), record=False)
+            if self.transport is None:
+                self._jog_hold_id = None
+                return {"accepted": False, "status": "refused", "reason": "WRITE_FAILED_DISCONNECTED"}
+            self._jog_last_send = now
+            return {"accepted": False, "status": "sent", "reason": "AWAIT_PICO_JOG_STATE"}
+
     def _receive_control_ack(self, line):
         if not line.startswith('{') or self._control_pending is None:
             return
@@ -422,7 +569,12 @@ class PicoBridge:
         if pending is None:
             return
         result = {"action": pending["action"], "accepted": accepted, "reason": reason,
-                  "detail": detail, "status": status, "boot_id": pending["boot_id"]}
+                  "detail": detail, "status": status, "boot_id": pending["boot_id"],
+                  "request_id": pending.get("request_id"),
+                  "source": "BACKEND_WATCHDOG" if reason in
+                  ("BACKEND_RESULT_TIMEOUT_STOP_REQUESTED", "PICO_TERMINAL_RESULT_NOT_CORRELATED")
+                  else "PICO_STATE" if pending["action"].startswith(("rail_", "sub_"))
+                  else "PICO_REPLY"}
         if pending["action"].startswith("motor_"):
             result["strength"] = pending.get("strength", 1)
             result["requested_duty_pct"], result["requested_duration_ms"] = MOTOR_BENCH_SETTINGS.get(result["strength"], (0, 0))
@@ -463,6 +615,10 @@ class PicoBridge:
         if pending is None or pending["boot_id"] != self.store.boot_id:
             return
         action = pending["action"]
+        if action.startswith(("rail_", "sub_")) and line.startswith(("[RAIL] ", "[SUB] ")):
+            if "REFUSED_QUEUE_FULL" in line:
+                self._finish_hardware(False, "QUEUE_FULL", line, "refused")
+            return
         if action in RESET_CAL_CMD_IDS and line.startswith("[RSERVO] "):
             if line.startswith("[RSERVO] command queued"):
                 self.store.last_hardware_test = {"action": action, "accepted": False,
@@ -518,8 +674,9 @@ class PicoBridge:
                 ok = match[3] == "ACCEPTED"
                 self._finish_hardware(ok, match[4], line, "accepted" if ok else "refused")
             return
-        if action == "buzzer":
-            if line.startswith("[CMD] buzzer test requested"):
+        if action in ("buzzer", "buzz_win", "buzz_lose"):
+            kind = {"buzzer": "test", "buzz_win": "win", "buzz_lose": "lose"}[action]
+            if line.startswith("[CMD] buzzer %s requested" % kind):
                 ok = "GP19 PWM" in line
                 self._finish_hardware(ok, "QUEUED" if ok else "BUZZER_GATED_OFF", line,
                                       "queued" if ok else "refused")
@@ -569,11 +726,75 @@ class PicoBridge:
             elif action == "motor_stop" and result == "STOPPED":
                 self._finish_hardware(True, result, line, "completed")
 
+    def _receive_rail_state(self):
+        pending = self._hardware_pending
+        if not pending or not pending["action"].startswith(("rail_", "sub_")) or pending["boot_id"] != self.store.boot_id:
+            return
+        rail = ((self.store.state or {}).get("auto_rail") or {})
+        action = pending["action"]
+        if action in GAME_SEQ_ACTIONS:
+            # Game commands answer through auto_rail.game.seq/reason (a refusal moves nothing).
+            game = rail.get("game") or {}
+            if game.get("seq", 0) <= pending.get("baseline_game_seq", 0):
+                return
+            reason = game.get("reason", "UNKNOWN")
+            ok = reason in GAME_SEQ_ACTIONS[action]
+            self._finish_hardware(ok, reason, game.get("state", "NONE"),
+                                  ("accepted" if action == "rail_game_drop" else "completed") if ok else "refused")
+            return
+        if rail.get("result_seq", 0) <= pending.get("baseline_seq", 0):
+            return
+        phase, reason = rail.get("phase"), rail.get("reason", "UNKNOWN")
+        if action in ("rail_c1", "rail_c2", "rail_c3", "rail_reverse_c2", "sub_c1", "sub_c2", "sub_c3",
+                      "rail_sequence", "rail_full", "sub_sequence", "sub_full"):
+            expected = {"rail_c1": 1, "rail_c2": 2, "rail_c3": 3, "rail_reverse_c2": 0,
+                        "sub_c1": 1, "sub_c2": 2, "sub_c3": 3}.get(action)
+            if rail.get("move_id", 0) <= pending.get("baseline_move_id", 0):
+                if phase not in ("REFUSED", "FAULT"):
+                    return
+            elif expected is not None and rail.get("column") != expected:
+                return
+        if action in ("rail_stop", "sub_stop"):
+            self._finish_hardware(phase == "STOPPED", reason, phase, "completed" if phase == "STOPPED" else "refused")
+        elif action == "rail_retreat" and phase == "FAULT" and reason == "LIMIT_SEEK_GP18_REACHED_RETURN_PENDING":
+            # GP18 found: the Pico now returns HOME on its own (fault stays latched).
+            self._finish_hardware(True, reason, phase, "completed")
+        elif phase in ("REFUSED", "FAULT", "STOPPED"):
+            self._finish_hardware(False, reason, phase, "refused" if phase == "REFUSED" else "aborted")
+        elif action == "rail_reference" and phase == "IDLE" and reason == "HOME_WITNESSED_SONAR_ONLY":
+            self._finish_hardware(True, reason, phase, "completed")
+        elif action == "rail_manual_home" and phase == "IDLE" and reason == "MANUAL_HOME_OPERATOR_CONFIRMED_POSITION_UNVERIFIED":
+            self._finish_hardware(True, reason, phase, "completed")
+        elif action in ("rail_manual_c1", "rail_manual_c2", "rail_manual_c3") and phase == "IDLE" and reason == "MANUAL_COLUMN_OPERATOR_CONFIRMED_POSITION_UNVERIFIED":
+            self._finish_hardware(True, reason, phase, "completed")
+        elif action in ("rail_c1", "rail_c2", "rail_c3", "rail_home", "rail_reverse_c2") and phase == "TIMED_DONE" and reason == "TIMED_RUN_COMPLETE_POSITION_UNVERIFIED":
+            self._finish_hardware(True, reason, phase, "completed")
+        elif action in ("rail_cal_approach", "rail_cal_cruise") and phase == "IDLE" and reason in (
+                "APPROACH_SPEED_CAPTURED_FROM_SETTLED_JOG", "CRUISE_SPEED_CAPTURED_FROM_SETTLED_JOG"):
+            self._finish_hardware(True, reason, phase, "completed")
+        elif action == "rail_calibrate" and phase == "IDLE" and reason == "GUIDED_CALIBRATION_ARMED_NO_MOTOR_COMMAND":
+            self._finish_hardware(True, reason, phase, "accepted")
+        elif action == "rail_cal_save" and phase == "IDLE" and reason == "MEASURED_CALIBRATION_SAVED_FLASH":
+            self._finish_hardware(True, reason, phase, "completed")
+        elif action in ("rail_arm", "sub_arm") and phase == "ARMED":
+            self._finish_hardware(True, reason, phase, "accepted")
+        elif (phase == "ARRIVED" and action not in ("rail_sequence", "rail_full", "sub_sequence", "sub_full")
+              and (not action.startswith("sub_") or reason == "ARRIVED_AND_DROP_CLOSED_BENCH_COUNTED")) or reason in ("SEQUENCE_COMPLETED", "SUBSYSTEM_SEQUENCE_COMPLETED"):
+            self._finish_hardware(True, reason, phase, "completed")
+        elif phase in ("MOVING", "APPROACHING", "SENSOR_PAUSE", "STOPPING", "VERIFY", "PAUSE", "DROP_WAIT", "TIMED_DEADTIME", "TIMED_MOVING"):
+            if not pending["future"].done():
+                self._finish_hardware(True, reason, phase, "accepted", keep_pending=True)
+
     async def hardware_test(self, action, confirmed_unloaded=False, strength=1, confirmed_no_movement=False,
-                            confirmed_manual=False, confirmed_reset=False):
-        """Fixed serial diagnostics and one-shot unloaded motor bench actions. No retry."""
+                            confirmed_manual=False, confirmed_reset=False, confirmed_rail=False,
+                            request_id=None, game_player=False):
+        """Fixed serial diagnostics and one-shot unloaded motor bench actions. No retry.
+        game_player=True: the one player phone; only PLAYER_ACTIONS, and only inside an active
+        game that the operator started (with the HOME / clear rail / 12 V cutoff confirmation)."""
         if action not in HARDWARE_TEST_COMMANDS:
             return {"accepted": False, "reason": "INVALID_ACTION", "status": "refused"}
+        if game_player and action not in PLAYER_ACTIONS:
+            return {"accepted": False, "reason": "NOT_A_PLAYER_ACTION", "status": "refused"}
         if type(strength) is not int or strength not in MOTOR_BENCH_SETTINGS:
             return {"accepted": False, "reason": "INVALID_STRENGTH", "status": "refused"}
         hello = self.store.hello or {}
@@ -594,6 +815,18 @@ class PicoBridge:
             return {"accepted": False, "reason": "FIRMWARE_UPDATE_REQUIRED", "status": "refused"}
         if action == "reset_test" and confirmed_reset is not True:
             return {"accepted": False, "reason": "PHYSICAL_RESET_VERIFICATION_CONFIRMATION_REQUIRED", "status": "refused"}
+        if action in ("rail_manual_c1", "rail_manual_c2", "rail_manual_c3") and confirmed_rail is not True:
+            return {"accepted": False, "reason": "MOTOR_POWER_OFF_AND_PHYSICAL_COLUMN_CONFIRMATION_REQUIRED", "status": "refused"}
+        if action in ("rail_reference", "rail_manual_home") and confirmed_rail is not True:
+            return {"accepted": False, "reason": "MOTOR_POWER_OFF_AND_PHYSICAL_HOME_CONFIRMATION_REQUIRED", "status": "refused"}
+        if action == "rail_reverse_c2" and confirmed_rail is not True:
+            return {"accepted": False, "reason": "PHYSICAL_C2_AND_CUTOFF_CONFIRMATION_REQUIRED", "status": "refused"}
+        if action == "rail_retreat" and confirmed_rail is not True:
+            return {"accepted": False, "reason": "LEFT_RETREAT_GP18_AND_CUTOFF_CONFIRMATION_REQUIRED", "status": "refused"}
+        if action in ("rail_cal_approach", "rail_cal_cruise", "rail_calibrate", "rail_cal_save") and confirmed_rail is not True:
+            return {"accepted": False, "reason": "PROTECTED_CENTRAL_JOG_CONFIRMATION_REQUIRED", "status": "refused"}
+        if action in ("rail_arm", "sub_arm") and confirmed_rail is not True:
+            return {"accepted": False, "reason": "GP18_AND_PHYSICAL_CUTOFF_CONFIRMATION_REQUIRED", "status": "refused"}
         if action == "reset_cal_start" and confirmed_reset is not True:
             return {"accepted": False, "reason": "ATTACHED_SERVO_CUTOFF_CONFIRMATION_REQUIRED", "status": "refused"}
         if action == "demo_on" and confirmed_manual is not True:
@@ -602,17 +835,76 @@ class PicoBridge:
             return {"accepted": False, "reason": "UNLOADED_CONFIRMATION_REQUIRED", "status": "refused"}
         if action == "motor_arm" and strength > 1 and confirmed_no_movement is not True:
             return {"accepted": False, "reason": "PREVIOUS_NO_MOVEMENT_CONFIRMATION_REQUIRED", "status": "refused"}
-        if action in ("motor_stop", "reset_stop") and self._hardware_pending is not None:
+        if action in ("motor_stop", "reset_stop", "rail_stop", "sub_stop") and self._hardware_pending is not None:
             self._finish_hardware(False, "STOP_REQUESTED", "STOP superseded the pending bench request", "unconfirmed")
-        if self._hardware_pending is not None or (self._control_pending is not None and action not in ("motor_stop", "reset_stop")):
+        if self._hardware_pending is not None or (self._control_pending is not None and action not in ("motor_stop", "reset_stop", "rail_stop", "sub_stop")):
             return {"accepted": False, "reason": "BUSY", "status": "refused"}
         now = self.clock()
-        if now - self._hardware_last.get(action, float("-inf")) < HARDWARE_TEST_COOLDOWN_S[action]:
-            return {"accepted": False, "reason": "RATE_LIMIT", "status": "refused"}
         state = self.store.state or {}
         motion = state.get("motion") or {}
         demo = state.get("manual_demo") or {}
         reset = state.get("reset_test") or {}
+        rail = state.get("auto_rail") or {}
+        if action == "rail_reverse_c2":
+            if rail.get("end_verified") is not True:
+                return {"accepted": False, "reason": "RIGHT_ROUTE_REQUIRES_INDEPENDENT_HOME_END_CUTOFF", "status": "refused"}
+            if rail.get("reverse_c2_ready") is not True:
+                return {"accepted": False, "reason": "REVERSE_C2_REQUIRES_COMPLETED_HOME_C2_RUN", "status": "refused"}
+            calibration = rail.get("calibration") or []
+            if len(calibration) < 4 or not isinstance(calibration[3], list) or len(calibration[3]) < 4 or calibration[3][3] != 1:
+                return {"accepted": False, "reason": "MEASURED_RIGHT_CRUISE_CALIBRATION_REQUIRED", "status": "refused"}
+            if (rail.get("last_home_c2_on_ms") or 0) > 9000:
+                return {"accepted": False, "reason": "REVERSE_C2_EQUAL_TIME_EXCEEDS_RIGHT_WATCHDOG", "status": "refused"}
+            right = calibration[3]
+            try:
+                projected_cm = float(right[1]) * float(rail.get("last_home_c2_on_ms") or 0) / 1000.0 + float(right[2])
+            except (TypeError, ValueError):
+                projected_cm = float("inf")
+            if not math.isfinite(projected_cm) or abs(projected_cm - 7.60) > 0.10:
+                return {"accepted": False, "reason": "REVERSE_C2_EQUAL_TIME_RIGHT_PROFILE_MISMATCH", "status": "refused"}
+        game = rail.get("game") or {}
+        if action.startswith("rail_game_") and "game" not in rail:
+            return {"accepted": False, "reason": "FIRMWARE_UPDATE_REQUIRED", "status": "refused"}
+        if action == "rail_game_start" and confirmed_rail is not True and not game_player:
+            return {"accepted": False, "reason": "HOME_CLEAR_RAIL_AND_CUTOFF_CONFIRMATION_REQUIRED", "status": "refused"}
+        if game_player and action == "rail_game_start":
+            # PLAY on the phone: a new round from the Pico's tracked position. The Pico only trusts
+            # it shortly after an operator HOME confirmation, a completed move or a drop
+            # (60 s lease); otherwise the operator checks HOME first (no confirmation by the player).
+            if game.get("active") is True:
+                return {"accepted": False, "reason": "GAME_ALREADY_ACTIVE", "status": "refused"}
+            if game.get("state") in ("HOMING_COUNTDOWN", "RETURNING_HOME"):
+                return {"accepted": False, "reason": "RAIL_RETURNING_HOME", "status": "refused"}
+            if rail.get("phase") in RAIL_BUSY_PHASES:
+                return {"accepted": False, "reason": "RAIL_BUSY_WAIT", "status": "refused"}
+            if rail.get("manual_ref_valid") is not True:
+                return {"accepted": False, "reason": "ASK_THE_OPERATOR_TO_CONFIRM_HOME", "status": "refused"}
+        elif game_player and action != "rail_stop":
+            if game.get("active") is not True:
+                return {"accepted": False, "reason": "GAME_NOT_ACTIVE_ASK_THE_OPERATOR", "status": "refused"}
+            if game.get("state") in ("HOMING_COUNTDOWN", "RETURNING_HOME"):
+                return {"accepted": False, "reason": "RAIL_RETURNING_HOME", "status": "refused"}
+            if rail.get("phase") in RAIL_BUSY_PHASES:
+                return {"accepted": False, "reason": "RAIL_BUSY_WAIT", "status": "refused"}
+            if action in ("rail_c1", "rail_c2", "rail_c3"):
+                column = int(action[-1])
+                counts = game.get("counts") or [0, 0, 0]
+                if len(counts) == 3 and counts[column - 1] >= game.get("per_column", 3):
+                    return {"accepted": False, "reason": "COLUMN_FULL_CHOOSE_ANOTHER", "status": "refused"}
+                if rail.get("position") == "C%d" % column:
+                    return {"accepted": False, "reason": "ALREADY_AT_THIS_COLUMN", "status": "refused"}
+        # Inside an operator-started game the start confirmation covers the player's column runs.
+        if (action in ("rail_c1", "rail_c2", "rail_c3", "rail_home") and rail.get("manual_ref_valid") is True and
+                confirmed_rail is not True and not (game_player and game.get("active") is True)):
+            return {"accepted": False, "reason": "CLEAR_RAIL_AND_PHYSICAL_12V_CUTOFF_CONFIRMATION_REQUIRED", "status": "refused"}
+        if action in ("rail_cal_approach", "rail_cal_cruise"):
+            jog = state.get("manual_jog") or {}
+            if (jog.get("phase") != "STOPPED" or (jog.get("motor_on_ms") or 0) < 300 or
+                    motion.get("pwm_pct") != 0 or motion.get("gp18_high") is not False or
+                    motion.get("fault") is not False):
+                return {"accepted": False, "reason": "SETTLED_PROTECTED_JOG_REQUIRED", "status": "refused"}
+        if action.startswith(("rail_", "sub_")) and "auto_rail" not in state:
+            return {"accepted": False, "reason": "FIRMWARE_UPDATE_REQUIRED", "status": "refused"}
         if action in RESET_CAL_CMD_IDS:
             if (motion.get("moving") or motion.get("pwm_pct") != 0 or motion.get("fault") or
                     motion.get("gp18_high") is not False or demo.get("active") or
@@ -625,9 +917,9 @@ class PicoBridge:
                 if not reset.get("calibration_active") or reset.get("pwm_active") is not True:
                     return {"accepted": False, "reason": "RESET_CAL_NOT_ACTIVE", "status": "refused"}
                 pulse = reset.get("pulse_us")
-                if not isinstance(pulse, int) or not 600 <= pulse <= 1150:
+                if not isinstance(pulse, int) or not 500 <= pulse <= 1150:
                     return {"accepted": False, "reason": "RESET_PULSE_UNKNOWN", "status": "refused"}
-                if action == "reset_step_down" and pulse <= 600 or action == "reset_step_up" and pulse >= 1150:
+                if action == "reset_step_down" and pulse <= 500 or action == "reset_step_up" and pulse >= 1150:
                     return {"accepted": False, "reason": "RESET_PULSE_BOUND", "status": "refused"}
         if action == "reset_test" and (motion.get("moving") or motion.get("pwm_pct") != 0 or
                                         motion.get("fault") or motion.get("gp18_high") is not False or
@@ -667,19 +959,25 @@ class PicoBridge:
             return {"accepted": False, "reason": "ARMED_STRENGTH_MISMATCH", "status": "refused"}
         if action == "motor_arm" and strength > 1 and motion.get("bench_completed_level", 0) < strength - 1:
             return {"accepted": False, "reason": "LOWER_LEVEL_NOT_COMPLETED", "status": "refused"}
+        # Rate limit last: every refusal above sends nothing and names the real reason.
+        if now - self._hardware_last.get(action, float("-inf")) < HARDWARE_TEST_COOLDOWN_S[action]:
+            return {"accepted": False, "reason": "RATE_LIMIT", "status": "refused"}
         future = asyncio.get_running_loop().create_future()
         self._hardware_pending = {"action": action, "boot_id": self.store.boot_id,
                                   "future": future, "sent_at": now, "strength": strength,
+                                  "request_id": request_id, "baseline_move_id": rail.get("move_id", 0),
+                                  "baseline_game_seq": (rail.get("game") or {}).get("seq", 0),
                                   "baseline_seq": reset.get("calibration_seq", 0) if action in RESET_CAL_CMD_IDS else
                                                   reset.get("seq", 0) if action in RESET_TEST_CMD_IDS else
                                                   demo.get("seq", 0) if action in DEMO_CMD_IDS else
-                                                  motion.get("bench_result_seq", 0),
+                                                  rail.get("result_seq", 0) if action.startswith(("rail_", "sub_")) else motion.get("bench_result_seq", 0),
                                   "expected_pulse": 1150 if action == "reset_cal_start" else
                                                     reset.get("pulse_us", 0) + (-50 if action == "reset_step_down" else 50)
                                                     if action in ("reset_step_down", "reset_step_up") else None}
         self._hardware_last[action] = now
         self.store.last_hardware_test = {"action": action, "accepted": False, "reason": "SENT_TO_PICO",
-                                         "detail": "Waiting for Pico reply", "status": "sent", "boot_id": self.store.boot_id}
+                                         "detail": "Waiting for Pico reply", "status": "sent", "boot_id": self.store.boot_id,
+                                         "request_id": request_id}
         self.on_change()
         command = HARDWARE_TEST_COMMANDS[action]
         if action == "motor_arm" and strength > 1:
@@ -696,6 +994,22 @@ class PicoBridge:
             self._finish_hardware(False, reason, detail, "unconfirmed")
             result = self.store.last_hardware_test
         return result
+
+    async def start_game(self, confirmed_rail=False, request_id=None):
+        """Operator only: the carriage is seen at HOME with the motor off, the rail is clear and the
+        operator holds the 12 V cutoff for the whole game. Confirms HOME, then starts a game (0/9)."""
+        rail = ((self.store.state or {}).get("auto_rail") or {})
+        refused = {"action": "rail_game_start", "accepted": False, "status": "refused"}
+        if confirmed_rail is not True:
+            return dict(refused, reason="HOME_CLEAR_RAIL_AND_CUTOFF_CONFIRMATION_REQUIRED")
+        if "game" not in rail:
+            return dict(refused, reason="FIRMWARE_UPDATE_REQUIRED")
+        if (rail.get("game") or {}).get("active") is True:
+            return dict(refused, reason="GAME_ALREADY_ACTIVE_END_IT_FIRST")
+        home = await self.hardware_test("rail_manual_home", confirmed_rail=True, request_id=request_id)
+        if not home.get("accepted"):
+            return dict(home, action="rail_game_start")
+        return await self.hardware_test("rail_game_start", confirmed_rail=True, request_id=request_id)
 
     async def control(self, action):
         """Send once, wait for Pico ACK. Never retry a motion or gate command."""

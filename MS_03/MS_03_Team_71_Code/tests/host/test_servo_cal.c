@@ -23,7 +23,7 @@ int main(int argc, char **argv)
     CHECK(servo_cal_step(&d, 50, 1000, 2000) == SC_NOT_ACTIVE, "step outside mode refused");
     CHECK(servo_cal_context_ok(true, false, false, true, false), "idle HOMING/IDLE context allowed");
     CHECK(RESET_SERVO_ATTACHED_PROBE_ENABLED == 1 && RESET_SERVO_AUTOMATIC_ENABLED == 0 &&
-          RESET_SERVO_EXPERIMENTAL_600US_ENABLED == 1 && RESET_SERVO_MIN_SAFE_US == 600 &&
+          RESET_SERVO_EXPERIMENTAL_600US_ENABLED == 1 && RESET_SERVO_MIN_SAFE_US == 500 &&
           RESET_SERVO_PROBE_MAX_US == 1150 && RESET_SERVO_EXPERIMENTAL_STEP_US == 50 &&
           RESET_SERVO_POSITIONAL_VERIFIED == 0 && RESET_SERVO_DOWN_TRAVEL_VERIFIED == 0,
           "explicit 600 us bench probe enabled, automatic movement still disabled");
@@ -32,14 +32,16 @@ int main(int argc, char **argv)
           servo_cal_reset_probe_pulse_check(1200) == SC_RANGE &&
           servo_cal_reset_probe_pulse_check(700) == SC_FIRST_PULSE_NOT_CLOSED &&
           servo_cal_reset_probe_pulse_check(600) == SC_FIRST_PULSE_NOT_CLOSED &&
-          servo_cal_reset_probe_pulse_check(550) == SC_RANGE,
-          "first pulse must be 1150; UP, 1500 stall, and below-600 requests refused");
+          servo_cal_reset_probe_pulse_check(550) == SC_FIRST_PULSE_NOT_CLOSED &&
+          servo_cal_reset_probe_pulse_check(500) == SC_FIRST_PULSE_NOT_CLOSED &&
+          servo_cal_reset_probe_pulse_check(450) == SC_RANGE,
+          "first pulse must be 1150; UP, 1500 stall, and below-500 requests refused");
     CHECK(!servo_cal_reset_step_dwell_ok(1499, 1000) &&
           servo_cal_reset_step_dwell_ok(1500, 1000) &&
           servo_cal_reset_step_dwell_ok(10, UINT32_MAX - 499),
           "rapid RESET steps refused; 500 ms dwell handles timer wrap");
-    CHECK(servo_cal_begin_at(&r, 550, RESET_SERVO_MIN_SAFE_US, RESET_SERVO_PROBE_MAX_US) == SC_RANGE && !r.active,
-          "below-600 first pulse cannot start calibration");
+    CHECK(servo_cal_begin_at(&r, 450, RESET_SERVO_MIN_SAFE_US, RESET_SERVO_PROBE_MAX_US) == SC_RANGE && !r.active,
+          "below-500 first pulse cannot start calibration");
     CHECK(servo_cal_begin_at(&r, RESET_SERVO_CLOSED_US, RESET_SERVO_MIN_SAFE_US,
                              RESET_SERVO_PROBE_MAX_US) == SC_OK && r.current_us == 1150,
           "manual reset probe starts at the physically observed CLOSED pulse");
@@ -55,15 +57,15 @@ int main(int argc, char **argv)
           "arbitrary RESET step refused");
     CHECK(servo_cal_step_reset(&r, -25, RESET_SERVO_MIN_SAFE_US, RESET_SERVO_PROBE_MAX_US) == SC_STEP &&
           r.current_us == 1150, "experimental RESET path refuses 25 us steps");
-    for (unsigned i = 0; i < 11; ++i)
+    for (unsigned i = 0; i < 13; ++i)
         CHECK(servo_cal_step_reset(&r, -50, RESET_SERVO_MIN_SAFE_US, RESET_SERVO_PROBE_MAX_US) == SC_OK,
               "one manually modeled 50 us decrement stays within experimental range");
-    CHECK(r.current_us == 600, "11 distinct 50 us steps reach 600 from verified 1150");
+    CHECK(r.current_us == 500, "13 distinct 50 us steps reach 500 from verified 1150");
     CHECK(servo_cal_step_reset(&r, -50, RESET_SERVO_MIN_SAFE_US, RESET_SERVO_PROBE_MAX_US) == SC_RANGE &&
-          r.current_us == 600,
-          "below-600 RESET pulse refused in experimental mode");
+          r.current_us == 500,
+          "below-500 RESET pulse refused in experimental mode");
     CHECK(servo_cal_step_reset(&r, 50, RESET_SERVO_MIN_SAFE_US, RESET_SERVO_PROBE_MAX_US) == SC_OK &&
-          r.current_us == 650, "one 50 us return step works");
+          r.current_us == 550, "one 50 us return step works");
     servo_cal_abort(&r);
     CHECK(!servo_cal_context_ok(false, false, false, true, false), "game interlock");
     CHECK(!servo_cal_context_ok(true, true, false, true, false), "fault interlock");

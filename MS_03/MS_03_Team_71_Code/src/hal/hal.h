@@ -52,6 +52,8 @@ void hal_servo_init(void);                       /* configures slice 7 ONCE; lat
 void hal_servo_set_us(hal_gate_t gate, uint16_t pulse_us);
 void hal_servo_reset_off(void);                  /* GP14 SIO output LOW; slice 7 B/GP15 remains active */
 bool hal_servo_reset_arm_us(uint16_t pulse_us); /* explicit first pulse; never called during startup */
+bool hal_servo_reset_test_step_us(uint16_t pulse_us); /* bounded 5 us step (+50 seat / seat push), test cycle only */
+bool hal_servo_drop_push_us(uint16_t pulse_us);      /* GP15 within the verified window +/- DROP_CLOSE_PUSH_US */
 bool hal_servo_reset_pwm_active(void);
 uint32_t hal_servo_init_count(void);             /* diagnostics: how many times slice 7 was configured */
 
@@ -78,7 +80,7 @@ uint32_t hal_echo_isr_max_us(void);              /* longest ISR body observed (d
  * on this single-core FreeRTOS build that disables interrupts on core 0 for the whole operation, so
  * EVERY task (and the tick) is frozen for its duration; the time is measured and returned. */
 #include <stddef.h>
-typedef enum { HAL_STORE_CAL = 0, HAL_STORE_NET = 1, HAL_STORE_COUNT } hal_store_id_t;
+typedef enum { HAL_STORE_CAL = 0, HAL_STORE_NET = 1, HAL_STORE_RAIL = 2, HAL_STORE_COUNT } hal_store_id_t;
 #define HAL_STORE_SECTOR_BYTES 4096u
 bool hal_store_layout_ok(uint32_t *image_end_offset, uint32_t *store_offset);
 const uint8_t *hal_store_peek(hal_store_id_t id);                       /* XIP view, HAL_STORE_SECTOR_BYTES */

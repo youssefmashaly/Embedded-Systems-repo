@@ -28,7 +28,10 @@
 
 /* Single FAR-end NC limit: LOW = healthy released, HIGH = pressed/open/disconnected.
  * Owner: MotorSafetyMotion task (read only). */
-#define PIN_LIMIT_RIGHT   18  /* physical 24 */
+#define PIN_LIMIT_RIGHT   18  /* legacy identifier: installed FAR-LEFT NC switch; physical pin 24 */
+/* Proposed HOME-end NC switch: COM->GND, NC->GP20, internal pull-up; LOW healthy.
+ * Currently UNFITTED. Firmware must not treat it as installed until commissioned. */
+#define PIN_LIMIT_LEFT    20  /* optional HOME-side switch at physical RIGHT; physical pin 26; not installed */
 
 /* Passive HW-508 buzzer: B18 bench-tested through 330 ohm to S. Owner: Actuators task. */
 #define PIN_BUZZER        19  /* physical 25; slice 1 channel B */
@@ -42,8 +45,8 @@
 #define PIN_IS_CYW43_RESERVED(p) ((p) == 23 || (p) == 24 || (p) == 25 || (p) == 29)
 #define PINS_ALL_LIST PIN_BTN_COL1, PIN_BTN_COL2, PIN_BTN_COL3, PIN_BTN_DROP, PIN_BTN_CONFIRM, \
     PIN_BTN_START_OVER, PIN_LED_STATUS, PIN_SERVO_RESET, PIN_SERVO_DROP, PIN_MOTOR_PWM,         \
-    PIN_MOTOR_DIR, PIN_LIMIT_RIGHT, PIN_BUZZER, PIN_US_ECHO, PIN_US_TRIG
-#define PINS_COUNT 15
+    PIN_MOTOR_DIR, PIN_LIMIT_RIGHT, PIN_LIMIT_LEFT, PIN_BUZZER, PIN_US_ECHO, PIN_US_TRIG
+#define PINS_COUNT 16
 
 _Static_assert(!PIN_IS_CYW43_RESERVED(PIN_BTN_COL1) && !PIN_IS_CYW43_RESERVED(PIN_BTN_COL2) &&
                !PIN_IS_CYW43_RESERVED(PIN_BTN_COL3) && !PIN_IS_CYW43_RESERVED(PIN_BTN_DROP) &&
@@ -51,6 +54,7 @@ _Static_assert(!PIN_IS_CYW43_RESERVED(PIN_BTN_COL1) && !PIN_IS_CYW43_RESERVED(PI
                !PIN_IS_CYW43_RESERVED(PIN_LED_STATUS) && !PIN_IS_CYW43_RESERVED(PIN_SERVO_RESET) &&
                !PIN_IS_CYW43_RESERVED(PIN_SERVO_DROP) && !PIN_IS_CYW43_RESERVED(PIN_MOTOR_PWM) &&
                !PIN_IS_CYW43_RESERVED(PIN_MOTOR_DIR) && !PIN_IS_CYW43_RESERVED(PIN_LIMIT_RIGHT) &&
+               !PIN_IS_CYW43_RESERVED(PIN_LIMIT_LEFT) &&
                !PIN_IS_CYW43_RESERVED(PIN_BUZZER) &&
                !PIN_IS_CYW43_RESERVED(PIN_US_ECHO) && !PIN_IS_CYW43_RESERVED(PIN_US_TRIG),
                "a signal uses a CYW43-reserved GPIO (23/24/25/29)");

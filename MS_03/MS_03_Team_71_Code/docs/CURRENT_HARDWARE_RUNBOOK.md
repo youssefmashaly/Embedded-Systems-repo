@@ -7,12 +7,12 @@ GP14 RESET boots SIO LOW with PWM OFF because its horn is permanently attached.
 Follow [RESET_SERVO_ATTACHED_SAFETY.md](RESET_SERVO_ATTACHED_SAFETY.md) before applying
 reset-servo 5 V. Its measured CLOSED pulse is 1150 us; decreasing the pulse moves DOWN,
 but 1000 us opened only about 20 degrees. This bench build explicitly enables RESET-only
-600..999 us manual 50 us steps, **outside verified servo specifications**; 600 us is not
-yet physically verified. Commands above the 1150 us CLOSED reference are blocked. Automatic Reset
+550..999 us manual 50 us steps, **outside verified servo specifications**; the team observed
+550 us DOWN travel, while the smooth return cycle remains to be witnessed. Commands above the 1150 us CLOSED reference are blocked. Automatic Reset
 stays disabled. Follow [SERVO_CALIBRATION_RUNBOOK.md](SERVO_CALIBRATION_RUNBOOK.md) for
 the disconnectable DROP horn.
 
-This supersedes older two-switch and timed-travel notes. No puzzle pieces until empty reset and recovery cycles pass. The stationary HC-SR04 must face a reflective target fixed to the carriage and follow it across the full 0–18 cm travel. GP27 is TRIG; GP26 is ECHO through the voltage divider. GP18 COM is GND, NC is the input: LOW released, HIGH pressed **or disconnected**. An independent motor power cutoff and physical rail end protection are required before coupling the carriage. There is no HOME-end switch.
+This supersedes older timed-travel notes. No puzzle pieces until empty reset and recovery cycles pass. The stationary HC-SR04 must face a reflective target fixed to the carriage. GP27 is TRIG; GP26 is ECHO through the voltage divider. GP18 is at the physical far LEFT end: COM is GND, NC is the input, LOW released and HIGH pressed **or disconnected**. The installed rail mode has only GP18; GP20 is not read. GP17=0 drives LEFT and increases the sonar reading; GP17=1 drives RIGHT and decreases it. A physical HOME-side motor-power cutoff and a manual 12 V cutoff are required before powered HOME travel. The HOME protection need not use GP20. See [AUTO_RAIL_COMMISSIONING.md](AUTO_RAIL_COMMISSIONING.md).
 
 1. **Power disconnected:** inspect supply polarity, common grounds, GP26 divider, GP18 continuity, servo power, MD10C PWM pull-down, reflective target, end protection, and cutoff. Default `MOTOR_DIRECTION_VERIFIED=0` inhibits motion.
 2. **USB only, motor supply disconnected:** use `rtos`, `selftest`, and `motion status`. Check six button events, GP18 LOW/HIGH, raw and filtered sonar readings, and that manually moving the carriage changes echo distance. Inspect USB JSON `state`. `buzz test` checks passive GP19 PWM.

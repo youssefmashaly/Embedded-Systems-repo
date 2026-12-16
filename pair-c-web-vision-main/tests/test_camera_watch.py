@@ -260,3 +260,26 @@ def test_drawn_pictures_through_the_live_loop():
 def test_asyncio_deadline_is_longer_than_the_camera_budget():
     from backend.pico_bridge import VALIDATION_DEADLINE_S
     assert PV.thresholds(CFG)[0]["time_budget_s"] < VALIDATION_DEADLINE_S
+
+
+def test_game_check_reports_unverified_but_the_pico_answer_keeps_the_guard(watch):
+    """Team 71 PLAY page: the end-of-round check says verified=false instead of refusing; check() is unchanged."""
+    w = watch(FakeCam(VALID), cfg=CFG)
+    until(w, "CORRECT")
+    out, frame = w.game_check()
+    assert out["result"] == "valid" and out["verified"] is False and frame is not None
+    assert w.check()[0]["result"] == "error"                       # the Pico still gets the guard
+    jpg = w.latest_jpeg()
+    assert jpg is not None and jpg[:2] == b"\xff\xd8"              # a JPEG for the laptop view
+
+
+def test_game_check_wrong_puzzle_and_dead_camera(watch):
+    cam = FakeCam(INVALID)
+    w = watch(cam, cfg=CFG)
+    until(w, "NOT_CORRECT")
+    out, _ = w.game_check()
+    assert out["result"] == "invalid" and out["wrong_cells"] == [2, 5]
+    cam.dead = True
+    time.sleep(0.05)
+    out, _ = w.game_check()
+    assert out["result"] == "error" and w.latest_jpeg() is None

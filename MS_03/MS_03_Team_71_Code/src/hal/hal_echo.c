@@ -82,6 +82,10 @@ static int64_t trig_off_cb(alarm_id_t id, void *user)
 
 bool hal_echo_arm_and_trigger(void)
 {
+    /* A late edge from the previous ping must never become the rise of this ping.
+     * The task also checks ECHO, but it can change between that check and arming. */
+    if (gpio_get(PIN_US_ECHO)) return false;
+    gpio_acknowledge_irq(PIN_US_ECHO, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL);
     s_got_rise = false;
     s_got_fall = false;
     s_armed = true;
@@ -99,6 +103,7 @@ void hal_echo_disarm(void)
 {
     gpio_set_irq_enabled(PIN_US_ECHO, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, false);
     s_armed = false;
+    gpio_acknowledge_irq(PIN_US_ECHO, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL);
     gpio_set_irq_enabled(PIN_US_ECHO, GPIO_IRQ_EDGE_RISE | GPIO_IRQ_EDGE_FALL, true);
     gpio_put(PIN_US_TRIG, 0);
 }
