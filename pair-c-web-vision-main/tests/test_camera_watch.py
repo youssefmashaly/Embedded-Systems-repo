@@ -118,6 +118,7 @@ def test_one_good_picture_is_not_correct_yet(watch):
             n, state = len(w._window), w.snapshot()["state"]
         seen.add(state)
         assert state != "CORRECT" or n >= W.AGREE
+        time.sleep(0.005)                                      # without a pause this loop blocks the camera threads
     assert "CORRECT" in seen
 
 
